@@ -457,6 +457,23 @@ jobs:
       # and go/plugin-index runs the script that writes the plugin index.
       - uses: ./.github/actions/install-node-modules
 
+      - name: Diagnose the standalone Go modules
+        env:
+          GOWORK: "off"
+        run: |
+          failed=0
+          for file in $(git ls-files '*/go.mod' ':!plugins/**'); do
+            module=$(dirname "$file")
+            echo "::group::$module"
+            if ! (cd "$module" && go list -mod=readonly -deps -test ./... >/dev/null); then
+              echo "::error file=$file::Cannot resolve $module"
+              failed=1
+            fi
+            (cd "$module" && go mod tidy -diff) || echo "::warning file=$file::Tidy differs for $module"
+            echo "::endgroup::"
+          done
+          exit "$failed"
+
       - name: Run the Go checks
         run: make checks TAGS=go CHANGED="$CHANGED"
 

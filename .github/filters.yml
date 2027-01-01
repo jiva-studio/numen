@@ -145,6 +145,7 @@ core:
 # name the folders of the others.
 structure:
   - *core_files
+  - .github/workflows/go.yml
   - docs/plugins/README.md
   - '**/*.go'
   - '**/go.mod'
