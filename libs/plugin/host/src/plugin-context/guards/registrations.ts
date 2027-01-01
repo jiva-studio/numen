@@ -47,10 +47,10 @@ function takeSnapshot<Registration extends object>(reg: Registration): Registrat
   return snapshot
 }
 
-function readEditorRegistration(
+function checkEditorPermission(
   target: PermissionTarget,
   registration: EditorExtensionRegistration,
-): EditorExtensionRegistration {
+): void {
   const { id, extension, syntax, renderers, widgets } = registration
   requireDeclaredEditorExtension(target, id)
   const canEdit = extension !== undefined || widgets !== undefined
@@ -60,6 +60,12 @@ function readEditorRegistration(
   if (!canEdit && !renderers?.length && !syntax) {
     throw new Error(`Plugin "${target.pluginId}" registers an empty editor extension "${id}"`)
   }
+}
+
+function readEditorRegistration(
+  registration: EditorExtensionRegistration,
+): EditorExtensionRegistration {
+  const { id, extension, syntax, renderers, widgets } = registration
   return {
     id,
     ...(extension !== undefined && { extension }),
@@ -116,7 +122,8 @@ export function createRegistrations(
       return add(host.views.registerDropHandler(pluginId, { types: declared, drop }))
     },
     addEditorExtension: (reg: EditorExtensionRegistration) => {
-      const snapshot = readEditorRegistration(target, reg)
+      const snapshot = readEditorRegistration(reg)
+      checkEditorPermission(target, snapshot)
       return add(host.views.registerEditorExtension(pluginId, snapshot))
     },
   }
