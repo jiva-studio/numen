@@ -61,7 +61,12 @@ function onAct(id: string): void {
     role="status"
   >
     <div class="answer-card__shade" />
-    <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
+    <div
+      ref="sheet"
+      class="answer-card__sheet card-numen"
+      :class="{ 'answer-card__sheet--resized': limit !== undefined }"
+      :style="{ blockSize: limit }"
+    >
       <div
         v-if="!isWaiting && canResize"
         role="separator"
@@ -152,11 +157,14 @@ function onAct(id: string): void {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1.5rem minmax(0, 1fr);
   box-sizing: border-box;
-  block-size: var(--answer-limit, auto);
-  max-block-size: min(var(--answer-limit, 50dvh), 75dvh);
+  max-block-size: 50dvh;
   overflow: hidden;
   box-shadow: none;
   transition: block-size var(--numen-motion) var(--numen-easing);
+}
+
+.answer-card__sheet--resized {
+  max-block-size: 75dvh;
 }
 
 .answer-card__handle {

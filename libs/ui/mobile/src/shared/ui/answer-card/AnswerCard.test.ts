@@ -18,11 +18,11 @@ const pointer = (clientY: number) => ({ clientY, button: 0 })
 function mountAtLimit() {
   vi.spyOn(browserViewport, 'watchFreeSpace').mockImplementation((report) => {
     report({ width: 320, height: 800 })
-    return () => {}
+    return vi.fn()
   })
   vi.spyOn(browserViewport, 'watchWhole').mockImplementation((_sheet, report) => {
     report({ width: 320, height: 400 })
-    return () => {}
+    return vi.fn()
   })
   return mountCard({ text: 'Peas go out in March. '.repeat(40) })
 }
