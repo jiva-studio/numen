@@ -25,6 +25,8 @@ updated: 30 December 2026
 
 **2.3.2** The application recognizes speech on your device by default, for dictation and for the recordings you transcribe. When the device cannot recognize it, the application sends the sound of the dictation or the recording to Numen Compute without asking each time. This happens, for example, while the speech model is still being downloaded, when there is no speech model for your language, or when the format of the recording is not supported on the device. When you choose Numen Compute for speech recognition in the settings, the sound goes to it first.
 
+**2.3.3** On a phone, the application asks for your permission before it first sends your messages, the text of your notes or sound to Numen Compute, and sends none without it. You withdraw the permission by turning off “AI services” in the settings of the application.
+
 **2.4** When you have not chosen a model for the Numen agent, the agent uses the first model in its list. When no other model is set up, that is a model of Numen Compute, so a message to the agent goes to Numen Compute unless you choose another model in the Model row of the agent.
 
 **2.5** Numen Notes for Android and for iPhone comes with the features of these services built in. Each sends data only when you use it, with the exceptions of clauses 2.3 and 2.3.1:
