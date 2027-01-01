@@ -2,7 +2,6 @@ package refresh
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -10,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/indexstate"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/ports"
 )
 
@@ -17,30 +17,6 @@ const (
 	cursorFile = "search.cursor"
 	indexFile  = "search.index"
 )
-
-type indexedFile struct {
-	Path string `json:"path"`
-	Hash string `json:"hash"`
-}
-
-// indexState records the last applied event before Follow advances the cursor.
-type indexState struct {
-	FeedID string                `json:"feedId"`
-	Seq    int64                 `json:"seq"`
-	Recipe string                `json:"recipe"`
-	Files  map[int64]indexedFile `json:"files"`
-}
-
-func (s *indexState) apply(batch []host.FileChange) {
-	for _, one := range batch {
-		if one.Event == host.EventFileRemoved {
-			delete(s.Files, one.SourceID)
-		} else {
-			s.Files[one.SourceID] = indexedFile{Path: one.Path, Hash: one.Hash}
-		}
-		s.Seq = one.Seq
-	}
-}
 
 // Follow invalidates cached results once per batch of indexed files and removals.
 func (b *Batch) Follow(ctx context.Context, id domain.VaultID) error {
@@ -51,7 +27,7 @@ func (b *Batch) Follow(ctx context.Context, id domain.VaultID) error {
 	defer unlock()
 	v := b.open(id)
 	from := changes.Source{Feed: v.Feed, Store: v.Store, CursorFile: cursorFile}
-	state, err := readIndexState(ctx, from)
+	state, err := readIndexState(ctx, from, v.IndexStates)
 	if err != nil {
 		return err
 	}
@@ -59,7 +35,7 @@ func (b *Batch) Follow(ctx context.Context, id domain.VaultID) error {
 		if batch[len(batch)-1].Seq <= state.Seq {
 			return nil
 		}
-		state.apply(batch)
+		applyChanges(&state, batch)
 		return b.saveIndexState(ctx, id, v, &state, true)
 	}
 	review := func(ctx context.Context) error {
@@ -82,19 +58,29 @@ func getIndexEvents() []string {
 	return []string{host.EventFileIndexed, host.EventFileRemoved}
 }
 
-func readIndexState(ctx context.Context, from changes.Source) (indexState, error) {
-	data, err := from.Store.Read(ctx, indexFile)
-	if err != nil && !errors.Is(err, host.ErrNotExist) {
-		return indexState{}, fmt.Errorf("read the search index state: %w", err)
+func applyChanges(state *indexstate.State, batch []host.FileChange) {
+	for _, one := range batch {
+		if one.Event == host.EventFileRemoved {
+			delete(state.Files, one.SourceID)
+		} else {
+			state.Files[one.SourceID] = indexstate.File{Path: one.Path, Hash: one.Hash}
+		}
+		state.Seq = one.Seq
 	}
-	var state indexState
-	if json.Unmarshal(data, &state) == nil && state.Files != nil && state.FeedID != "" {
-		return state, nil
-	}
-	return indexState{}, changes.Forget(ctx, from)
 }
 
-func (b *Batch) saveIndexState(ctx context.Context, id domain.VaultID, v Vault, state *indexState, isChanged bool) error {
+func readIndexState(ctx context.Context, from changes.Source, states ports.IndexStates) (indexstate.State, error) {
+	data, err := from.Store.Read(ctx, indexFile)
+	if err != nil && !errors.Is(err, host.ErrNotExist) {
+		return indexstate.State{}, fmt.Errorf("read the search index state: %w", err)
+	}
+	if state, ok := states.Decode(data); ok {
+		return state, nil
+	}
+	return indexstate.State{}, changes.Forget(ctx, from)
+}
+
+func (b *Batch) saveIndexState(ctx context.Context, id domain.VaultID, v Vault, state *indexstate.State, isChanged bool) error {
 	embedding, err := v.GetEmbeddingState(ctx)
 	if err != nil && !errors.Is(err, host.ErrNoSearchSource) {
 		return fmt.Errorf("read the search model: %w", err)
@@ -105,30 +91,29 @@ func (b *Batch) saveIndexState(ctx context.Context, id domain.VaultID, v Vault, 
 		}
 	}
 	state.Recipe = embedding.Recipe
-	data, err := json.Marshal(state)
+	data, err := v.IndexStates.Encode(*state)
 	if err != nil {
 		return fmt.Errorf("encode the search index state: %w", err)
 	}
 	return v.Store.Write(ctx, indexFile, data)
 }
 
-// readIndexedFiles reads the compacted index from its first event, including changes during the review.
-func readIndexedFiles(ctx context.Context, feed host.FileChangeLister) (indexState, error) {
+func readIndexedFiles(ctx context.Context, feed host.FileChangeLister) (indexstate.State, error) {
 	head, err := feed.ListFileChanges(ctx, host.FileChangeQuery{Since: host.FileChangeCursor{}, Events: getIndexEvents(), Limit: 0})
 	if err != nil {
-		return indexState{}, err
+		return indexstate.State{}, err
 	}
-	state := indexState{FeedID: head.Next.FeedID, Seq: 0, Recipe: "", Files: map[int64]indexedFile{}}
+	state := indexstate.State{FeedID: head.Next.FeedID, Seq: 0, Recipe: "", Files: map[int64]indexstate.File{}}
 	cursor := host.FileChangeCursor{FeedID: state.FeedID, Seq: 0}
 	for {
 		page, err := feed.ListFileChanges(ctx, host.FileChangeQuery{Since: cursor, Events: getIndexEvents(), Limit: 0})
 		if err != nil {
-			return indexState{}, err
+			return indexstate.State{}, err
 		}
 		if page.IsReset {
-			return indexState{}, changes.ErrReset
+			return indexstate.State{}, changes.ErrReset
 		}
-		state.apply(page.Changes)
+		applyChanges(&state, page.Changes)
 		if !page.HasMore {
 			return state, nil
 		}

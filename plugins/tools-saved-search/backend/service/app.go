@@ -173,7 +173,7 @@ func openFromEnv() (Hosts, error) {
 		vault := client.With(id)
 		index := search.With(id)
 		return refresh.Vault{
-			Feed: vault.Files, GetEmbeddingState: index.GetEmbeddingState, Search: index,
+			Feed: vault.Files, IndexStates: recordjson.IndexCodec{}, GetEmbeddingState: index.GetEmbeddingState, Search: index,
 			Notes: noteFiles{vault.Files, vault.Files, vault.Notes}, Lookup: vault.Notes,
 			Store: store.With(id), Records: recordjson.Codec{},
 		}

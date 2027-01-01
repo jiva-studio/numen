@@ -164,7 +164,7 @@ func newFixture(t *testing.T, refreshMinutes int) *fixture {
 				t.Errorf("the vault %q was opened, want %q", id, testVault)
 			}
 			return refresh.Vault{
-				Feed: f.feed, GetEmbeddingState: f.feed.getEmbeddingState,
+				Feed: f.feed, IndexStates: recordjson.IndexCodec{}, GetEmbeddingState: f.feed.getEmbeddingState,
 				Notes: f.vault, Lookup: f.vault, Search: f.search, Store: f.store, Records: recordjson.Codec{},
 			}
 		},

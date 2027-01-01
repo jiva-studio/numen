@@ -48,7 +48,7 @@ func newAppForTest(window *testsupport.Window, files *testVault, searches *tests
 	store := testsupport.NewFolder()
 	return NewAppOver(Hosts{
 		Open: func(domain.VaultID) refresh.Vault {
-			return refresh.Vault{Feed: files, Notes: files, Lookup: files, Search: searches, Store: store, Records: recordjson.Codec{}}
+			return refresh.Vault{Feed: files, IndexStates: recordjson.IndexCodec{}, Notes: files, Lookup: files, Search: searches, Store: store, Records: recordjson.Codec{}}
 		},
 		Window: window, Tasks: &testsupport.Tasks{},
 	}, settings.NewStore(), &clocktest.Fake{})

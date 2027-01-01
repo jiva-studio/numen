@@ -33,6 +33,7 @@ type Change struct {
 // Vault is what a run reads and writes of one vault.
 type Vault struct {
 	Feed              host.FileChangeLister
+	IndexStates       ports.IndexStates
 	GetEmbeddingState func(context.Context) (host.EmbeddingState, error)
 	Notes             ports.Notes
 	Lookup            ports.NoteLookup
