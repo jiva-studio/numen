@@ -79,7 +79,7 @@ func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*P
 	stopper := supervision.NewStopper(sups, processes, services, clock, errs.Report, processes.Output.Record)
 	evictor := supervision.NewEvictor(stopper)
 	scan := plugin.NewScanGate()
-	requirements := plugin.NewRequirements()
+	requirements := plugin.NewRequirements(target)
 	activation := plugin.NewActivation(plugin.ActivationDeps{
 		Set: set, Enablement: registry, Scan: scan, Mode: mode, Supervisors: sups, Processes: processes, Failures: failures,
 		Config: config, Stopper: stopper, Clock: clock, Requirements: requirements,

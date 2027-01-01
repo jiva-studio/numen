@@ -25,7 +25,7 @@ func (s *accountServer) GetSubscription(context.Context) (domain.State, error) {
 	return s.state, s.err
 }
 
-func (s *accountServer) ListPlans(context.Context) ([]domain.Plan, error) {
+func (s *accountServer) ListPlans(context.Context, bool) ([]domain.Plan, error) {
 	s.calls = append(s.calls, "ListPlans")
 	return s.plans, s.err
 }

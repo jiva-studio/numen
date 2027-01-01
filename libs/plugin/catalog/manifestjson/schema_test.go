@@ -29,7 +29,7 @@ const everyFieldManifest = `{
 		{"id": "lib", "kind": "runtime", "sources": [{"platform": "linux/amd64", "sourceUrl": "https://example.org/l.tgz", "sourceUrls": ["https://example.org/l.tgz"],
 			"checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "archiveMember": "l.so", "memberSha256": "2222222222222222222222222222222222222222222222222222222222222222"}],
 			"environment": ["GPU_*", "LIB_PATH"], "search": ["/opt/l/l.so*"]}],
-	"backend": {"entrypoint": "bin/full", "idleStopSeconds": 600, "lifecycle": "onDemand", "requires": ["identity"]},
+	"backend": {"entrypoint": "bin/full", "idleStopSeconds": 600, "lifecycle": "onDemand", "requires": [{"name": "identity", "when": "app.target == 'desktop.notes'"}]},
 	"frontend": {},
 	"settings": [
 		{"key": "mode", "type": "enum", "title": "Mode", "description": "d", "details": "dd", "group": "g", "default": "a", "palette": true, "icon": "gauge",

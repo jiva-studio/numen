@@ -25,7 +25,7 @@ func (c billingClient) GetSubscription(context.Context) (accountprotocol.Subscri
 	return c.state, c.err
 }
 
-func (c billingClient) ListPlans(context.Context) ([]accountprotocol.Plan, error) {
+func (c billingClient) ListPlans(context.Context, bool) ([]accountprotocol.Plan, error) {
 	return c.plans, c.err
 }
 
@@ -101,7 +101,7 @@ func TestSubscriptionAccess_ReturnsTheErrorOfTheServerAndNoSubscription(t *testi
 			t.Errorf("%s = (%+v, %v), want ErrUnreachable and no subscription", method, got.state, got.err)
 		}
 	}
-	if plans, err := server.NewSubscriptionAccess(client).ListPlans(t.Context()); !errors.Is(err, session.ErrUnreachable) || len(plans) != 0 {
+	if plans, err := server.NewSubscriptionAccess(client).ListPlans(t.Context(), false); !errors.Is(err, session.ErrUnreachable) || len(plans) != 0 {
 		t.Errorf("ListPlans = (%+v, %v), want ErrUnreachable and no plans", plans, err)
 	}
 }
@@ -226,7 +226,7 @@ func TestSubscriptionAccess_ListsThePlansInTheOrderOfTheServer(t *testing.T) {
 		{ID: "plus", Name: "Plus", QuotaBytes: 100 << 30, PriceCents: 1500, Currency: "USD", Period: domain.PeriodMonth, IsRecommended: true, UsageMultiple: 5},
 	}
 
-	got, err := server.NewSubscriptionAccess(billingClient{plans: sent}).ListPlans(t.Context())
+	got, err := server.NewSubscriptionAccess(billingClient{plans: sent}).ListPlans(t.Context(), false)
 
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("ListPlans = (%+v, %v), want %+v", got, err, want)
@@ -252,7 +252,7 @@ func TestSubscriptionAccess_ListsTheProductsOfTheStoresItKnows(t *testing.T) {
 		{ID: "max", Period: domain.PeriodMonth},
 	}
 
-	got, err := server.NewSubscriptionAccess(billingClient{plans: sent}).ListPlans(t.Context())
+	got, err := server.NewSubscriptionAccess(billingClient{plans: sent}).ListPlans(t.Context(), false)
 
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("ListPlans = (%+v, %v), want %+v", got, err, want)
@@ -263,7 +263,7 @@ func TestSubscriptionAccess_RefusesAPeriodItDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	client := billingClient{plans: []accountprotocol.Plan{{ID: "basic", Period: accountv1.BillingPeriod(42)}}}
 
-	if _, err := server.NewSubscriptionAccess(client).ListPlans(t.Context()); err == nil {
+	if _, err := server.NewSubscriptionAccess(client).ListPlans(t.Context(), false); err == nil {
 		t.Error("ListPlans with an unknown period succeeded, want an error")
 	}
 }

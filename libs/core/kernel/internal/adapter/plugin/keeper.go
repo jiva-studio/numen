@@ -116,7 +116,7 @@ func (k *Keeper) isKeepable(pluginID string) bool {
 	defer release()
 	p, ok := v.get(pluginID)
 	isWanted := v.isKept(pluginID) || p.Manifest.Backend.HasRequirement(manifest.RequirementIdentity) && k.requires.IsMet(plugindomain.ConditionIdentityWork)
-	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && isWanted && k.requires.GetUnmet(p.Manifest.Backend) == ""
+	return ok && p.Manifest.Backend.IsPersistent() && v.isEnabled(pluginID) && isWanted && k.requires.GetUnmet(p.Manifest.Backend, activationBackground) == ""
 }
 
 func (k *Keeper) isKept(pluginID string) bool {
@@ -149,7 +149,7 @@ func (k *Keeper) start(ctx context.Context, pluginID string) {
 		return
 	}
 	lease := lifecycle.Lease{Kind: lifecycle.OwnLease, Holder: newPersistentHolder()}
-	if _, err := k.starter.ensureActiveDuringDiscovery(withoutProvisioning(ctx), pluginID, lease); err != nil {
+	if _, err := k.starter.ensureActiveDuringDiscovery(withBackgroundActivation(ctx), pluginID, lease); err != nil {
 		// The activation has recorded the failure in the state of the plugin. The keeper does not repeat the start
 		// until the next exit, use or enabling.
 		return
@@ -251,7 +251,7 @@ func (k *Keeper) refreshOnce(ctx context.Context) {
 	}
 	release()
 	for _, p := range demanding {
-		if k.requires.GetUnmet(p.Manifest.Backend) == "" {
+		if k.requires.GetUnmet(p.Manifest.Backend, activationBackground) == "" {
 			if k.isKeepingAllPlugins() {
 				k.Keep(ctx, p.Manifest.ID)
 			}

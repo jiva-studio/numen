@@ -211,7 +211,11 @@ func newCompute(wire *v1.ManifestCompute) *manifest.Compute {
 }
 
 func newBackend(wire *v1.ManifestBackend) manifest.Backend {
-	return manifest.Backend{Entrypoint: wire.GetEntrypoint(), IdleStopSeconds: int(wire.GetIdleStopSeconds()), Lifecycle: wire.GetLifecycle(), Requires: wire.GetRequires()}
+	var requires []manifest.BackendRequirement
+	for _, one := range wire.GetRequires() {
+		requires = append(requires, manifest.BackendRequirement{Name: one.GetName(), When: one.GetWhen()})
+	}
+	return manifest.Backend{Entrypoint: wire.GetEntrypoint(), IdleStopSeconds: int(wire.GetIdleStopSeconds()), Lifecycle: wire.GetLifecycle(), Requires: requires}
 }
 
 func newFrontend(wire *v1.ManifestFrontend) *manifest.Frontend {

@@ -59,7 +59,7 @@
   "backend": {
     "entrypoint": "bin/numen-sync",
     "lifecycle": "persistent",
-    "requires": ["identity"]
+    "requires": [{ "name": "identity" }]
   },
   "settings": [
     {

@@ -188,7 +188,7 @@ func createQuestionLease(holder plugindomain.Holder) lifecycle.Lease {
 	return lifecycle.Lease{Kind: lifecycle.QuestionLease, Holder: holder}
 }
 
-func (a *Activation) prepareSupervisor(pluginID string) (manifest.DiscoveredPlugin, *lifecycle.Supervisor, error) {
+func (a *Activation) prepareSupervisor(ctx context.Context, pluginID string) (manifest.DiscoveredPlugin, *lifecycle.Supervisor, error) {
 	if a.mode.IsClosed() {
 		return manifest.DiscoveredPlugin{}, nil, errHostClosed
 	}
@@ -214,7 +214,7 @@ func (a *Activation) prepareSupervisor(pluginID string) (manifest.DiscoveredPlug
 	if !hasBackend {
 		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{PluginID: pluginID, Reason: plugindomain.WithoutBackend}
 	}
-	if unmet := a.requires.GetUnmet(p.Manifest.Backend); unmet != "" {
+	if unmet := a.requires.GetUnmet(p.Manifest.Backend, getActivationKind(ctx)); unmet != "" {
 		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{
 			PluginID: pluginID, Reason: plugindomain.RequirementUnmet, Requirement: unmet, Err: fmt.Errorf("it requires %s", unmet),
 		}
@@ -254,10 +254,10 @@ func (a *Activation) settlePluginInState(
 
 // EnsureActive starts the plugin where its process does not run, takes a use lease of the holder on it and
 // returns its endpoint. It then downloads what the plugin declares and is not on this machine, unless the context comes from
-// withoutProvisioning; a failed download releases the lease, is returned and is no failure of the plugin. Release returns the lease.
+// withBackgroundActivation; a failed download releases the lease, is returned and is no failure of the plugin. Release returns the lease.
 func (a *Activation) EnsureActive(ctx context.Context, pluginID string, holder plugindomain.Holder) (transport.Endpoint, error) {
 	endpoint, err := a.ensureActiveDuringDiscovery(ctx, pluginID, useLease(holder))
-	if err != nil || !isProvisioning(ctx) {
+	if err != nil || getActivationKind(ctx) == activationBackground {
 		return endpoint, err
 	}
 	if err := ensureProvisioned(ctx, a.set, a.processes, pluginID); err != nil {
@@ -276,7 +276,7 @@ func (a *Activation) EnsureActive(ctx context.Context, pluginID string, holder p
 func (a *Activation) EnsureRunning(
 	ctx context.Context, pluginID string, holder plugindomain.Holder,
 ) (endpoint transport.Endpoint, isQuestion bool, err error) {
-	p, sup, err := a.prepareSupervisor(pluginID)
+	p, sup, err := a.prepareSupervisor(ctx, pluginID)
 	if err != nil {
 		return supervision.CreateNoEndpoint(), false, err
 	}
@@ -294,14 +294,17 @@ func (a *Activation) EnsureRunning(
 	return endpoint, false, err
 }
 
-type withoutProvisioningKey struct{}
+type backgroundActivationKey struct{}
 
-func withoutProvisioning(ctx context.Context) context.Context {
-	return context.WithValue(ctx, withoutProvisioningKey{}, struct{}{})
+func withBackgroundActivation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, backgroundActivationKey{}, struct{}{})
 }
 
-func isProvisioning(ctx context.Context) bool {
-	return ctx.Value(withoutProvisioningKey{}) == nil
+func getActivationKind(ctx context.Context) string {
+	if ctx.Value(backgroundActivationKey{}) != nil {
+		return activationBackground
+	}
+	return activationCall
 }
 
 func ensureProvisioned(ctx context.Context, set activationPlugins, processes *supervision.Processes, pluginID string) error {
@@ -360,7 +363,7 @@ func (a *Activation) claimActivation(
 	ctx context.Context, pluginID string, lease lifecycle.Lease,
 ) (*claimedStart, transport.Endpoint, error) {
 	for {
-		p, sup, err := a.prepareSupervisor(pluginID)
+		p, sup, err := a.prepareSupervisor(ctx, pluginID)
 		if err != nil {
 			return nil, supervision.CreateNoEndpoint(), err
 		}
