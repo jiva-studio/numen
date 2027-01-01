@@ -106,7 +106,6 @@ function onUpdatePaymentMethod(): void {
           ? t('settings.subscription.ends')
           : t('settings.subscription.renews')
       "
-      :detail="current.state === 'cancelled' ? t('settings.subscription.wontRenew') : ''"
       :value="date"
       is-static
     />
