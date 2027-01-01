@@ -31,7 +31,7 @@ export type {
   HostServices,
 } from './context'
 export type { JsonValue, JsonObject } from './json'
-export type { WikilinkChoice, EditorHandle, NoteTabState } from './noteTab'
+export type { WikilinkChoice, EditorHandle, NoteTabState, NoteText } from './noteTab'
 export { definePlugin } from './plugin'
 export { getFileName, getFileStem, getRenamedPath, isNotePath, NOTE_TYPE } from './workspace'
 export type {

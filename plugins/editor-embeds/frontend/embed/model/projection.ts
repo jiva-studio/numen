@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue'
 import { Facet } from '@codemirror/state'
-import type { NoteTabState } from '@numen/plugin-sdk'
+import type { NoteText } from '@numen/plugin-sdk'
 import { findSection, replaceSection } from '../lib/section'
 import { t } from '../../lib/t'
 
@@ -9,11 +9,11 @@ export const ancestors = Facet.define<readonly string[], readonly string[]>({
 })
 
 export function createProjectedNote(
-  note: NoteTabState,
+  note: NoteText,
   title: string,
   chain: readonly string[],
   isReadOnly: Readonly<Ref<boolean>>,
-): NoteTabState {
+): NoteText {
   const section = computed(() => {
     const source = note.body.value
     if (!title) return { from: 0, to: source.length }
@@ -29,10 +29,8 @@ export function createProjectedNote(
     return `${t('embed.sectionMissing')} — ${title}`
   })
   return {
-    ...note,
-    get path() {
-      return note.path
-    },
+    isLoading: note.isLoading,
+    save: () => note.save(),
     extensions: ancestors.of(chain),
     body,
     errorMessage,

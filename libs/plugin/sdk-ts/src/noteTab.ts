@@ -15,24 +15,27 @@ export interface EditorHandle {
   reveal?(line: number): Promise<void>
 }
 
-// NoteTabState is the `state` prop the window passes the component of a note tab. The refs
-// are the host's store of the note: the component reads them and calls the methods to write.
-export interface NoteTabState {
+export interface NoteText {
   readonly extensions?: Extension
-  readonly path: string
   readonly body: Readonly<Ref<string>>
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
+  readonly isReadOnly?: Readonly<Ref<boolean>>
+  // An editor can supply the exact text it read before the change.
+  updateBody(text: string, observed?: string): void
+  save(): void
+}
+
+// NoteTabState is the `state` prop the window passes the component of a note tab. The refs
+// are the host's store of the note: the component reads them and calls the methods to write.
+export interface NoteTabState extends NoteText {
+  readonly path: string
   readonly fileConflict?: Readonly<Ref<'gone' | null>>
   readonly hasUnsavedText?: Readonly<Ref<boolean>>
-  readonly isReadOnly?: Readonly<Ref<boolean>>
   readonly wikilinks?: {
     search(query: string): Promise<readonly WikilinkChoice[]>
     getHeadings(noteTitle: string): Promise<readonly string[]>
   }
-  // An editor can supply the exact text it read before the change.
-  updateBody(text: string, observed?: string): void
-  save(): void
   // Writes the text on screen as the file again, when the file was removed.
   keepMine?(): void
   // Gives up the unsaved text and shows the version on disk, or the text last saved where the file

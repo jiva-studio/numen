@@ -1,6 +1,6 @@
 import { definePlugin, type EditorRenderer, type PluginContext } from '@numen/plugin-sdk'
 import { mathSyntax } from './lib/syntax'
-import { createFontSheet } from './lib/fonts'
+import { createFontSheet } from './ui/fonts'
 
 function createRenderer(
   useFonts: ReturnType<typeof createFontSheet>,

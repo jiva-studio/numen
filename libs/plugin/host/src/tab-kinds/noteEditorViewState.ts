@@ -26,6 +26,13 @@ export function createViewStateFactory(
       { targetPath: path, id: `view:${NOTE_EDITOR}:${mountCount}`, buffer },
       deps,
     )
-    return createNoteView ? createNoteView(note) : note
+    if (!createNoteView) return note
+    return {
+      ...note,
+      ...createNoteView(note),
+      get path() {
+        return note.path
+      },
+    }
   }
 }

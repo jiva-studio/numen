@@ -2,7 +2,7 @@ import { parser } from '@lezer/markdown'
 import { createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { describe, expect, it } from 'vitest'
 import { activate } from './index'
-import { createFontSheet } from './lib/fonts'
+import { createFontSheet } from './ui/fonts'
 
 function getTree(text: string) {
   const plugin = createMockPluginContext()
