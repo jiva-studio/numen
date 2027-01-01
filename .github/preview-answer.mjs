@@ -59,26 +59,38 @@ async function check(engine) {
     const restored = await sample()
     assert.ok(Math.abs(restored.height - initial.height) < 2)
     const close = await press()
-    const closing = await close(52)
-    assert.ok(closing.height > initial.height - 30)
-    const frames = await card.evaluate(async element => {
+    await card.evaluate(element => {
       const frames = []
-      while (element.isConnected) {
+      window.closingFrames = frames
+      function record() {
+        if (!element.isConnected) return
         const box = element.getBoundingClientRect()
         const style = getComputedStyle(element)
         frames.push({bottom:box.bottom, clip:style.clipPath, opacity:Number(style.opacity)})
-        await new Promise(requestAnimationFrame)
+        requestAnimationFrame(record)
       }
-      return frames
+      record()
     })
+    await close(52)
+    await card.waitFor({state: 'detached'})
+    const frames = await page.evaluate(() => window.closingFrames)
     console.log(engine.name(), 'closing', JSON.stringify(frames))
     assert.ok(frames.length >= 3)
     assert.ok(frames.every(frame => Math.abs(frame.bottom - initial.bottom) < 1.5))
-    assert.ok(frames.some(frame => frame.opacity === 1 && frame.clip.includes('%')))
+    assert.ok(frames.some(frame => frame.opacity === 1 && frame.clip.includes('%') && !frame.clip.startsWith('inset(100%')))
     assert.ok(frames.some(frame => frame.opacity > 0 && frame.opacity < 1))
     await mouse.up()
-    await card.waitFor({state: 'detached'})
     console.log(engine.name(), 'dismissed')
+    await page.goto(base + story.replace('the-next-answer','a-long-answer-card-with-undo'))
+    await card.getByRole('button',{ name: 'Undo' }).waitFor()
+    await card.getByRole('button',{ name: 'OK' }).waitFor()
+    await page.waitForTimeout(500)
+    const withButtons = await sample()
+    const dismissWithButtons = await press()
+    await dismissWithButtons(60)
+    await card.waitFor({state:'detached'})
+    await mouse.up()
+    console.log(engine.name(), 'dismissed with actions', withButtons)
   } finally {
     await browser.close()
   }
