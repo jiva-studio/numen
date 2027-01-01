@@ -168,6 +168,13 @@ func (w versionWriter) SaveVersion(ctx context.Context, record textdomain.Record
 	return w.VersionWriter.SaveVersion(ctx, record)
 }
 
+func (w versionWriter) SetVersionPath(ctx context.Context, file, path string) error {
+	if err := w.faults.check("set path"); err != nil {
+		return err
+	}
+	return w.VersionWriter.SetVersionPath(ctx, file, path)
+}
+
 func (w versionWriter) RemoveVersion(ctx context.Context, file string) error {
 	if err := w.faults.check("remove version", file); err != nil {
 		return err
@@ -210,6 +217,13 @@ func (f faultyFiles) Open(v domain.Vault) (textport.TextFiles, error) {
 type textFiles struct {
 	textport.TextFiles
 	faults *faults
+}
+
+func (f textFiles) ListTextFiles(ctx context.Context) ([]domain.FileStat, error) {
+	if err := f.faults.check("list files"); err != nil {
+		return nil, err
+	}
+	return f.TextFiles.ListTextFiles(ctx)
 }
 
 func (f textFiles) ReadTextRecord(ctx context.Context, name string) (textdomain.Record, error) {
@@ -261,6 +275,13 @@ func (r faultyReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
 type faultyReader struct {
 	vaultport.VaultReader
 	faults *faults
+}
+
+func (r faultyReader) WalkFiles(ctx context.Context, report func(domain.FileStat) error) error {
+	if err := r.faults.check("walk"); err != nil {
+		return err
+	}
+	return r.VaultReader.WalkFiles(ctx, report)
 }
 
 func (r faultyReader) StatFile(ctx context.Context, path string) (domain.FileStat, error) {

@@ -171,6 +171,45 @@ func TestAFileWithTheContentGetsTheLostTextsBack(t *testing.T) {
 	}
 }
 
+func TestLostTextsCanBeDeletedAtTheExactTimeOfTheCompleteList(t *testing.T) {
+	l := newLostScene(t)
+	l.useProvider()
+	l.putFileList(t)
+	l.deleteScan(t)
+	l.deleteLostTexts(t)
+	l.clock.Advance(time.Minute)
+	l.putCompleteTime(t, l.clock.Now())
+	pass := textversion.NewDeleteLostTexts(l.deps)
+	if needed, err := pass.IsPassNeeded(t.Context(), l.vault); err != nil || !needed {
+		t.Fatalf("pass needed = %v, error = %v", needed, err)
+	}
+	l.deleteLostTexts(t)
+	l.requireTexts(t, "at the time of the complete list", 0)
+}
+
+func TestCleanupKeepsLostTextsWhenTheVaultCannotBeChecked(t *testing.T) {
+	for _, operation := range []string{"walk", "list files"} {
+		l := newLostScene(t)
+		l.deleteScan(t)
+		l.faults.fail(operation)
+		if err := textversion.NewDeleteLostTexts(l.deps).Execute(t.Context(), l.vault); !errors.Is(err, errBroken) {
+			t.Errorf("%s: error = %v, want the failure of the vault", operation, err)
+		}
+		l.requireTexts(t, operation, 2)
+		if len(l.reported) != 0 {
+			t.Errorf("%s: reported %v", operation, l.reported)
+		}
+	}
+}
+
+func TestCleanupKeepsOnlyTextsWhoseContentIsStillPresent(t *testing.T) {
+	l := newLostScene(t)
+	l.deleteScan(t)
+	l.files[copyPath] = []byte("different content")
+	l.deleteLostTexts(t)
+	l.requireTexts(t, "with unrelated content", 0)
+}
+
 func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, l *lostScene){
 		"a plugin that lists files stated no time": func(t *testing.T, l *lostScene) {

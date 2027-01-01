@@ -32,6 +32,35 @@ func TestRecordingAVersionFailsWithTheStoreThatFails(t *testing.T) {
 	}
 }
 
+func TestAFileThatReturnsToTheVaultNeedsItsVersionPathSaved(t *testing.T) {
+	s, broken := newFaultyScene(t)
+	original, put := s.files[scanPath], s.getScanPut("scanned")
+	delete(s.files, scanPath)
+	if _, err := s.versions.PutVersion(t.Context(), s.vault, ocr, put); err != nil {
+		t.Fatal(err)
+	}
+	s.files[scanPath] = original
+	broken.fail("set path")
+	if _, err := s.versions.Texts.ListVersions(t.Context(), s.vault, scanPath, put.InputHash); !errors.Is(err, errBroken) {
+		t.Fatalf("listing with a failed path update = %v", err)
+	}
+	broken.clear()
+	s.requireLiveText(t, scanPath, "scanned")
+	if records := s.stores.ListRecords(t, ""); len(records) != 1 || records[0].Version.Path != scanPath {
+		t.Errorf("records after retry = %+v", records)
+	}
+}
+
+func TestVersionListingPreservesFailuresReadingProperties(t *testing.T) {
+	s, broken := newFaultyScene(t)
+	s.files[talkPath] = []byte(talkNote)
+	s.putTalkVersion(t, "article", "The article.")
+	broken.fail("open vault")
+	if _, err := s.versions.Texts.ListVersions(t.Context(), s.vault, talkPath, ""); !errors.Is(err, errBroken) {
+		t.Errorf("listing a property version = %v, want the vault failure", err)
+	}
+}
+
 func TestANewVersionIsDatedByTheClock(t *testing.T) {
 	s := newScene(t)
 

@@ -68,6 +68,19 @@ func (protectedStore) Delete(context.Context, domain.VaultID, string, func() err
 	return errors.New("unexpected deletion")
 }
 
+func TestConfirmedDeletionKeepsVersionsWhenTheOwnerFails(t *testing.T) {
+	s := newScene(t)
+	s.writePluginFile(t, ocr)
+	s.runEntry(t, ocr)
+	data := textversion.NewPluginData(s.versions.Versions, s.stores.Folders).WithCleanup(protectedStore{})
+	if err := data.DeleteConfirmed(t.Context(), s.vault, ocr, true); err == nil {
+		t.Fatal("the owner failed, want a deletion error")
+	}
+	if records := s.stores.ListRecords(t, ""); len(records) != 1 {
+		t.Errorf("records = %v, want the owner's original version", records)
+	}
+}
+
 func TestOwnerRequiresCoordinatedDeletion(t *testing.T) {
 	s := newScene(t)
 	s.writePluginFile(t, ocr)

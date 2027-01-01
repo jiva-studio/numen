@@ -296,6 +296,43 @@ func TestDeletePluginVersionsRemovesTheRecordsAndReportsTheFiles(t *testing.T) {
 	}
 }
 
+func TestReplacingAVersionKeepsItsCreationTimeAndOnlyItsRequestedSegments(t *testing.T) {
+	s := newScene(t)
+	s.recordScan(t)
+	s.put(t, plugin.TextPut{Segments: []domain.TextSegment{{Text: "one "}, {Text: "two "}}})
+	before := s.stores.ListRecords(t, "")[0]
+	s.put(t, plugin.TextPut{KeptSegmentCount: 1, Segments: []domain.TextSegment{{Text: "three"}}})
+	after := s.stores.ListRecords(t, "")
+	if len(after) != 1 || !after[0].Version.CreateTime.Equal(before.Version.CreateTime) || !after[0].WriteTime.After(before.WriteTime) {
+		t.Fatalf("before = %+v, after = %+v", before, after)
+	}
+	if _, words := s.getLiveVersion(t); words != "one three" {
+		t.Errorf("text = %q, want one three", words)
+	}
+}
+
+func TestInvalidKeptSegmentCountsLeaveTheExistingVersionIntact(t *testing.T) {
+	s := newScene(t)
+	s.recordScan(t)
+	s.putPage(t, "first")
+	s.listener.take()
+	for _, count := range []int{-1, 2} {
+		_, err := s.versions.PutVersion(t.Context(), s.vault, ocr, plugin.TextPut{
+			Path: scanPath, Key: "scan", Kind: kindRecognition, InputHash: s.getContentHash(),
+			KeptSegmentCount: count, Segments: []domain.TextSegment{{Text: "second"}},
+		})
+		if !errors.Is(err, textdomain.ErrInvalidVersion) {
+			t.Errorf("keeping %d segments: error = %v", count, err)
+		}
+		if _, words := s.getLiveVersion(t); words != "first" {
+			t.Errorf("keeping %d segments: text = %q, want first", count, words)
+		}
+	}
+	if changed := s.listener.take(); len(changed) != 0 {
+		t.Errorf("reported changes = %v", changed)
+	}
+}
+
 func TestRecordVersionRejectsInvalidVersions(t *testing.T) {
 	s := newScene(t)
 	ctx := t.Context()
