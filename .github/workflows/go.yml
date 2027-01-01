@@ -462,19 +462,18 @@ jobs:
           GOWORK: "off"
         run: |
           # Plugin modules resolve the SDK through go.work under go/plugin-gomod.
+          files=$(git ls-files 'go.mod' '*/go.mod' ':!plugins/**')
+          test -n "$files"
           failed=0
-          for file in $(git ls-files '*/go.mod' ':!plugins/**'); do
+          while IFS= read -r file; do
             module=$(dirname "$file")
             echo "::group::$module"
-            if ! (cd "$module" && go list -mod=readonly -deps -test ./... >/dev/null); then
+            if ! (cd "$module" && go list -mod=readonly -deps -test ./... tool >/dev/null); then
               echo "::error file=$file::Cannot resolve $module"
               failed=1
             fi
-            if [ "$module" = tools/epochkey ]; then
-              (cd "$module" && go mod tidy -diff) || echo "::warning file=$file::Tidy differs for $module"
-            fi
             echo "::endgroup::"
-          done
+          done <<< "$files"
           exit "$failed"
 
       - name: Run the Go checks
