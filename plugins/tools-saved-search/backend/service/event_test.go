@@ -1,31 +1,97 @@
 package service_test
 
 import (
+	"errors"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 )
 
 func addWinterNote(f *fixture) {
+	f.feed.add(host.EventFileIndexed, 2, "Harbor/Winter.md", "winter")
 	f.vault.WriteFile("Harbor/Winter.md", "# Winter\n\n"+winterText+"\n")
 	f.searches.SetAnswer(stormsQuery, getStormsAnswer(mooringText, passage("Harbor/Winter.md", "Winter", winterText, 0.5)))
+}
+
+func TestOnlyIndexedFilesAndRemovalsRefreshExistingResults(t *testing.T) {
+	f := newFixture(t, 0)
+	f.addStormsNote()
+	f.handleFilesChanged(t)
+	f.feed.add(host.EventFileAdded, 2, "Harbor/Winter.md", "winter")
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 1 {
+		t.Fatalf("searches before indexing = %d, want 1", got)
+	}
+
+	addWinterNote(f)
+	f.handleFilesChanged(t)
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 2 {
+		t.Fatalf("searches after two deliveries = %d, want 2", got)
+	}
+	if got := getResultPaths(f.getResults(t, stormsPath)); !slices.Contains(got, "Harbor/Winter.md") {
+		t.Errorf("results = %v, want the new match", got)
+	}
+
+	f.feed.add(host.EventFileRemoved, 2, "Harbor/Winter.md", "")
+	f.searches.SetAnswer(stormsQuery, getStormsAnswer(mooringText))
+	f.handleFilesChanged(t)
+	if got := getResultPaths(f.getResults(t, stormsPath)); slices.Contains(got, "Harbor/Winter.md") {
+		t.Errorf("results = %v, want the removed file gone", got)
+	}
+}
+
+func TestAReindexedFileWithTheSameTextRefreshesTheSearch(t *testing.T) {
+	f := newFixture(t, 0)
+	f.addStormsNote()
+	f.handleFilesChanged(t)
+	f.feed.recipe = "another model"
+	f.feed.add(host.EventFileIndexed, 1, "Harbor/Gale.md", "gale")
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 2 {
+		t.Errorf("searches = %d, want 2 after the model changed", got)
+	}
+}
+
+func TestResetComparesTheIndexedFilesAndTheModel(t *testing.T) {
+	f := newFixture(t, 0)
+	f.addStormsNote()
+	f.handleFilesChanged(t)
+	f.feed.id = "rebuilt"
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 1 {
+		t.Fatalf("searches after an unchanged reset = %d, want 1", got)
+	}
+	f.feed.id = "second rebuild"
+	f.feed.add(host.EventFileIndexed, 1, "Harbor/Gale.md", "new text")
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 2 {
+		t.Fatalf("searches after a changed reset = %d, want 2", got)
+	}
+	f.feed.id = "third rebuild"
+	f.feed.recipe = "another model"
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 3 {
+		t.Errorf("searches after changing the model = %d, want 3", got)
+	}
 }
 
 func TestHandleEventMarksTheSearchesOfTheVaultAndRunsTheDueOnes(t *testing.T) {
 	f := newFixture(t, 10)
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 	if record := f.readRecord(t, stormsID); len(record.Results) != 2 {
 		t.Fatalf("record = %+v, want the first run of the search without a cache", record)
 	}
 
 	addWinterNote(f)
 	markedAt := f.clock.Advance(time.Minute)
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 
 	record := f.readRecord(t, stormsID)
 	if record.StaleSince == nil || !record.StaleSince.Equal(markedAt) || slices.ContainsFunc(record.Results, func(r resultcache.Result) bool { return r.Path == "Harbor/Winter.md" }) {
@@ -33,7 +99,7 @@ func TestHandleEventMarksTheSearchesOfTheVaultAndRunsTheDueOnes(t *testing.T) {
 	}
 
 	f.clock.Set(getStartTime().Add(10 * time.Minute))
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 
 	if got := getResultPaths(f.getResults(t, stormsPath)); !slices.Contains(got, "Harbor/Winter.md") {
 		t.Errorf("results = %v at the end of the cooldown, want the new note included", got)
@@ -44,7 +110,7 @@ func TestHandleEventIgnoresAnotherEvent(t *testing.T) {
 	f := newFixture(t, 0)
 	f.addStormsNote()
 
-	for _, event := range []string{"onStartup", "onSearchSourceReady:" + testVault, "onIndexChanged"} {
+	for _, event := range []string{"onStartup", "onSearchSourceReady:" + testVault, "onIndexChanged:" + testVault} {
 		if err := f.app.HandleEvent(t.Context(), event); err != nil {
 			t.Errorf("HandleEvent(%q) = %v, want nil", event, err)
 		}
@@ -65,7 +131,7 @@ func TestHandleEventReturnsBeforeTheBatchEnds(t *testing.T) {
 	defer release()
 
 	returned := make(chan error, 1)
-	go func() { returned <- f.app.HandleEvent(t.Context(), indexChangedEvent) }()
+	go func() { returned <- f.app.HandleEvent(t.Context(), filesChangedEvent) }()
 
 	select {
 	case err := <-returned:
@@ -75,8 +141,8 @@ func TestHandleEventReturnsBeforeTheBatchEnds(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("HandleEvent waits for the held search, want it to return at once")
 	}
-	if files, err := f.store.List(t.Context()); err != nil || len(files) != 0 {
-		t.Errorf("store = %v, %v while the search is held, want nothing written yet", files, err)
+	if _, err := f.store.Read(t.Context(), stormsID+".json"); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("result while the search is held = %v, want no cached results yet", err)
 	}
 	release()
 	f.app.Wait()
@@ -104,7 +170,7 @@ func TestCloseCancelsAndWaitsForBackgroundDueRuns(t *testing.T) {
 		}),
 	)
 
-	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
+	if err := f.app.HandleEvent(t.Context(), filesChangedEvent); err != nil {
 		t.Fatalf("HandleEvent = %v", err)
 	}
 	select {
@@ -139,7 +205,7 @@ func TestCloseCancelsAndWaitsForBackgroundDueRuns(t *testing.T) {
 	if finished := f.tasks.ListFinished(); len(finished) != 1 {
 		t.Errorf("finished tasks = %v after Shutdown, want the one of the refresh", finished)
 	}
-	if files, err := f.store.List(t.Context()); err != nil || len(files) != 0 {
-		t.Errorf("store = %v, %v after Shutdown, want nothing written", files, err)
+	if _, err := f.store.Read(t.Context(), stormsID+".json"); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("result after Shutdown = %v, want no cached results", err)
 	}
 }
