@@ -152,8 +152,6 @@ export const TheNextAnswer: Story = {
     const canvas = within(canvasElement)
     const card = await sendMessage(canvasElement)
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Undo' })).toBeVisible())
-    const handle = within(card).getByRole('button', { expanded: false })
-    await userEvent.click(handle)
     await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     await userEvent.type(
       canvas.getByRole('textbox', { name: 'Message to Numen' }),
@@ -167,6 +165,8 @@ export const TheNextAnswer: Story = {
     ).toBeInTheDocument()
     await expect(card).toHaveTextContent('Review Anna’s badge mockups')
     await expect(card).toHaveTextContent('What is still open before the beta?')
+    const handle = await within(card).findByRole('button', { expanded: false })
+    await userEvent.click(handle)
     await expect(handle).toBeVisible()
     await expect(handle).toHaveAttribute('aria-expanded', 'true')
   },

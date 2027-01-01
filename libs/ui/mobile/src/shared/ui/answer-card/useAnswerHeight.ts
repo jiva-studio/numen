@@ -21,10 +21,7 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
       }
     },
   })
-  const limit = computed(() => {
-    if (at.value === null || at.value <= 0) return chosen.value
-    return `${at.value}px`
-  })
+  const limit = computed(() => (at.value === null ? chosen.value : `${at.value}px`))
 
   function onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || !event.isPrimary) return

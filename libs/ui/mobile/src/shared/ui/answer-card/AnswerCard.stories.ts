@@ -142,17 +142,11 @@ export const ChangesHeightOnATap: Story = {
   },
 }
 
-export const ExpandsAShortAnswer: Story = {
+export const KeepsAShortAnswerAtItsOwnHeight: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('button', { expanded: false })
-    const initial = card.clientHeight
-    await dragHandle(handle, 500, 100)
-    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
-    await expect(handle).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.click(handle)
-    await waitFor(() => expect(card.clientHeight).toBe(initial))
+    await expect(within(card).queryByRole('button', { expanded: false })).toBeNull()
   },
 }
 
