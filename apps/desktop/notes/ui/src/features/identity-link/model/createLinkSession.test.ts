@@ -60,6 +60,30 @@ describe('createLinkSession', () => {
     expect(startLink).toHaveBeenLastCalledWith('joiner', 'scan', 'numen://x')
   })
 
+  it('waits for the stalled link to be cancelled once before retrying', async () => {
+    const waiting = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
+    let release: () => void = () => undefined
+    const cancelled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const cancelLink = vi.fn(async () => {
+      await cancelled
+      return ok(undefined)
+    })
+    const startLink = vi.fn(() => ok(waiting))
+    const { session } = openSession({ startLink, getLink: () => ok(waiting), cancelLink })
+    await session.start('show')
+    await vi.advanceTimersByTimeAsync(15_000)
+    const retry = session.retry()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(cancelLink).toHaveBeenCalledOnce()
+    expect(startLink).toHaveBeenCalledOnce()
+    release()
+    await retry
+    expect(startLink).toHaveBeenCalledTimes(2)
+    expect(session.isStalled.value).toBe(false)
+  })
+
   it('starts a link and reads it again every half second until it ends', async () => {
     const getLink = vi.fn(() => ok(createLinkInfo()))
     const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
