@@ -95,7 +95,7 @@ func (r *Repository) saveBatch(ctx context.Context, vectors []Vector) error {
 	return nil
 }
 
-func (r *Repository) recordIndexedFiles(ctx context.Context, tx *sqlwrite.Transaction, written []int64) ([]domain.VaultID, error) {
+func (r *Repository) recordIndexedFiles(ctx context.Context, tx *sqlwrite.Transaction, written []int64) (_ []domain.VaultID, err error) {
 	ids, err := json.Marshal(written)
 	if err != nil {
 		return nil, err
@@ -104,6 +104,7 @@ func (r *Repository) recordIndexedFiles(ctx context.Context, tx *sqlwrite.Transa
 	if err != nil {
 		return nil, fmt.Errorf("read sources of stored vectors: %w", err)
 	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 	changed, err := r.feed.RecordIndexedFiles(ctx, tx, rows)
 	if err != nil {
 		return nil, err

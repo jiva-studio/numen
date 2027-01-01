@@ -31,12 +31,13 @@ func (c *Changes) GetSearchModel() SearchModel {
 // RecheckIndexed handles a model switch that can reuse vectors already on disk.
 func (c *Changes) RecheckIndexed(ctx context.Context, db *sql.DB) error {
 	var vaults []domain.VaultID
-	err := sqlwrite.RunInTransaction(ctx, db, func(tx *sqlwrite.Transaction) error {
+	err := sqlwrite.RunInTransaction(ctx, db, func(tx *sqlwrite.Transaction) (err error) {
 		vaults = nil
 		rows, err := tx.QueryContext(ctx, getStatement("indexed_sources"))
 		if err != nil {
 			return fmt.Errorf("read sources for the new model: %w", err)
 		}
+		defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 		vaults, err = c.RecordIndexedFiles(ctx, tx, rows)
 		if err != nil {
 			return err
@@ -52,9 +53,9 @@ func (c *Changes) RecheckIndexed(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// RecordIndexedFiles consumes the ordered sources of a write and returns the vaults to notify.
-func (c *Changes) RecordIndexedFiles(ctx context.Context, tx *sqlwrite.Transaction, rows *sql.Rows) (_ []domain.VaultID, err error) {
-	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+// RecordIndexedFiles takes the ordered sources of a write and returns the vaults to notify.
+// The caller owns the rows.
+func (c *Changes) RecordIndexedFiles(ctx context.Context, tx *sqlwrite.Transaction, rows *sql.Rows) ([]domain.VaultID, error) {
 	var vaults []domain.VaultID
 	for rows.Next() {
 		var vault, source int64
@@ -69,7 +70,7 @@ func (c *Changes) RecordIndexedFiles(ctx context.Context, tx *sqlwrite.Transacti
 			vaults = append(vaults, id)
 		}
 	}
-	return vaults, rows.Err()
+	return vaults, nil
 }
 
 // RecordIndexed records the completed search data in the transaction that wrote it.
