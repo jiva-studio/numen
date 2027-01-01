@@ -7,6 +7,14 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --ipc=host
+      env:
+        GIT_CONFIG_COUNT: 1
+        GIT_CONFIG_KEY_0: safe.directory
+        GIT_CONFIG_VALUE_0: '*'
+        HUSKY: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -27,3 +35,5 @@ jobs:
           name: phone-storybook
           path: apps/mobile/notes/ui/storybook-static
           retention-days: 2
+      - name: Check the grip in the built phone story
+        run: node .github/preview-answer.mjs

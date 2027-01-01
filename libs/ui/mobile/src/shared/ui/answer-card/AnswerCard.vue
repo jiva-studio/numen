@@ -39,7 +39,7 @@ defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const { limit, offset, isMoving, onPointerDown } = useAnswerHeight(
+const { limit, opacity, isMoving, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
 )
@@ -58,7 +58,7 @@ function onAct(id: string): void {
   <div
     class="numen answer-card rise-numen"
     :class="{ 'answer-card--moving': isMoving }"
-    :style="{ translate: offset }"
+    :style="{ opacity }"
     role="status"
   >
     <div class="answer-card__shade" />
@@ -108,10 +108,11 @@ function onAct(id: string): void {
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
   transform-origin: 85% 100%;
-  transition: translate var(--numen-motion) ease-out;
+  transition: opacity var(--numen-motion) var(--numen-easing);
 }
 
-.answer-card--moving {
+.answer-card--moving,
+.answer-card--moving .answer-card__sheet {
   transition: none;
 }
 
@@ -119,9 +120,12 @@ function onAct(id: string): void {
   animation: answer-card-dismiss var(--numen-motion) ease-out both;
 }
 
+.answer-card.sink-numen .answer-card__sheet {
+  block-size: 0;
+}
+
 @keyframes answer-card-dismiss {
   to {
-    transform: translateY(100%);
     opacity: 0;
   }
 }
@@ -144,10 +148,11 @@ function onAct(id: string): void {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1.5rem minmax(0, 1fr);
   box-sizing: border-box;
-  block-size: clamp(50dvh, var(--answer-limit), 75dvh);
+  block-size: min(var(--answer-limit), 75dvh);
   max-block-size: 100%;
   overflow: hidden;
   box-shadow: none;
+  transition: block-size var(--numen-motion) var(--numen-easing);
 }
 
 .answer-card__handle {
@@ -241,7 +246,8 @@ function onAct(id: string): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .answer-card {
+  .answer-card,
+  .answer-card__sheet {
     transition: none;
   }
 
