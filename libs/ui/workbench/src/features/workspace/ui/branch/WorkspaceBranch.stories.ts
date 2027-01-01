@@ -84,6 +84,7 @@ const meta: Meta<Knobs> = {
           minimum: args.minimum,
           handleLabel: 'Resize panes',
           getStripEdge: () => NO_STRIP_EDGE,
+          tabsPosition: 'top',
           choose: fn(),
           close: fn(),
           startTabPress: fn(),

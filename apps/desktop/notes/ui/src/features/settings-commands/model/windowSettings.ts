@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import type { ConnectionStore } from '@/entities/connection'
 import {
   createChangeFollower,
@@ -67,6 +67,9 @@ export function createWindowSettings({
   const reportError = (error: unknown) => writeSettingsMessage(formatError(error), 'error')
   watch(appearance.preview.display.sized, () => onSizeChanged())
   watch(() => rest.read.getSetting(['app', 'appearance', 'language']), applyLanguageChoice)
+  const tabsPosition = computed(() =>
+    rest.read.getSetting(['app', 'appearance', 'tabsPosition']) === 'bottom' ? 'bottom' : 'top',
+  )
   const windowSettingPalette = createWindowSettingPalette({ rest, appearance })
   const changeWatcher = createChangeFollower({
     watchSettings,
@@ -81,6 +84,7 @@ export function createWindowSettings({
   let isFollowing = false
   return {
     appearance,
+    tabsPosition,
     settingPalette: windowSettingPalette,
     paletteLists: windowSettingPalette.lists,
     start: async () => {

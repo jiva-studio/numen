@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef, watch, type VNode } from 'vue'
+import { inject, onMounted, useTemplateRef, watch, type VNode } from 'vue'
+import { WORKSPACE_CONTEXT } from '../../model/context'
 import { PaneBody } from './body'
 import { PaneStrip } from './strip'
 import type { Pane, TabId } from '../../lib/node'
@@ -31,6 +32,7 @@ defineSlots<{
 }>()
 
 /* ---------------------------------- State --------------------------------- */
+const workspace = inject(WORKSPACE_CONTEXT)
 const strip = useTemplateRef<InstanceType<typeof PaneStrip>>('strip')
 
 /* ---------------------------------- Hooks --------------------------------- */
@@ -58,7 +60,8 @@ function onLeave(tab: TabId): void {
 
 <template>
   <section
-    class="pane numen bg-surface text-ink flex min-h-0 min-w-0 flex-col"
+    class="pane numen bg-surface text-ink flex min-h-0 min-w-0"
+    :class="workspace?.tabsPosition === 'bottom' ? 'flex-col-reverse' : 'flex-col'"
     :data-workspace-pane="pane.id"
     :data-focused="isFocused || undefined"
     @pointerdown="onClaim"

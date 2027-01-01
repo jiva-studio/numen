@@ -68,7 +68,15 @@ export const createWindow = (transports: WindowTransports) => {
     plugins,
     palettes,
   })
-  return { tabs, tabParts, vault, getTarget, palettes, start }
+  return {
+    tabs,
+    tabParts,
+    vault,
+    getTarget,
+    palettes,
+    start,
+    tabsPosition: windowSettings.tabsPosition,
+  }
 }
 
 /** What the component that draws the window is given. */

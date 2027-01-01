@@ -16,6 +16,7 @@ import { type NodeId, type Tab, type TabId, type Workspace } from '../lib/node'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<WorkspaceLayoutProps>(), {
+  tabsPosition: 'top',
   edge: 22,
   threshold: 4,
   minimum: 220,
@@ -76,7 +77,13 @@ provide(
   WORKSPACE_CONTEXT,
   computed<WorkspaceContext>(() => ({
     findTab,
-    getStripEdge: (pane: NodeId) => getStripEdge(topPanes.value, props.windowEdge, pane),
+    tabsPosition: props.tabsPosition,
+    getStripEdge: (pane: NodeId) =>
+      getStripEdge(
+        topPanes.value,
+        props.tabsPosition === 'top' ? props.windowEdge : undefined,
+        pane,
+      ),
     focus: workspace.value.focus,
     minimum: props.minimum,
     handleLabel: props.handleLabel,

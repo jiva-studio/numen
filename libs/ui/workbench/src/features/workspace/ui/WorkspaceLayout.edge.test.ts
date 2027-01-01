@@ -19,7 +19,12 @@ const EDGE = { leftInset: 80, rightInset: 0 }
 const mountWorkspace = (state: Workspace, windowEdge?: typeof EDGE) =>
   mount(WorkspaceLayout, {
     attachTo: document.body,
-    props: { modelValue: state, tabs: TABS, handleLabel: 'Resize panes', ...(windowEdge ? { windowEdge } : {}) },
+    props: {
+      modelValue: state,
+      tabs: TABS,
+      handleLabel: 'Resize panes',
+      ...(windowEdge ? { windowEdge } : {}),
+    },
   })
 
 const getStrip = (wrapper: ReturnType<typeof mountWorkspace>, pane: string) =>
@@ -36,6 +41,22 @@ describe('a workspace at the top of the window', () => {
     for (const pane of ['main', 'aside']) {
       expect(getStrip(wrapper, pane).hasAttribute('data-window-drag')).toBe(true)
     }
+  })
+
+  it('releases the window corners when the strips move down and takes them back at the top', async () => {
+    const wrapper = mountWorkspace(createSideBySide(), EDGE)
+    const strip = getStrip(wrapper, 'main')
+    expect(strip.style.paddingInlineStart).toBe('80px')
+
+    await wrapper.setProps({ tabsPosition: 'bottom' })
+    expect(getStrip(wrapper, 'main')).toBe(strip)
+    expect(strip.style.paddingInlineStart).toBe('')
+    expect(strip.hasAttribute('data-window-drag')).toBe(false)
+    expect(getStrip(wrapper, 'aside').hasAttribute('data-window-drag')).toBe(false)
+
+    await wrapper.setProps({ tabsPosition: 'top' })
+    expect(strip.style.paddingInlineStart).toBe('80px')
+    expect(strip.hasAttribute('data-window-drag')).toBe(true)
   })
 
   it('does not move the window by a strip below another pane', () => {

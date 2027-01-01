@@ -18,7 +18,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { tabs, tabParts, vault, getTarget, palettes } = props.parts
+const { tabs, tabParts, vault, getTarget, palettes, tabsPosition } = props.parts
 const { views, tabMenu, bootstrap } = props.parts.start
 const { windowTabs, tabLinks } = tabs
 const { layout } = windowTabs.panes
@@ -42,6 +42,7 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
     v-model="layout"
     class="fill"
     :tabs="windowTabs.tabs.tabs.value"
+    :tabs-position="tabsPosition"
     :window-edge="windowEdge"
     :handle-label="t('window.resizePanes')"
     :tab-menu="tabMenu.menu.value"

@@ -2,6 +2,22 @@ package settings_test
 
 import "testing"
 
+func TestTabsPositionDefaultsToTop(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{
+		`{"app":{"appearance":{"mode":"dark"}}}`,
+		`{"app":{"appearance":{"tabsPosition":"side"}}}`,
+	} {
+		cfg, err := openAt(write(t, body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Appearance.TabsPosition != "top" {
+			t.Errorf("tabsPosition in %s is %q, want top", body, cfg.Appearance.TabsPosition)
+		}
+	}
+}
+
 func TestScales_AcceptBothBounds(t *testing.T) {
 	t.Parallel()
 	cfg, err := openAt(write(t, `{"app":{"appearance":{"interfaceScale":0.8,"textScale":1.75}}}`))

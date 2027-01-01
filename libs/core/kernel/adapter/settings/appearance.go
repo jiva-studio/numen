@@ -6,7 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-// Appearance holds the theme, the mode and the sizes of the window. The declaration of the shell
+// Appearance holds the theme, the mode, the tab bar position and the sizes of the window. The declaration of the shell
 // gives each its type, its bounds and its default.
 type Appearance struct {
 	InterfaceScale float64 `json:"interfaceScale"`
@@ -16,6 +16,8 @@ type Appearance struct {
 	Mode string `json:"mode"`
 
 	Theme string `json:"theme"`
+
+	TabsPosition string `json:"tabsPosition"`
 }
 
 // The modes a color pair is read by.

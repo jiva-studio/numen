@@ -6,6 +6,7 @@ export { NO_STRIP_EDGE } from '../lib/edges'
 
 /** Shared state and actions provided to workspace branches and panes. */
 export interface WorkspaceContext {
+  readonly tabsPosition: 'top' | 'bottom'
   readonly getStripEdge: (pane: NodeId) => StripEdge
   readonly findTab: (id: TabId) => Tab | undefined
   readonly focus: NodeId
