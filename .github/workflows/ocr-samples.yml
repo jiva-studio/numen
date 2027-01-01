@@ -19,7 +19,7 @@ jobs:
       - name: Prepare project fixtures and reference lines
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq poppler-utils python3-pil fonts-dejavu-core
+          sudo apt-get install -y -qq poppler-utils python3-pil fonts-dejavu-core fonts-noto-cjk
           mkdir -p "$RUNNER_TEMP/samples"
           for pdf in tests/e2e/desktop/fixtures/*.pdf plugins/engines-ocr/backend/internal/adapter/document/testdata/scan.pdf; do
             page="$RUNNER_TEMP/samples/$(basename "$pdf" .pdf)"
@@ -31,10 +31,19 @@ jobs:
           from PIL import Image, ImageDraw, ImageFont, ImageFilter
           samples = pathlib.Path(os.environ['RUNNER_TEMP']) / 'samples'
           rng = random.Random(4863)
-          for i, text in enumerate(['1986','93800124','x:=f(42);','The words of a scanned document','Год рождения 1986','1970-01-01','987/65-A','wo¤rda wo§rdb wo¥rdc']):
+          for page in list(samples.glob('*.png')):
+              source = Image.open(page).convert('L')
+              for suffix, image in [('faded', source.point(lambda value: 215+value//7)), ('distorted', source.rotate(5, fillcolor=255).filter(ImageFilter.GaussianBlur(2)))]:
+                  name = page.with_name(page.stem+'-'+suffix)
+                  image.save(name.with_suffix('.png'))
+                  name.with_suffix('.txt').write_bytes(page.with_suffix('.txt').read_bytes())
+          lines = ['1986','93800124','x:=f(42);','The words of a scanned document','Год рождения 1986','1970-01-01','987/65-A','wo¤rda wo§rdb wo¥rdc','年末の記録。','中文，日期。','Апрель 2026', 'R&D 2.0', 'P-42:1', 'Ω = 2.7', 'I', 'X', '1', 'λ', 'A', '八']
+          for i, text in enumerate(lines):
               image = Image.new('L', (1000, 150), 255)
-              ImageDraw.Draw(image).text((30, 40), text, fill=0, font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 42))
+              font = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc' if i in (8,9,19) else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+              ImageDraw.Draw(image).text((30, 40), text, fill=0, font=ImageFont.truetype(font, 42))
               variants = {'clean': image, 'blur': image.filter(ImageFilter.GaussianBlur(3)), 'faint': image.point(lambda v: 200+v//5)}
+              variants['distorted'] = image.rotate(7, fillcolor=255).filter(ImageFilter.GaussianBlur(2))
               for name, sample in variants.items():
                   path = samples / f'line-{i}-{name}'
                   sample.save(path.with_suffix('.png'))
@@ -72,4 +81,29 @@ jobs:
           PY
       - name: Run the project recognizer
         working-directory: plugins/engines-ocr
-        run: go test -v ./backend/internal/adapter/engine -run '^TestMeasureLineScores$' -count=1
+        run: go test -v ./backend/internal/adapter/engine -run '^TestMeasureLineScores$' -count=1 | tee "$RUNNER_TEMP/scores.log"
+      - name: Compare reference lines with model output
+        run: |
+          python3 - <<'PY'
+          import ast, os, pathlib, re, collections
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          outputs = collections.defaultdict(list)
+          for line in (root / 'scores.log').read_text().splitlines():
+              m = re.search(r'READ (line-\S+) (\S+) (".*")', line)
+              if m and m.group(3) != '""':
+                  outputs[m.group(1)].append((float(m.group(2)),ast.literal_eval(m.group(3))))
+          groups = collections.defaultdict(list)
+          for path in sorted((root / 'samples').glob('line-*.txt')):
+              name = path.stem
+              text = path.read_text()
+              rows = outputs[name]
+              result = ' '.join(value for _,value in rows)
+              if not rows:
+                  groups['no output'].append(name)
+                  continue
+              status = 'noise' if not text else 'exact' if text == result else 'mismatch'
+              groups[status].extend((score,name,value) for score,value in rows)
+              print('SAMPLE',name,status,repr(text),repr(result))
+          for status, rows in groups.items():
+              print('SCORES',status,len(rows),min(rows),max(rows))
+          PY
