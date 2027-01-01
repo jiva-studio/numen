@@ -47,7 +47,7 @@ const videoData = video ? [{
     <script is:inline type="application/ld+json" set:html={jsonLd} />
   </Fragment>
 
-  <SiteHeader sub="Blog" downloadHref={video ? '#get' : undefined} />
+  <SiteHeader sub="Blog" {...(video ? { downloadHref: '#get' } : {})} />
 
   <main>
     <div class="blog-page">
@@ -101,7 +101,7 @@ const videoData = video ? [{
     {video && <DownloadBand />}
   </main>
 
-  <SiteFooter product={video ? 'numen' : undefined} />
+  <SiteFooter {...(video ? { product: 'numen' } : {})} />
 
   <script>
     import { initSiteControls } from '../../scripts/site-controls'

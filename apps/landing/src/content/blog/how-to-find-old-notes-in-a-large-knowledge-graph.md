@@ -30,7 +30,7 @@ You’ve found the source in two clicks, without knowing its title or where you 
 
 The [Obsidian graph view](https://obsidian.md/help/plugins/graph) gives you an overview of your vault. Its local graph narrows the view to one note and lets you choose how many links out to look. That helps until you open a well-connected note. At depth two, every note linked to your starting point brings along its own neighbors. [Obsidian users describe this problem](https://forum.obsidian.md/t/local-graph-in-list-form-to-navigate-large-local-graphs/16423/) even in the local graph.
 
-When the graph gets crowded, the question changes. You can see that two notes are connected. **Which link takes you to the source, and which one takes you to an example?**
+When the graph gets crowded, the question changes. You can see that two notes are connected. **Which link opens the source, and which one opens an example?**
 
 In Plex, you see the connections around one note at a time. Click a neighbor and the map redraws around it. The position of each note tells you what kind of connection you’re following.
 
