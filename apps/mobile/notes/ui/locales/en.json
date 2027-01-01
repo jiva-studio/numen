@@ -456,7 +456,6 @@
   "settings.subscription.switchTo": "Switch to {name}",
   "settings.subscription.renews": "Renews",
   "settings.subscription.ends": "Ends",
-  "settings.subscription.wontRenew": "Won’t renew",
   "settings.subscription.renewPlan": "Renew {name}",
   "settings.subscription.storage": "Storage",
   "settings.subscription.used": "used",

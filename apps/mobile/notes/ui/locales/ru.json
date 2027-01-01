@@ -456,7 +456,6 @@
   "settings.subscription.switchTo": "Перейти на {name}",
   "settings.subscription.renews": "Продлевается",
   "settings.subscription.ends": "Заканчивается",
-  "settings.subscription.wontRenew": "Не продлевается",
   "settings.subscription.renewPlan": "Продлить {name}",
   "settings.subscription.storage": "Место в облаке",
   "settings.subscription.used": "использовано",
