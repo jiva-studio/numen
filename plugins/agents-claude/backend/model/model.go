@@ -27,6 +27,7 @@ const Lifetime = 10 * time.Minute
 type Model struct {
 	Value          string   `json:"value"`
 	DisplayName    string   `json:"displayName"`
+	ResolvedModel  string   `json:"resolvedModel,omitempty"`
 	SupportsEffort bool     `json:"supportsEffort"`
 	EffortLevels   []string `json:"supportedEffortLevels"`
 }

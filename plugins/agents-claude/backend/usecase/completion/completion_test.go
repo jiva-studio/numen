@@ -181,6 +181,28 @@ func TestDefaultModelTitleFromClaudeCodeInitializeResponse(t *testing.T) {
 	}
 }
 
+func TestDefaultModelTitleWithoutANameInTheCatalog(t *testing.T) {
+	for _, items := range [][]model.Model{
+		{{Value: model.DefaultName, DisplayName: "Default (recommended)"}, {Value: "sonnet", DisplayName: "Sonnet"}},
+		{{Value: model.DefaultName, DisplayName: "Default (recommended)", ResolvedModel: "custom"}, {Value: "sonnet", DisplayName: "Sonnet", ResolvedModel: "other"}},
+		{{Value: model.DefaultName, DisplayName: "Default (recommended)", ResolvedModel: "custom"}, {Value: "alias", ResolvedModel: "custom"}},
+	} {
+		subject, err := New(Dependencies{
+			Settings: new(stubSettings), Answerer: slowProgram{}, Models: stubModels{items: items},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed, err := subject.ListModels(t.Context(), connection.Call{}, connection.OptionsQuery{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(listed.Options) != len(items) || listed.Options[0].Title != "Default (recommended)" {
+			t.Errorf("title for %v = %+v", items, listed.Options)
+		}
+	}
+}
+
 func TestAListOfFallbackModelsIsPartial(t *testing.T) {
 	for _, isFallback := range []bool{false, true} {
 		subject, err := New(Dependencies{
