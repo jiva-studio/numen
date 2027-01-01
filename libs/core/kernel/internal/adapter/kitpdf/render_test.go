@@ -48,18 +48,32 @@ func getSampleKit() identitydomain.Kit {
 	}
 }
 
-func readTexts(t *testing.T, content []byte) [][]shownText {
+func readPageStreams(t *testing.T, content []byte) [][]byte {
 	t.Helper()
-	var pages [][]shownText
+	var pages [][]byte
 	for _, found := range stream.FindAllSubmatch(content, -1) {
 		reader, err := zlib.NewReader(bytes.NewReader(found[1]))
 		if err != nil {
 			continue
 		}
 		text, err := io.ReadAll(reader)
+		if closeErr := reader.Close(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
 		if err != nil {
 			t.Fatalf("inflate a stream: %v", err)
 		}
+		if shown.Match(text) {
+			pages = append(pages, text)
+		}
+	}
+	return pages
+}
+
+func readTexts(t *testing.T, content []byte) [][]shownText {
+	t.Helper()
+	var pages [][]shownText
+	for _, text := range readPageStreams(t, content) {
 		var texts []shownText
 		for _, one := range shown.FindAllSubmatch(text, -1) {
 			x, errX := strconv.ParseFloat(string(one[1]), 64)
@@ -69,9 +83,7 @@ func readTexts(t *testing.T, content []byte) [][]shownText {
 			}
 			texts = append(texts, shownText{x: x, y: y, text: string(one[3])})
 		}
-		if len(texts) > 0 {
-			pages = append(pages, texts)
-		}
+		pages = append(pages, texts)
 	}
 	return pages
 }
