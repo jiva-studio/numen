@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The Keep chats row of the plugin's settings: a select of periods, and the question before chats are deleted. */
 import { onMounted } from 'vue'
-import { Button, ConfirmDialog, Select, reportFailure, runInBackground } from '@numen/ui'
+import { Button, ConfirmDialog, Select, Toast, reportFailure, runInBackground } from '@numen/ui'
 import type { RetentionClient } from '../api/retention'
 import { listPeriodChoices } from '../lib/periods'
 import { t } from '../lib/t'
@@ -48,10 +48,8 @@ function onApply(): void {
         @update:model-value="onChoose"
       />
     </div>
-    <div v-if="problem" class="retention__problem">
-      <p class="text-small text-alarm" role="alert">{{ problem }}</p>
-      <Button v-if="!choice" variant="outline" @click="onLoad">{{ t('retention.retry') }}</Button>
-    </div>
+    <Toast :text="problem" />
+    <Button v-if="problem && !choice" variant="ghost" @click="onLoad">{{ t('retention.retry') }}</Button>
     <ConfirmDialog
       v-if="preview"
       :label="t('retention.keepChats')"
@@ -80,14 +78,6 @@ function onApply(): void {
 .retention__name {
   color: var(--numen-ink);
   font-weight: var(--numen-weight-medium);
-}
-
-.retention__problem {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding-block-end: var(--settings-row-pad);
 }
 
 @container (max-width: 34rem) {
