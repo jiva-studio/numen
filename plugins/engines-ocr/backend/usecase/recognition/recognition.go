@@ -320,7 +320,7 @@ type reach struct {
 	format RecordFormat
 }
 
-func (r *Recognition) getWork(ctx context.Context, req Request, task host.Task, rec *progress.Record) host.Work {
+func (req Request) getWork(ctx context.Context, r *Recognition, task host.Task, rec *progress.Record) host.Work {
 	notifyWaiting := func() {
 		if req.shouldCheckLayer() {
 			return
@@ -353,7 +353,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 		rec.Failure = ""
 	}
 	r.host.Documents.Prepare(func(err error) { r.reportError("prepare the documents", err) })
-	turn, err := host.InferenceQueue(r.host.Queue.EnqueueWork).Acquire(ctx, r.getWork(ctx, req, *task, rec))
+	turn, err := host.InferenceQueue(r.host.Queue.EnqueueWork).Acquire(ctx, req.getWork(ctx, r, *task, rec))
 	if err != nil {
 		return Result{}, fmt.Errorf("wait for a turn to recognize %s: %w", req.Path, err)
 	}
