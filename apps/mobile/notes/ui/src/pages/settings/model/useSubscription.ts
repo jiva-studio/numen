@@ -1,7 +1,7 @@
 /**
  * The last known subscription of the identity in Numen Account with the plans and the choice of the account server,
  * which `load` reads again, also when the person is back from the store, the period the plans are shown for, the purchase
- * of a plan, and the pages of the store of the phone, where the person manages a subscription that has `isManagedHere`: one
+ * of a plan, and the pages of the store of the phone, where the person manages a subscription with `managedIn` "phoneStore": one
  * they bought there themselves. `subscription` is undefined while it is not known whether there is one, and null when there
  * is none, as on a phone without an identity.
  */
@@ -28,18 +28,12 @@ export function useSubscription(
   const plans = computed(() => api.known.value?.plans ?? [])
   /** Whether the identity has no plan in force: it never had one, or the subscription expired. */
   const isBuying = computed(() => subscription.value === null || subscription.value?.state === 'expired')
-  const isManagedHere = computed(
-    () => subscription.value?.store === store.name && choice.value?.role !== 'member',
-  )
-  /** Whether it is charged again and can be cancelled only where it was bought, which is not the store of this phone. */
-  const isCancelledElsewhere = computed(
-    () =>
-      subscription.value !== null &&
-      subscription.value !== undefined &&
-      isChargedAgain(subscription.value) &&
-      subscription.value.store !== store.name &&
-      choice.value?.role !== 'member',
-  )
+  /** Where it is managed: the store of this phone, elsewhere while it is charged again, or nowhere the person can. */
+  const managedIn = computed((): 'phoneStore' | 'elsewhere' | 'nowhere' => {
+    if (!subscription.value || choice.value?.role === 'member') return 'nowhere'
+    if (subscription.value.store === store.name) return 'phoneStore'
+    return isChargedAgain(subscription.value) ? 'elsewhere' : 'nowhere'
+  })
   const isYearly = ref(false)
   const problem = ref('')
 
@@ -68,8 +62,8 @@ export function useSubscription(
     hasNoIdentity: api.hasNoIdentity,
     plan,
     isBuying,
-    isManagedHere,
-    management: { ...management, isCancelledElsewhere },
+    managedIn,
+    management,
     purchase,
     load,
   }

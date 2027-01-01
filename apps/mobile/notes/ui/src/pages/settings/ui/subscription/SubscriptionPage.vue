@@ -122,7 +122,7 @@ function onUpdatePaymentMethod(): void {
     <SubscriptionPlans v-else :sub="sub" />
   </template>
   <SettingsGroup
-    v-else-if="sub.isManagedHere.value"
+    v-else-if="sub.managedIn.value === 'phoneStore'"
     :class="{ 'subscription-page__arrived': isAwaited }"
   >
     <ValueRow
@@ -148,7 +148,7 @@ function onUpdatePaymentMethod(): void {
     />
   </SettingsGroup>
   <CancelElsewhere
-    v-else-if="sub.management.isCancelledElsewhere.value"
+    v-else-if="sub.managedIn.value === 'elsewhere'"
     :is-named="storeName === 'googlePlay' && current?.store === 'appStore'"
   />
 
