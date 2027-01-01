@@ -468,7 +468,11 @@ jobs:
           while IFS= read -r file; do
             module=$(dirname "$file")
             echo "::group::$module"
-            if ! (cd "$module" && go list -mod=readonly -deps -test ./... tool >/dev/null); then
+            patterns=(./...)
+            if grep -Eq '^[[:space:]]*tool[[:space:]]' "$file"; then
+              patterns+=(tool)
+            fi
+            if ! (cd "$module" && go list -mod=readonly -deps -test "${patterns[@]}" >/dev/null); then
               echo "::error file=$file::Cannot resolve $module"
               failed=1
             fi
