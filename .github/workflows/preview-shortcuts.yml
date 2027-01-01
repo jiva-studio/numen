@@ -1,0 +1,39 @@
+name: Preview shortcuts
+on:
+  push:
+    branches: [ci/1524-shortcuts-preview]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --ipc=host
+      env:
+        GIT_CONFIG_COUNT: 1
+        GIT_CONFIG_KEY_0: safe.directory
+        GIT_CONFIG_VALUE_0: '*'
+        HUSKY: 0
+        npm_config_cache: /home/runner/.npm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: ./.github/actions/install-node-modules
+      - uses: ./.github/actions/build-ui
+        with:
+          shell: 'true'
+      - name: Render the settings
+        working-directory: apps/desktop/notes/ui
+        run: node preview.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shortcuts
+          path: apps/desktop/notes/ui/preview/*.png
+          if-no-files-found: error
