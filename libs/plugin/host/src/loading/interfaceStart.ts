@@ -1,5 +1,5 @@
 /**
- * The start of the plugins with an entry in a window slot, the only plugins a window starts with.
+ * The start of the plugins contributing window slots or editor extensions.
  * A window is drawn once they have started, or once INTERFACE_WAIT_MS has passed. A plugin of a
  * window slot that is not ready by then goes on starting and adds what it contributes when it is.
  */
@@ -33,12 +33,11 @@ async function startOnceKnown<Loaded>(
 }
 
 /**
- * Starts the plugins of the window slots, all read at once and activated in the order of the list,
+ * Starts the interface plugins, all read at once and activated in the order of the list,
  * each after the one before it until INTERFACE_WAIT_MS has passed, and from then on without waiting
  * for a late one. A plugin whose manifest is read after INTERFACE_WAIT_MS starts once it is read.
  * Settles once they have all started or INTERFACE_WAIT_MS has passed, which also covers telling
- * them apart; `started` settles once each has started or failed. The plugins that fill no slot of
- * the window are left idle.
+ * them apart. `started` settles once each has started or failed.
  */
 export async function startInterfacePlugins<Loaded>(
   deps: InterfaceStartDeps<Loaded>,

@@ -10,7 +10,7 @@ import type { Manifest } from '@numen/core-client'
 import type { LoaderHost } from './host'
 import type { PluginStyles } from './styles'
 import {
-  isWindowSlotManifest,
+  isInterfaceManifest,
   readPluginManifest,
   resolveModule,
   type PluginModule,
@@ -201,7 +201,7 @@ function createActivation(deps: PluginLoaderDeps, state: LoaderState, lifetime: 
       readManifest,
       isInterface: async (id: string): Promise<boolean> => {
         const manifest = await readManifest(id)
-        return manifest !== undefined && isWindowSlotManifest(manifest)
+        return manifest !== undefined && isInterfaceManifest(manifest)
       },
       activatePlugin,
       startPlugin: (id: string): Promise<boolean> => startRuns.startOnce(id, () => activatePlugin(id)),

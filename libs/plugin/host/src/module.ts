@@ -71,8 +71,9 @@ export async function readPluginManifest(
   return parsed.value
 }
 
-/** Whether the plugin fills a slot of the window itself, which the window waits for before it is drawn. */
-export function isWindowSlotManifest(manifest: Manifest): boolean {
+/** Window slots and editor extensions take part in the initial interface. */
+export function isInterfaceManifest(manifest: Manifest): boolean {
+  if (manifest.contributes?.editor?.extensions.length) return true
   return (manifest.contributes?.slots ?? []).some((one) =>
     WINDOW_SLOTS.includes(one.slot as SlotName),
   )

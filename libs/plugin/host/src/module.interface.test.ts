@@ -1,7 +1,7 @@
 /** Which manifests fill a slot of the window, the plugins a window waits for. Every manifest here is invented. */
 import { describe, expect, it } from 'vitest'
 import { parseManifest } from '@numen/core-client'
-import { isWindowSlotManifest } from './module'
+import { isInterfaceManifest } from './module'
 
 const read = (contributes: unknown) => {
   const parsed = parseManifest(
@@ -11,16 +11,23 @@ const read = (contributes: unknown) => {
   return parsed.value
 }
 
-describe('isWindowSlotManifest', () => {
+describe('isInterfaceManifest', () => {
+  it('starts an editor extension even when it has no slots', () => {
+    const manifest = read({
+      editor: { extensions: [{ id: 'draw', title: 'Draw', description: 'Draw a diagram' }] },
+    })
+    expect(isInterfaceManifest(manifest)).toBe(true)
+  })
+
   it('counts a plugin that places an entry in the title bar or the status bar of the window', () => {
     for (const slot of ['titleBar', 'statusBar']) {
-      expect(isWindowSlotManifest(read({ slots: [{ slot, view: 'bar' }] }))).toBe(true)
+      expect(isInterfaceManifest(read({ slots: [{ slot, view: 'bar' }] }))).toBe(true)
     }
   })
 
   it('does not count a plugin that fills a slot inside a bar, or a menu, or declares tabs', () => {
     expect(
-      isWindowSlotManifest(
+      isInterfaceManifest(
         read({
           slots: [
             { slot: 'titleBar.commands', command: 'ledger.open' },
@@ -32,6 +39,6 @@ describe('isWindowSlotManifest', () => {
         }),
       ),
     ).toBe(false)
-    expect(isWindowSlotManifest(read(undefined))).toBe(false)
+    expect(isInterfaceManifest(read(undefined))).toBe(false)
   })
 })
