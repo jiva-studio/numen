@@ -18,6 +18,7 @@ import (
 
 const (
 	ocrPlugin       = "md.numen.engines.ocr"
+	ocrMode         = "recognizeMode"
 	recognizeSwitch = "recognizeAutomatically"
 	scansPlugin     = "org.example.scans"
 	scansSwitch     = "config.org.example.scans.recognizeAutomatically == true"
@@ -73,10 +74,10 @@ func isActive(host *pluginhost.Host, pluginID string) bool {
 	return ok && status.IsActive
 }
 
-func TestAPDFAddedWhileRecognizeAutomaticallyIsOffStartsNoOCR(t *testing.T) {
+func TestAPDFAddedWhileRecognitionIsOffStartsNoOCR(t *testing.T) {
 	recorder := &eventRecorder{}
 	host := newOCRHost(t, recorder)
-	host.Management.Events.SetWhenConfig(func() map[string]any { return configOf(ocrPlugin, recognizeSwitch, false) })
+	host.Management.Events.SetWhenConfig(func() map[string]any { return configOf(ocrPlugin, ocrMode, "off") })
 
 	addFile(t, host, "application/pdf")
 
@@ -84,34 +85,37 @@ func TestAPDFAddedWhileRecognizeAutomaticallyIsOffStartsNoOCR(t *testing.T) {
 		t.Errorf("OCR received %v, want nothing", got)
 	}
 	if isActive(host, ocrPlugin) {
-		t.Error("OCR runs although Recognize automatically is off")
+		t.Error("OCR runs although automatic recognition is off")
 	}
 }
 
-func TestAPDFAddedWhileRecognizeAutomaticallyIsOnWakesOCR(t *testing.T) {
-	recorder := &eventRecorder{}
-	host := newOCRHost(t, recorder)
-	host.Management.Events.SetWhenConfig(func() map[string]any { return configOf(ocrPlugin, recognizeSwitch, true) })
-
-	addFile(t, host, "application/pdf")
-
-	if got, want := recorder.getEvents(), protocol.GetFilesChangedEvent(changedVault); !slices.Equal(got, []string{want}) {
-		t.Errorf("OCR received %v, want [%s]", got, want)
+func TestAPDFAddedInEitherAutomaticModeWakesOCR(t *testing.T) {
+	for _, mode := range []string{"whenNoTextLayer", "always"} {
+		t.Run(mode, func(t *testing.T) {
+			recorder := &eventRecorder{}
+			host := newOCRHost(t, recorder)
+			host.Management.Events.SetWhenConfig(func() map[string]any { return configOf(ocrPlugin, ocrMode, mode) })
+			addFile(t, host, "application/pdf")
+			if got, want := recorder.getEvents(), protocol.GetFilesChangedEvent(changedVault); !slices.Equal(got, []string{want}) {
+				t.Errorf("OCR received %v, want [%s]", got, want)
+			}
+		})
 	}
 }
 
-func TestSwitchingRecognizeAutomaticallyOnLetsTheNextPDFWakeOCR(t *testing.T) {
+func TestEnablingAutomaticRecognitionActivatesOCROnTheNextImage(t *testing.T) {
 	recorder := &eventRecorder{}
 	host := newOCRHost(t, recorder)
-	var isOn atomic.Bool
-	host.Management.Events.SetWhenConfig(func() map[string]any { return configOf(ocrPlugin, recognizeSwitch, isOn.Load()) })
+	var mode atomic.Value
+	mode.Store("off")
+	host.Management.Events.SetWhenConfig(func() map[string]any { return configOf(ocrPlugin, ocrMode, mode.Load()) })
 
 	addFile(t, host, "application/pdf")
 	if got := recorder.getEvents(); len(got) != 0 {
-		t.Fatalf("OCR received %v while Recognize automatically is off, want nothing", got)
+		t.Fatalf("OCR received %v while automatic recognition is off, want nothing", got)
 	}
 
-	isOn.Store(true)
+	mode.Store("whenNoTextLayer")
 	addFile(t, host, "image/png")
 
 	if got, want := recorder.getEvents(), protocol.GetFilesChangedEvent(changedVault); !slices.Equal(got, []string{want}) {

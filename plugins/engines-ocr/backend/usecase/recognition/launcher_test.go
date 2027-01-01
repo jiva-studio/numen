@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 )
 
 func (s *scene) newLauncher(t *testing.T) *Launcher {
@@ -15,6 +16,70 @@ func (s *scene) newLauncher(t *testing.T) *Launcher {
 	launcher := NewLauncher(s.recognitions, pluginID, func(context.Context, domain.VaultID, string) {})
 	t.Cleanup(launcher.Close)
 	return launcher
+}
+
+func TestAutomaticRecognitionChecksTheTextLayerBeforeOpeningTheModel(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		path         string
+		mode         settings.RecognizeMode
+		hasTextLayer bool
+		isSkipped    bool
+	}{
+		{"PDF with text", "books/text.PDF", settings.ModeWhenNoTextLayer, true, true},
+		{"PDF without text", book, settings.ModeWhenNoTextLayer, false, false},
+		{"PDF in always mode", book, settings.ModeAlways, true, false},
+		{"image", "board.png", settings.ModeWhenNoTextLayer, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			s.space.Vault.SetFile(tc.path, bookContent)
+			s.scans.hasTextLayer = tc.hasTextLayer
+			launcher := s.newLauncher(t)
+			out, err := launcher.CreateInBackground(t.Context(), "Physics", tc.path, tc.mode)
+			if err != nil || out.State != StateStarted {
+				t.Fatalf("background request = %+v, %v", out, err)
+			}
+			waitUntil(t, "the recognition ended", func() bool {
+				isRunning, err := launcher.IsRunning(t.Context(), "Physics", tc.path)
+				return err == nil && !isRunning
+			})
+			launcher.Close()
+			if got := s.space.Vault.ListReads(); !slices.Equal(got, []string{tc.path}) {
+				t.Errorf("file reads = %v, want one read", got)
+			}
+			if s.scans.closes != 1 {
+				t.Errorf("document closes = %d, want one", s.scans.closes)
+			}
+			if tc.isSkipped {
+				if s.model.getReadCount() != 0 || s.model.closes != 0 || len(s.queue.ListReports()) != 0 || len(s.space.Texts.ListPuts()) != 0 {
+					t.Error("a skipped PDF opened the model, reported a task or created a version")
+				}
+				return
+			}
+			if s.model.getReadCount() != s.scans.pages || len(s.space.Texts.ListPuts()) != 1 || len(s.queue.ListReports()) == 0 {
+				t.Error("the file was not recognized")
+			}
+		})
+	}
+}
+
+func TestManualRecognitionAndTheAgentReadPDFsWithText(t *testing.T) {
+	for _, start := range []func(*Launcher) error{
+		func(l *Launcher) error { return l.StartFile(t.Context(), book) },
+		func(l *Launcher) error { _, err := l.Create(t.Context(), "Physics", book); return err },
+	} {
+		s := newScene(t)
+		s.scans.hasTextLayer = true
+		launcher := s.newLauncher(t)
+		if err := start(launcher); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil(t, "the requested version is available", func() bool { return len(s.space.Texts.ListPuts()) == 1 })
+		if got := s.model.getReadCount(); got != s.scans.pages {
+			t.Errorf("pages read = %d, want %d", got, s.scans.pages)
+		}
+	}
 }
 
 func TestCreateStartsAFileOnceAndReturnsBeforeTheRunEnds(t *testing.T) {
@@ -49,7 +114,10 @@ func TestTheQueueDistinguishesTheWorkOfAPersonFromTheWorkOfThePlugin(t *testing.
 	}{
 		{"Create", func(l *Launcher) error { _, err := l.Create(t.Context(), "Physics", book); return err }, true},
 		{"StartFile", func(l *Launcher) error { return l.StartFile(t.Context(), book) }, true},
-		{"CreateInBackground", func(l *Launcher) error { _, err := l.CreateInBackground(t.Context(), "Physics", book); return err }, false},
+		{"CreateInBackground", func(l *Launcher) error {
+			_, err := l.CreateInBackground(t.Context(), "Physics", book, settings.ModeAlways)
+			return err
+		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
@@ -184,7 +252,7 @@ func TestCloseCancelsTheRunsAndNothingStartsAfterIt(t *testing.T) {
 	if err := launcher.StartFile(t.Context(), book); err == nil || err.Error() != "the plugin is stopping" {
 		t.Errorf("StartFile after Close = %v, want the plugin is stopping", err)
 	}
-	if _, err := launcher.CreateInBackground(t.Context(), "Physics", book); err == nil {
+	if _, err := launcher.CreateInBackground(t.Context(), "Physics", book, settings.ModeAlways); err == nil {
 		t.Error("CreateInBackground after Close started a run")
 	}
 }

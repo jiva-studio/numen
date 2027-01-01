@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
@@ -47,7 +48,7 @@ func newRuns(done ...string) *recordedRuns {
 	return r
 }
 
-func (r *recordedRuns) Start(ctx context.Context, _ domain.VaultID, path string) (feed.State, error) {
+func (r *recordedRuns) Start(ctx context.Context, _ domain.VaultID, path string, _ settings.RecognizeMode) (feed.State, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -156,7 +157,7 @@ func newFollower(space *testsupport.Space, files feed.Files, runs feed.Runs, rep
 
 func (s *scene) update(t *testing.T) {
 	t.Helper()
-	if err := s.follower.Execute(t.Context(), "Physics"); err != nil {
+	if err := s.follower.Execute(t.Context(), "Physics", settings.ModeAlways); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -178,6 +179,22 @@ func (s *scene) waitUntilStarted(t *testing.T, want ...string) {
 		case <-time.After(time.Millisecond):
 		}
 	}
+}
+
+func TestAlwaysReconsidersPDFsSkippedInTheOtherMode(t *testing.T) {
+	s := newScene(t, ohm)
+	s.runs.done[ohm] = true
+	for range 2 {
+		if err := s.follower.Execute(t.Context(), "Physics", settings.ModeWhenNoTextLayer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.checkStartedPaths(t)
+	delete(s.runs.done, ohm)
+	s.update(t)
+	s.checkStartedPaths(t, ohm)
+	s.update(t)
+	s.checkStartedPaths(t, ohm)
 }
 
 func TestANewScanIsStartedOnce(t *testing.T) {
@@ -292,7 +309,7 @@ func TestAnUpdateThatFailedIsRetriedOnTheNextUpdate(t *testing.T) {
 	s.addChange(host.EventFileAdded, 2, faraday)
 	s.space.Folder.SetError("Write "+feed.CursorFile, errDisk)
 
-	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+	if err := s.follower.Execute(t.Context(), "Physics", settings.ModeAlways); !errors.Is(err, errDisk) {
 		t.Fatalf("an update whose cursor was not written returned %v, want %v", err, errDisk)
 	}
 	s.space.Folder.SetError("Write "+feed.CursorFile, nil)
@@ -323,7 +340,7 @@ func TestAResetBetweenTwoPagesOfTheScansFailsTheUpdateAndTheNextOneStartsThemAll
 	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAddedFiles([]string{ohm, faraday}), Next: getCursor(2), HasMore: true})
 	s.space.Feed.SetPage(getCursor(2), host.FileChangePage{Next: getCursor(s.seq), IsReset: true})
 
-	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, changes.ErrReset) {
+	if err := s.follower.Execute(t.Context(), "Physics", settings.ModeAlways); !errors.Is(err, changes.ErrReset) {
 		t.Errorf("the update answered %v, want %v", err, changes.ErrReset)
 	}
 	s.checkStartedPaths(t, ohm)
@@ -385,7 +402,7 @@ func TestARecognitionThatEndedWithoutTextIsNotStartedAgain(t *testing.T) {
 func (s *scene) endRun(t *testing.T, path string) {
 	t.Helper()
 	s.runs.finish(path, false)
-	if err := s.follower.ExecuteAfterRun(t.Context(), "Physics", path); err != nil {
+	if err := s.follower.ExecuteAfterRun(t.Context(), "Physics", path, settings.ModeAlways); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -420,7 +437,7 @@ func TestAnUpdateReturnsTheErrorOfTheFolder(t *testing.T) {
 			s := newScene(t, ohm)
 			s.space.Folder.SetError(call, errDisk)
 
-			if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+			if err := s.follower.Execute(t.Context(), "Physics", settings.ModeAlways); !errors.Is(err, errDisk) {
 				t.Errorf("Execute = %v, want %v", err, errDisk)
 			}
 			s.checkStartedPaths(t)
@@ -460,7 +477,7 @@ func TestAnUpdateReturnsTheErrorOfTheFeed(t *testing.T) {
 			tc.feed.Vault = space.Vault
 			follower := newFollower(space, tc.feed, newRuns(), func(string, error) {})
 
-			if err := follower.Execute(t.Context(), "Physics"); !errors.Is(err, errFeed) {
+			if err := follower.Execute(t.Context(), "Physics", settings.ModeAlways); !errors.Is(err, errFeed) {
 				t.Errorf("Execute = %v, want %v", err, errFeed)
 			}
 		})
@@ -473,7 +490,7 @@ func TestAnUpdateReturnsTheErrorOfAskingForARun(t *testing.T) {
 	errRun := errors.New("the runs cannot be read")
 	s.runs.runningErr = errRun
 
-	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errRun) {
+	if err := s.follower.Execute(t.Context(), "Physics", settings.ModeAlways); !errors.Is(err, errRun) {
 		t.Errorf("Execute = %v, want %v", err, errRun)
 	}
 }
@@ -573,7 +590,7 @@ func TestAnUpdateReturnsTheErrorOfARecord(t *testing.T) {
 			s.setRecord(t, "books/gone.pdf")
 			s.space.Folder.SetError(call, errDisk)
 
-			if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+			if err := s.follower.Execute(t.Context(), "Physics", settings.ModeAlways); !errors.Is(err, errDisk) {
 				t.Errorf("Execute = %v, want %v", err, errDisk)
 			}
 			s.space.Folder.SetError(call, nil)
@@ -591,7 +608,7 @@ func TestARemovedScanWhoseRecordCannotBeDeletedFailsTheUpdate(t *testing.T) {
 	s.addChange(host.EventFileRemoved, 1, ohm)
 	s.space.Folder.SetError("Delete", errDisk)
 
-	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+	if err := s.follower.Execute(t.Context(), "Physics", settings.ModeAlways); !errors.Is(err, errDisk) {
 		t.Errorf("Execute = %v, want %v", err, errDisk)
 	}
 	s.space.Folder.SetError("Delete", nil)

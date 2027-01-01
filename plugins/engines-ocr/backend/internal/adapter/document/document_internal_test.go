@@ -28,6 +28,32 @@ func (p *stubPool) GetInstance(timeout time.Duration) (pdfium.Pdfium, error) {
 	return p.instance, p.err
 }
 
+type textPages struct {
+	pdfium.Pdfium
+	pages []string
+}
+
+func (p textPages) GetPageText(req *requests.GetPageText) (*responses.GetPageText, error) {
+	index := req.Page.ByIndex.Index
+	return &responses.GetPageText{Page: index, Text: p.pages[index]}, nil
+}
+
+func TestTextLayerChecksEveryPageOfAMixedPDF(t *testing.T) {
+	for _, tc := range []struct {
+		pages []string
+		want  bool
+	}{
+		{[]string{"", " \n\t", "\u3000"}, false},
+		{[]string{"", " \n\t", "Chapter one"}, true},
+		{[]string{"Chapter one", "", ""}, true},
+	} {
+		doc := &pdf{worker: textPages{pages: tc.pages}, ref: "doc", pages: len(tc.pages)}
+		if got := doc.HasTextLayer(); got != tc.want {
+			t.Errorf("HasTextLayer(%q) = %v, want %v", tc.pages, got, tc.want)
+		}
+	}
+}
+
 type stubWorker struct {
 	pdfium.Pdfium
 	openReq     *requests.OpenDocument

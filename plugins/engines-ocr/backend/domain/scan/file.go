@@ -5,6 +5,10 @@ import (
 	"strings"
 )
 
+func IsPDF(file string) bool {
+	return strings.EqualFold(path.Ext(file), ".pdf")
+}
+
 // IsScan reports whether the extension of file names a PDF or an image the plugin recognizes: the
 // content types of the handler of the manifest.
 func IsScan(file string) bool {

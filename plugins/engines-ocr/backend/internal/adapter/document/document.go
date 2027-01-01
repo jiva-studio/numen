@@ -11,7 +11,6 @@ import (
 	_ "image/jpeg" // a scan saved as JPEG
 	_ "image/png"  // a scan saved as PNG
 	"math"
-	"path"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +22,7 @@ import (
 	"github.com/tetratelabs/wazero"
 	_ "golang.org/x/image/webp" // a scan saved as WebP
 
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
@@ -47,7 +47,7 @@ func NewReader() *Reader {
 }
 
 func (r *Reader) Open(filePath string, raw []byte) (recognition.Document, error) {
-	if strings.EqualFold(path.Ext(filePath), ".pdf") {
+	if scan.IsPDF(filePath) {
 		return r.openPDF(raw)
 	}
 	declared, _, err := image.DecodeConfig(bytes.NewReader(raw))

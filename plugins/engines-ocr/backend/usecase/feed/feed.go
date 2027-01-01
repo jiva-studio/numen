@@ -19,6 +19,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 )
 
 // CursorFile is the file of the plugin's store folder the cursor of the feed of a vault is kept in.
@@ -43,7 +44,7 @@ const (
 // Runs starts and stops the recognitions of the files of a vault.
 type Runs interface {
 	// Start starts the recognition of the file unless one runs or its text is made.
-	Start(ctx context.Context, vault domain.VaultID, path string) (State, error)
+	Start(ctx context.Context, vault domain.VaultID, path string, mode settings.RecognizeMode) (State, error)
 	IsRunning(ctx context.Context, vault domain.VaultID, path string) (bool, error)
 	// Cancel stops the recognition of the file if one runs.
 	Cancel(vault domain.VaultID, path string)
@@ -97,14 +98,14 @@ type Follower struct {
 }
 
 // vaultScans is what the follower knows of one vault. pending is the scans whose recognition has not
-// ended, by the number the index keeps each under; started is the paths this process started. isLoaded
-// is false until PendingFile was read, and again after an update failed. isSwept is true once orphaned progress records have been swept for this vault.
+// ended, by the number the index keeps each under. A nil pending map requires a read from the store.
+// started records the paths this process started. isSwept marks a completed sweep of orphaned records.
 type vaultScans struct {
-	mu       sync.Mutex
-	isLoaded bool
-	isSwept  bool
-	pending  map[int64]string
-	started  map[string]bool
+	mu      sync.Mutex
+	mode    settings.RecognizeMode
+	isSwept bool
+	pending map[int64]string
+	started map[string]bool
 }
 
 // New returns the follower of the vaults open opens, starting the recognitions through runs. report
@@ -118,7 +119,7 @@ func (f *Follower) getVault(id domain.VaultID) *vaultScans {
 	defer f.mu.Unlock()
 	one, ok := f.vaults[id]
 	if !ok {
-		one = &vaultScans{mu: sync.Mutex{}, isLoaded: false, isSwept: false, pending: map[int64]string{}, started: map[string]bool{}}
+		one = &vaultScans{mu: sync.Mutex{}, mode: settings.ModeOff, isSwept: false, pending: nil, started: map[string]bool{}}
 		f.vaults[id] = one
 	}
 	return one
@@ -127,7 +128,10 @@ func (f *Follower) getVault(id domain.VaultID) *vaultScans {
 // Execute reads the feed of the vault from the cursor, keeps the scans added or changed since, drops the
 // progress records of scans that left the vault, and starts the recognition of each kept scan that has none
 // running and no text for its bytes now. The first run and a reset of the feed sweep orphaned progress records.
-func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
+func (f *Follower) Execute(ctx context.Context, id domain.VaultID, mode settings.RecognizeMode) error {
+	if mode == settings.ModeOff {
+		return nil
+	}
 	one := f.getVault(id)
 	one.mu.Lock()
 	defer one.mu.Unlock()
@@ -136,8 +140,15 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	if err := one.load(ctx, u.vault, from); err != nil {
 		return err
 	}
+	if mode == settings.ModeAlways && one.mode == settings.ModeWhenNoTextLayer {
+		if err := changes.Forget(ctx, from); err != nil {
+			return err
+		}
+		clear(one.started)
+	}
+	one.mode = mode
 	if err := changes.Follow(ctx, from, getEvents(), u.apply, u.review); err != nil {
-		one.isLoaded = false
+		one.pending = nil
 		one.isSwept = false
 		return fmt.Errorf("follow the file changes: %w", err)
 	}
@@ -152,11 +163,11 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 
 // ExecuteAfterRun executes when the scan at the path still waits for a recognition of its own after a run of it
 // ended: the scan changed during that run.
-func (f *Follower) ExecuteAfterRun(ctx context.Context, id domain.VaultID, path string) error {
+func (f *Follower) ExecuteAfterRun(ctx context.Context, id domain.VaultID, path string, mode settings.RecognizeMode) error {
 	if !f.getVault(id).isWaiting(path) {
 		return nil
 	}
-	return f.Execute(ctx, id)
+	return f.Execute(ctx, id, mode)
 }
 
 func (v *vaultScans) isWaiting(path string) bool {
@@ -166,7 +177,7 @@ func (v *vaultScans) isWaiting(path string) bool {
 }
 
 func (v *vaultScans) load(ctx context.Context, vault Vault, from changes.Source) error {
-	if v.isLoaded {
+	if v.pending != nil {
 		return nil
 	}
 	files, ok, err := readPendingFiles(ctx, vault)
@@ -179,7 +190,7 @@ func (v *vaultScans) load(ctx context.Context, vault Vault, from changes.Source)
 		}
 		files = map[int64]string{}
 	}
-	v.pending, v.isLoaded = files, true
+	v.pending = files
 	return nil
 }
 
@@ -355,7 +366,7 @@ func (u update) startScan(ctx context.Context, path string) (bool, error) {
 		}
 		return !isRunning, nil
 	}
-	state, err := u.runs.Start(ctx, u.id, path)
+	state, err := u.runs.Start(ctx, u.id, path, u.scans.mode)
 	if err != nil {
 		u.report("recognize "+path, err)
 		return false, nil

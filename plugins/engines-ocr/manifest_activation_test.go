@@ -5,11 +5,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 )
 
-// The plugin wakes on a change of a PDF or an image while Recognize automatically is on, and the setting is off by default.
-func TestManifestActivatesOnlyWhileTheSwitchIsOn(t *testing.T) {
+func TestManifestActivatesOnlyInAutomaticModes(t *testing.T) {
 	type activationEvent struct {
 		Event string `json:"event"`
 		When  string `json:"when"`
@@ -21,13 +20,16 @@ func TestManifestActivatesOnlyWhileTheSwitchIsOn(t *testing.T) {
 			Key     string `json:"key"`
 			Type    string `json:"type"`
 			Default any    `json:"default"`
+			Options []struct {
+				Value string `json:"value"`
+			} `json:"options"`
 		} `json:"settings"`
 	}
 	if err := json.Unmarshal(Manifest, &manifest); err != nil {
 		t.Fatal(err)
 	}
 
-	when := "config." + manifest.ID + "." + feed.SettingAutomatic + " == true"
+	when := "config." + manifest.ID + "." + settings.SettingRecognizeMode + " in ['whenNoTextLayer', 'always']"
 	var want []activationEvent
 	for _, contentType := range []string{"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"} {
 		want = append(want, activationEvent{Event: "onFilesChanged:" + contentType, When: when})
@@ -36,13 +38,17 @@ func TestManifestActivatesOnlyWhileTheSwitchIsOn(t *testing.T) {
 		t.Errorf("the activation events are %+v, want %+v", manifest.ActivationEvents, want)
 	}
 	for _, setting := range manifest.Settings {
-		if setting.Key != feed.SettingAutomatic {
+		if setting.Key != settings.SettingRecognizeMode {
 			continue
 		}
-		if setting.Type != "boolean" || setting.Default != false {
-			t.Errorf("the setting is %+v, want a boolean that is off by default", setting)
+		var modes []string
+		for _, option := range setting.Options {
+			modes = append(modes, option.Value)
+		}
+		if setting.Type != "enum" || setting.Default != "off" || !slices.Equal(modes, []string{"off", "whenNoTextLayer", "always"}) {
+			t.Errorf("the setting is %+v, want three modes with off as the default", setting)
 		}
 		return
 	}
-	t.Errorf("the settings have no %s", feed.SettingAutomatic)
+	t.Errorf("the settings have no %s", settings.SettingRecognizeMode)
 }

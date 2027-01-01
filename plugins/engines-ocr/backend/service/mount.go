@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
@@ -28,7 +29,7 @@ import (
 const PluginID = "md.numen.engines.ocr"
 
 // App is the backend of the plugin: Mount registers its services, and HandleEvent recognizes the scans
-// the file change feed names on each onFilesChanged event while Recognize automatically is on.
+// the file change feed names on each onFilesChanged event while automatic recognition is enabled.
 type App struct {
 	auto *feed.Automatic
 }
@@ -145,8 +146,8 @@ type launchRuns struct {
 	launcher *recognition.Launcher
 }
 
-func (r launchRuns) Start(ctx context.Context, vault domain.VaultID, path string) (feed.State, error) {
-	out, err := r.launcher.CreateInBackground(ctx, vault, path)
+func (r launchRuns) Start(ctx context.Context, vault domain.VaultID, path string, mode settings.RecognizeMode) (feed.State, error) {
+	out, err := r.launcher.CreateInBackground(ctx, vault, path, mode)
 	if err != nil {
 		return 0, err
 	}

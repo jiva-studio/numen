@@ -7,36 +7,31 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 )
 
-// SettingAutomatic is the setting that turns on Recognize automatically.
-const SettingAutomatic = "recognizeAutomatically"
-
-// Automatic recognizes the scans the file change feed of a vault names while Recognize automatically is on: on each
-// onFilesChanged event of the vault, and over the shown vault when the setting is first read on and
-// when it is turned on.
+// Automatic follows file changes while recognition is enabled.
 type Automatic struct {
 	follower      *Follower
 	getShownVault func(ctx context.Context) (domain.VaultID, error)
 	report        func(what string, err error)
-	isOn          atomic.Bool
+	mode          atomic.Pointer[settings.RecognizeMode]
 	closing       chan struct{}
 	wg            sync.WaitGroup
 }
 
-// NewAutomatic returns the automatic runs of the follower, over the vault shown reads when the setting
-// turns on. report receives the failures of the background work.
+// NewAutomatic starts following the shown vault when an automatic mode is selected.
 func NewAutomatic(
 	follower *Follower, shown func(ctx context.Context) (domain.VaultID, error), report func(what string, err error),
 ) *Automatic {
-	return &Automatic{follower: follower, getShownVault: shown, report: report, isOn: atomic.Bool{}, closing: make(chan struct{}), wg: sync.WaitGroup{}}
+	return &Automatic{follower: follower, getShownVault: shown, report: report, mode: atomic.Pointer[settings.RecognizeMode]{}, closing: make(chan struct{}), wg: sync.WaitGroup{}}
 }
 
-// UpdateSettings reads SettingAutomatic from values, and follows the feed of the shown vault in the
-// background when it turned on.
+// UpdateSettings follows the shown vault when an active mode changes.
 func (a *Automatic) UpdateSettings(parent context.Context, values map[string]string) {
-	isOn := values[SettingAutomatic] == "true"
-	if wasOn := a.isOn.Swap(isOn); wasOn || !isOn {
+	mode := settings.ParseRecognizeMode(values)
+	previous := a.mode.Swap(&mode)
+	if mode == settings.ModeOff || (previous != nil && *previous == mode) {
 		return
 	}
 	a.wg.Go(func() {
@@ -46,31 +41,39 @@ func (a *Automatic) UpdateSettings(parent context.Context, values map[string]str
 		if err != nil {
 			return
 		}
-		if err := a.follower.Execute(ctx, vault); err != nil && ctx.Err() == nil {
+		if err := a.follower.Execute(ctx, vault, a.getMode()); err != nil && ctx.Err() == nil {
 			a.report("follow the file changes of "+string(vault), err)
 		}
 	})
+}
+
+func (a *Automatic) getMode() settings.RecognizeMode {
+	if mode := a.mode.Load(); mode != nil {
+		return *mode
+	}
+	return settings.ModeOff
 }
 
 // HandleEvent follows the feed of the vault an onFilesChanged event names while the setting is on, and
 // ignores any other event.
 func (a *Automatic) HandleEvent(ctx context.Context, event string) error {
 	vault, ok := host.ReadFilesChangedEvent(event)
-	if !ok || !a.isOn.Load() {
+	if !ok {
 		return nil
 	}
-	return a.follower.Execute(ctx, vault)
+	return a.follower.Execute(ctx, vault, a.getMode())
 }
 
 // HandleRunEnd starts the scan at the path again when it changed during the run that ended. It works in
 // the goroutine of the run, so closing the runs waits for it.
 func (a *Automatic) HandleRunEnd(parent context.Context, vault domain.VaultID, path string) {
-	if !a.isOn.Load() || a.isClosed() {
+	mode := a.getMode()
+	if mode == settings.ModeOff || a.isClosed() {
 		return
 	}
 	ctx, cancel := a.withClosing(parent)
 	defer cancel()
-	if err := a.follower.ExecuteAfterRun(ctx, vault, path); err != nil && ctx.Err() == nil {
+	if err := a.follower.ExecuteAfterRun(ctx, vault, path, mode); err != nil && ctx.Err() == nil {
 		a.report("follow the file changes of "+string(vault), err)
 	}
 }

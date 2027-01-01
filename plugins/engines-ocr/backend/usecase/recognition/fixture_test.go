@@ -61,15 +61,16 @@ func (s *scene) getPutLines(t *testing.T) string {
 
 // drawnScans opens every file as a document of the pages, each drawn as a square of 200 pixels.
 type drawnScans struct {
-	mu         sync.Mutex
-	pages      int
-	prepares   int
-	drawnAt    []int
-	closes     int
-	prepareErr error
-	openErr    error
-	drawErr    error
-	closeErr   error
+	mu           sync.Mutex
+	hasTextLayer bool
+	pages        int
+	prepares     int
+	drawnAt      []int
+	closes       int
+	prepareErr   error
+	openErr      error
+	drawErr      error
+	closeErr     error
 }
 
 func (d *drawnScans) Prepare(report func(error)) {
@@ -98,8 +99,8 @@ type drawnScan struct {
 	scans *drawnScans
 }
 
-func (d drawnScan) GetPageCount() int { return d.scans.pages }
-func (drawnScan) HasTextLayer() bool  { return false }
+func (d drawnScan) GetPageCount() int  { return d.scans.pages }
+func (d drawnScan) HasTextLayer() bool { return d.scans.hasTextLayer }
 
 func (d drawnScan) RenderPage(_, dpi int) (image.Image, error) {
 	d.scans.mu.Lock()
