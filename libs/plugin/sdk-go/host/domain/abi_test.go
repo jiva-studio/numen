@@ -17,13 +17,14 @@ import (
 
 func getPinnedShapes() map[string]string {
 	return map[string]string{
-		"Address":    "struct{Scheme string; Value string}",
-		"ByteRange":  "struct{Start int; End int}",
-		"FileStat":   "struct{Path string; Kind domain.SourceKind; Size int64; ModTime time.Time; FileID domain.FileID; Hash string; Version uint64; IsAbsent bool}",
-		"Link":       "struct{Target domain.Address; Role domain.LinkRole; Type string; Note string; Label string; Marker domain.LinkMarker}",
-		"LinkMarker": "string",
-		"LinkRole":   "string",
-		"MoveResult": "struct{From string; To string; IsMoved bool; Repaired []string; Dangling []string}",
+		"Address":        "struct{Scheme string; Value string}",
+		"ByteRange":      "struct{Start int; End int}",
+		"FileStat":       "struct{Path string; Kind domain.SourceKind; Size int64; ModTime time.Time; FileID domain.FileID; Hash string; Version uint64; IsAbsent bool}",
+		"LineConfidence": "struct{Length int; Score float32}",
+		"Link":           "struct{Target domain.Address; Role domain.LinkRole; Type string; Note string; Label string; Marker domain.LinkMarker}",
+		"LinkMarker":     "string",
+		"LinkRole":       "string",
+		"MoveResult":     "struct{From string; To string; IsMoved bool; Repaired []string; Dangling []string}",
 		"Note": "struct{FileStat domain.FileStat; Title string; Type domain.NoteType; ID string; Frontmatter map[string]interface {}; " +
 			"Headings []domain.Heading; Links []domain.Link; Body string; Problems []string; FrontmatterErr string}",
 		"NoteRef":            "struct{Path string; Title string; ID string}",
@@ -32,7 +33,7 @@ func getPinnedShapes() map[string]string {
 		"Selector":           "string",
 		"SourceKind":         "string",
 		"TextKind":           "string",
-		"TextSegment":        "struct{Text string; Heading string; Selector domain.Selector}",
+		"TextSegment":        "struct{Text string; Heading string; Selector domain.Selector; LineConfidence *domain.LineConfidence}",
 		"TextSourceProperty": "struct{Key string; Value string}",
 		"TextVersion": "struct{Path string; PluginID string; Key string; Source domain.TextVersionID; SourceProperty domain.TextSourceProperty; " +
 			"Kind domain.TextKind; File string; InputHash string; TextHash string; IsPartial bool; CreateTime time.Time}",
@@ -76,6 +77,7 @@ func TestThePluginsSeeTheShapesOfTheNotesLibraryTheyAreBuiltAgainst(t *testing.T
 		"TextKind":           reflect.TypeFor[domain.TextKind](),
 		"TextSourceProperty": reflect.TypeFor[domain.TextSourceProperty](),
 		"TextSegment":        reflect.TypeFor[domain.TextSegment](),
+		"LineConfidence":     reflect.TypeFor[domain.LineConfidence](),
 		"Selector":           reflect.TypeFor[domain.Selector](),
 		"VersionText":        reflect.TypeFor[domain.VersionText](),
 		"ByteRange":          reflect.TypeFor[domain.ByteRange](),
