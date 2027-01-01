@@ -35,6 +35,7 @@ import { createDictationApi, type DictationApi } from '@/features/dictation'
 import type { ChatSettingsApi } from '@/features/agent-chat'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
+import { createPhoneNoteBuffer } from '@/features/note-editor'
 import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
@@ -46,6 +47,7 @@ import {
   startCore,
 } from '@/shared/api/clients'
 import { NumenCore } from '@/shared/api/numenCore'
+import { watchScreenHidden } from '@/shared/api/screen'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { createFocus } from './createFocus'
 import { createIdentityApis } from './createIdentityApis'
@@ -61,11 +63,17 @@ import { startShippedPlugins } from './plugins/startShippedPlugins'
 const LIMIT_KEY = 'limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
-interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick<ReturnType<typeof createSettingsServices>, 'historyData' | 'onVaultRename'> {
+interface MobileServices
+  extends
+    Pick<SyncServices, 'sync' | 'syncedData'>,
+    Pick<ReturnType<typeof createSettingsServices>, 'historyData' | 'onVaultRename'> {
   readonly wire: { readonly origin: string; readonly token: string }
   readonly close: () => Promise<void>
   readonly notes: NoteApi
-  readonly files: FileApi & { readonly text: FileTextApi; readonly syncStatus: SyncServices['sync'] }
+  readonly files: FileApi & {
+    readonly text: FileTextApi
+    readonly syncStatus: SyncServices['sync']
+  }
   readonly watchVault: WatchVaultChanges
   readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
@@ -104,8 +112,10 @@ interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick
 function createChangeReporter(
   phone: PhonePluginHost,
   focus: ReturnType<typeof createFocus>,
+  onChange: (event: VaultChangeEvent) => void,
 ): (event: VaultChangeEvent) => void {
   return (event) => {
+    onChange(event)
     phone.emitVaultChange(event)
     followRenames(event, [focus.lastPath, focus.plexPath])
   }
@@ -152,7 +162,9 @@ function createVaultServices(
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(core.transport)),
   )
-  const vaults = createVaultApi(clients, core.dir, () => pluginSettings.getProviderScope('vault.provider'))
+  const vaults = createVaultApi(clients, core.dir, () =>
+    pluginSettings.getProviderScope('vault.provider'),
+  )
   pluginSettings.watchProvider('vault.provider', () => vaults.synced.clear())
   return { vaults, pluginSettings }
 }
@@ -174,10 +186,14 @@ export async function startMobileApp(): Promise<MobileServices> {
   const agent = createMobileAgent(core, () => openVault.value.id, readLimitLine)
   const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
+  const noteViews = createPhoneNoteBuffer(notes, browserTimer, () => openVault.value.id)
+  const stopHidden = watchScreenHidden(() => runInBackground(noteViews.flush(), reportFailure))
   const focus = createFocus()
   const pluginFailures = createPluginFailureReporter(focus.showFailure)
   const tabs = createPluginTabServices(transport, () => openVault.value)
   const phone = createPhonePluginHost({
+    noteBuffer: noteViews.buffer,
+    resolveLink: async (from, name) => (await notes.findNotePaths([name], from)).get(name) ?? '',
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
       readOpeningPath: createOpeningPathReader(notes, focus.lastPath),
@@ -207,10 +223,16 @@ export async function startMobileApp(): Promise<MobileServices> {
     settings: pluginSettings.api,
     storage,
   })
-  const { sync, syncedData, vaultSync } = createSyncServices(core, () => openVault.value.id, storage)
+  const { sync, syncedData, vaultSync } = createSyncServices(
+    core,
+    () => openVault.value.id,
+    storage,
+  )
   return {
     wire,
     close: async (): Promise<void> => {
+      stopHidden()
+      await noteViews.flush()
       const loader = await loading.catch(() => undefined)
       await loader?.close()
     },
@@ -221,7 +243,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       syncStatus: sync,
     },
     watchVault: createVaultWatch(clients.vault),
-    reportVaultChange: createChangeReporter(phone, focus),
+    reportVaultChange: createChangeReporter(phone, focus, noteViews.onChange),
     phone,
     focus,
     requestedTab: tabs.requested,

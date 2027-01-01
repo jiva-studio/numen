@@ -137,6 +137,7 @@ export interface WindowBuffers extends Omit<BufferHost, 'open'> {
 
 /** The services that read and write the vault, and its search index; a service the window lacks answers undefined. */
 interface ContextVaultHost {
+  readonly resolveLink?: (from: string, address: string) => Promise<string>
   readonly getNotes: () => VaultNotes | undefined
   readonly getRelations: () => VaultRelations | undefined
   readonly getFiles: () => VaultFiles | undefined

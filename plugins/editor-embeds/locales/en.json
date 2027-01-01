@@ -1,4 +1,7 @@
 {
   "plugin.description": "Read and edit embedded notes and sections",
-  "plugin.feature": "Embedded notes"
+  "plugin.feature": "Embedded notes",
+  "embed.missing": "Note not found",
+  "embed.sectionMissing": "Section not found",
+  "embed.cycle": "Circular reference"
 }

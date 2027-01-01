@@ -33,8 +33,10 @@ export function getEditorExtensions(
   let own: Extension | undefined
   if (props.extensions) own = props.extensions as Extension
   else if (links) own = createWikilinkExtension(links)
-  if (added.length === 0) return own
+  const local = props.state?.extensions
+  if (added.length === 0 && !local) return own
   const withPath = [editorNotePath.of(getDocumentPath(props)), ...added]
+  if (local) withPath.push(local)
   return own ? [own, ...withPath] : withPath
 }
 
@@ -83,10 +85,11 @@ export function useMarkdownDocument(
   })
 
   function onUpdateModelValue(value: string) {
+    const observed = docContent.value
     docContent.value = value
     emit('update:modelValue', value)
     emit('change', value)
-    getNoteState(props)?.updateBody(value)
+    getNoteState(props)?.updateBody(value, observed)
   }
 
   function onSave() {

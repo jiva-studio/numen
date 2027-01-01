@@ -13,6 +13,7 @@ import {
 } from '@numen/plugin-host'
 import { editorPlugins, pluginIds } from './editorPlugins'
 import { createEditorAttachments } from './editorAttachments'
+import { createNoteBuffer } from './noteBuffer'
 import survey from './Lake survey.md?raw'
 import log from './Survey log.md?raw'
 
@@ -24,6 +25,7 @@ export function createEditorHost(target: 'desktop.notes' | 'mobile.notes' = 'des
     ['Survey log.md', log],
   ])
   const attachments = createEditorAttachments()
+  const buffer = createNoteBuffer(notes)
   let editor: AnyTabKind | undefined
   const host = createPluginHost({
     window: { ...NO_WINDOW, target },
@@ -34,10 +36,15 @@ export function createEditorHost(target: 'desktop.notes' | 'mobile.notes' = 'des
     commands: NO_COMMANDS,
     slots: NO_SLOTS,
     tabs: NO_TABS,
-    vault: { ...NO_VAULT, getAttachments: () => attachments },
+    vault: {
+      ...NO_VAULT,
+      getAttachments: () => attachments,
+      resolveLink: (_, name) => Promise.resolve(notes.has(`${name}.md`) ? `${name}.md` : ''),
+    },
     work: NO_WORK,
     kinds: {
       ...NO_KINDS,
+      getNoteBuffer: () => buffer,
       registerKind: (kind) => {
         if (kind.kind === 'note') editor = kind
         return () => {
@@ -67,5 +74,10 @@ export function createEditorHost(target: 'desktop.notes' | 'mobile.notes' = 'des
     return { pane: editor.pane, state: editor.open(path, 'survey'), activation: loader.activation }
   }
 
-  return { openNote, close: loader.close, readBody: () => notes.get(path) }
+  return {
+    openNote,
+    close: loader.close,
+    readBody: () => notes.get(path),
+    readNoteBody: (name: string) => notes.get(name),
+  }
 }

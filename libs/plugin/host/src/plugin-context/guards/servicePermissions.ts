@@ -223,6 +223,7 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
     ),
   },
   vault: {
+    resolveNote: requirePermissionsAsync(READ),
     notes: {
       listRelatedNotes: requirePermissionsAsync(READ),
       getHeadings: requirePermissionsAsync(READ),

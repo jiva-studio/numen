@@ -108,7 +108,10 @@ function openStoredNote(
     attachEditor: (attached: EditorHandle | null): Promise<void> => lines.attach(attached),
     revealLine: lines.reveal,
     measure: lines.measure,
-    updateBody: (body: string) => buffer.setBody(id, body),
+    updateBody: (body: string, observed?: string) => {
+      if (observed !== undefined && observed !== note.value.body) return
+      buffer.setBody(id, body)
+    },
     save: () => buffer.save(id),
   }
   return { note, parts }

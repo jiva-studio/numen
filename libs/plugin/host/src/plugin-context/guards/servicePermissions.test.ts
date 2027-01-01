@@ -86,6 +86,7 @@ function createHost(
   return createTestContextHost({
     ...overrides,
     vault: {
+      resolveLink: vault.resolveNote,
       getNotes: () => vault.notes,
       getRelations: () => vault.relations,
       getFiles: () => vault.files,

@@ -99,6 +99,7 @@ export interface MockPluginContextInit {
 
 // MockHostServicesInit is the services a test hands the plugin through mock host services.
 export interface MockHostServicesInit {
+  readonly resolveNote?: PluginVault['resolveNote']
   readonly workspace?: WorkspaceHost
   readonly notes?: VaultNotes
   readonly relations?: VaultRelations
@@ -446,6 +447,7 @@ export function createMockHostServices(initialValues?: MockHostServicesInit): Mo
   return {
     vault: {
       ...pickDefinedParts<Omit<PluginVault, 'vaults'>>({
+        resolveNote: init.resolveNote,
         notes: init.notes,
         relations: init.relations,
         files: init.files,

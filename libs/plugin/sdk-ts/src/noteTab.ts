@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import type { Extension } from '@codemirror/state'
 
 export interface WikilinkChoice {
   readonly title: string
@@ -17,6 +18,7 @@ export interface EditorHandle {
 // NoteTabState is the `state` prop the window passes the component of a note tab. The refs
 // are the host's store of the note: the component reads them and calls the methods to write.
 export interface NoteTabState {
+  readonly extensions?: Extension
   readonly path: string
   readonly body: Readonly<Ref<string>>
   readonly isLoading: Readonly<Ref<boolean>>
@@ -28,7 +30,8 @@ export interface NoteTabState {
     search(query: string): Promise<readonly WikilinkChoice[]>
     getHeadings(noteTitle: string): Promise<readonly string[]>
   }
-  updateBody(text: string): void
+  // An editor can supply the exact text it read before the change.
+  updateBody(text: string, observed?: string): void
   save(): void
   // Writes the text on screen as the file again, when the file was removed.
   keepMine?(): void

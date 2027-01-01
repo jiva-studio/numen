@@ -90,7 +90,10 @@ describe('useMarkdownDocument', () => {
       ['update:modelValue', '---\ntitle: Demo\n---\nEdited'],
       ['change', '---\ntitle: Demo\n---\nEdited'],
     ])
-    expect(state.updateBody).toHaveBeenCalledWith('---\ntitle: Demo\n---\nEdited')
+    expect(state.updateBody).toHaveBeenCalledWith(
+      '---\ntitle: Demo\n---\nEdited',
+      '---\ntitle: Demo\n---\nBody',
+    )
 
     doc.onSave()
     expect(doc.isDirty.value).toBe(false)

@@ -18,12 +18,14 @@ export function createViewStateFactory(
   return (capability, context) => {
     if (capability !== NOTE_EDITOR) return undefined
     const buffer = deps.kinds.getNoteBuffer()
-    if (!buffer) throw new Error(`This window keeps no store of notes for a view of "${NOTE_EDITOR}"`)
+    if (!buffer)
+      throw new Error(`This window keeps no store of notes for a view of "${NOTE_EDITOR}"`)
     mountCount += 1
-    const { path } = context as NoteEditorContext
-    return createNoteEditorViewState(
+    const { path, project } = context as NoteEditorContext
+    const note = createNoteEditorViewState(
       { targetPath: path, id: `view:${NOTE_EDITOR}:${mountCount}`, buffer },
       deps,
     )
+    return project ? project(note) : note
   }
 }

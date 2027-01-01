@@ -143,6 +143,7 @@ function createVault(pluginId: string, host: PluginContextHost, add: Track): Plu
   const { vault } = host
   const buffers = vault.getBuffers()
   return pickDefinedParts<PluginVault>({
+    resolveNote: vault.resolveLink,
     notes: vault.getNotes(),
     relations: vault.getRelations(),
     files: trackFiles(vault.getFiles(), add),

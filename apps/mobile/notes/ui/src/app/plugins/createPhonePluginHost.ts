@@ -22,6 +22,7 @@ import {
   type CommandsHost,
   type HistoryHost,
   type JsonValue,
+  type NoteBuffer,
   type VaultAttachments,
   type VaultChangeEvent,
   type VaultNotes,
@@ -45,6 +46,8 @@ const readSlotEntries = (manifests: ReadonlyMap<string, SlotManifest>) =>
   )
 
 interface PhonePluginHostDeps {
+  readonly noteBuffer?: NoteBuffer
+  readonly resolveLink?: (from: string, address: string) => Promise<string>
   readonly workspace: WorkspaceHost
   readonly commands: CommandsHost
   readonly notes: VaultNotes
@@ -89,7 +92,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       }),
     },
     commands: NO_COMMANDS,
-    kinds: { ...NO_KINDS, registerKind },
+    kinds: { ...NO_KINDS, registerKind, getNoteBuffer: () => deps.noteBuffer },
     tabs: {
       ...NO_TABS,
       openTab: (kind) => {
@@ -100,6 +103,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     slots: { ...NO_SLOTS, getSlotEntries: readSlotEntries },
     vault: {
       ...NO_VAULT,
+      resolveLink: deps.resolveLink ?? NO_VAULT.resolveLink,
       getNotes: () => deps.notes,
       getAttachments: () => deps.attachments,
       getRelations: () => deps.relations,
