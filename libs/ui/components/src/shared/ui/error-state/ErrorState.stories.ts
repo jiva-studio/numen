@@ -2,6 +2,7 @@
  * The state a pane shows when its content cannot be opened.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import ErrorState from './ErrorState.vue'
 
 const meta = {
@@ -39,4 +40,14 @@ export const MissingNote: Story = {
 /** A heading above the message. */
 export const WithHeading: Story = {
   args: { heading: 'Could not restore this tab', message: 'The saved state is unreadable.' },
+}
+
+/** The action offers another attempt to load the pane. */
+export const WithRetry: Story = {
+  args: { message: 'The list could not load.', retryLabel: 'Retry', onRetry: fn() },
+  play: async ({ args, canvasElement }) => {
+    const alert = within(canvasElement).getByRole('alert')
+    await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+    await expect(args.onRetry).toHaveBeenCalledTimes(1)
+  },
 }
