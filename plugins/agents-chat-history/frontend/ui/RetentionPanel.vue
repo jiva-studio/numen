@@ -49,7 +49,9 @@ function onApply(): void {
       />
     </div>
     <Toast :text="problem" />
-    <Button v-if="problem && !choice" variant="ghost" @click="onLoad">{{ t('retention.retry') }}</Button>
+    <Button v-if="problem && !choice" variant="ghost" @click="onLoad">
+      {{ t('retention.retry') }}
+    </Button>
     <ConfirmDialog
       v-if="preview"
       :label="t('retention.keepChats')"
