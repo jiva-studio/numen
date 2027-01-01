@@ -1,0 +1,48 @@
+name: Measure test process contention
+on:
+  push:
+    branches: [ci/5254-test-concurrency]
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: libs/shared/identity/go.mod
+          cache: false
+      - name: Build the unmodified test executable once
+        working-directory: libs/shared/identity/slip39
+        run: go test -c -o "$RUNNER_TEMP/identity.test" .
+      - name: Compare concurrent processes with the same test set
+        working-directory: libs/shared/identity/slip39
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, os, pathlib, statistics, subprocess, time
+          executable = pathlib.Path(os.environ['RUNNER_TEMP']) / 'identity.test'
+          print("Logical CPUs:", len(os.sched_getaffinity(0)), flush=True)
+          def run(limit):
+              env = dict(os.environ)
+              if limit:
+                  env['GOMAXPROCS'] = str(limit)
+              started = time.monotonic()
+              subprocess.run([executable, '-test.short', '-test.count=1'], env=env, check=True)
+              return time.monotonic() - started
+          run(None)
+          for workers, limit in [(1, None), (4, None), (4, 1), (1, 1)]:
+              rounds = []
+              batches = []
+              for _ in range(3):
+                  started = time.monotonic()
+                  with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+                      rounds.extend(pool.map(run, [limit] * workers))
+                  batches.append(time.monotonic() - started)
+              print(f'MEASURE workers={workers} GOMAXPROCS={limit or "default"} '
+                    f'median={statistics.median(rounds):.3f}s max={max(rounds):.3f}s '
+                    f'batch={statistics.median(batches):.3f}s', flush=True)
+          PY
