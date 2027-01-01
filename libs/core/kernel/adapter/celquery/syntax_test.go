@@ -136,3 +136,66 @@ func TestAnUnknownNameAfterAnUnclosedQuoteIsReported(t *testing.T) {
 func TestAnUnexpectedTokenIsReported(t *testing.T) {
 	checkProblem(t, `title == ]`, "is not expected here")
 }
+
+func TestTheEndOfAQueryIdentifiesTheMissingPart(t *testing.T) {
+	for _, test := range []struct {
+		text   string
+		offset int
+		want   string
+		column int
+	}{
+		{"title.", 5, messageTrailingDot, 6},
+		{"title. ", 7, messageTrailingDot, 6},
+		{"words(", 6, messageParenUnclosed, 6},
+		{"words(  ", 8, messageParenUnclosed, 6},
+		{"title[ ", 7, messageEndsTooEarly, 7},
+		{"title[", 6, messageEndsTooEarly, 7},
+		{"title == ", 9, messageTrailingOp, 7},
+	} {
+		text := newQueryText(test.text)
+		d := syntaxDiagnosis{text: text, scan: scanText(text)}
+		d.addParserProblem(syntaxError{offset: test.offset, message: "unexpected end"})
+		all := slices.Concat(d.problems, d.generic)
+		if len(all) != 1 || all[0].Message != test.want || all[0].Position.Column != test.column {
+			t.Errorf("%q at %d = %+v, want %s at column %d", test.text, test.offset, all, test.want, test.column)
+		}
+	}
+}
+
+func TestMissingClosingParenthesisPointsToTheOpeningOne(t *testing.T) {
+	text := newQueryText("words(\"x\" && title")
+	d := syntaxDiagnosis{text: text, scan: scanText(text)}
+	d.addParserProblem(syntaxError{offset: 10, message: messageMissingParen})
+	if len(d.problems) != 1 || d.problems[0].Message != messageParenUnclosed || d.problems[0].Position.Column != 6 {
+		t.Errorf("missing closing parenthesis = %+v, want column 6", d.problems)
+	}
+}
+
+func TestAnUnclosedStringSuppressesTheGenericEndError(t *testing.T) {
+	d := syntaxDiagnosis{text: newQueryText("words(\"x")}
+	d.addQuoteProblem(6)
+	d.addEndProblem()
+	if len(d.problems) != 1 || d.problems[0].Message != messageQuoteUnclosed || len(d.generic) != 0 {
+		t.Errorf("quoted input = %+v, generic = %+v", d.problems, d.generic)
+	}
+}
+
+func TestUnexpectedInputAfterAConditionNeedsAJoin(t *testing.T) {
+	text := newQueryText("true false")
+	errs := []*common.Error{{Location: common.NewLocation(1, 5), Message: "mismatched input 'false' expecting <EOF>"}}
+	problems, _ := newSyntaxProblems(text, errs)
+	want := []searchquery.Problem{{Position: searchquery.Position{Line: 1, Column: 6}, Message: messageMissingJoin, Params: map[string]string{paramText: "false"}}}
+	if !reflect.DeepEqual(problems, want) {
+		t.Errorf("missing join = %+v, want %+v", problems, want)
+	}
+}
+
+func TestAnIsolatedLexerErrorKeepsItsCharacter(t *testing.T) {
+	text := newQueryText("a#b")
+	d := syntaxDiagnosis{text: text}
+	d.addLexerProblems([]syntaxError{{offset: 1}})
+	want := []searchquery.Problem{{Position: searchquery.Position{Line: 1, Column: 2}, Message: messageCharacter, Params: map[string]string{paramText: `"#"`}}}
+	if !reflect.DeepEqual(d.problems, want) {
+		t.Errorf("isolated error = %+v, want %+v", d.problems, want)
+	}
+}
