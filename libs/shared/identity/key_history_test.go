@@ -9,6 +9,56 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
+func TestDeviceHistoryAfterReloadPreservesLastEpochPerDevice(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	revoked, keys := m.revokeSecond(t)
+	tablet := newDeviceOf(t)
+	joined, err := appended(revoked, m.first, tablet.Public(), "Tablet", epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated, _, err := joined.RotateKeys(m.recovery, keys, rand.Reader, epoch().Add(3*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := identity.ParseChain(rotated.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := reloaded.GetKeyHistory()
+	if history.Epoch() != 2 {
+		t.Fatalf("history epoch = %d, want 2", history.Epoch())
+	}
+	for _, tc := range []struct {
+		name   string
+		device identity.DeviceKey
+		status identity.Status
+		epoch  uint32
+	}{
+		{"Laptop", m.first, identity.StatusActive, 2},
+		{"Phone", m.second, identity.StatusRevoked, 0},
+		{"Tablet", tablet, identity.StatusActive, 2},
+	} {
+		wrapped, ok := history.GetWrappedFor(tc.device.Public().Sign)
+		if tc.status == identity.StatusRevoked {
+			if ok {
+				t.Fatal("the phone received a grant after revocation")
+			}
+			wrapped = m.secondRecord(t).Wrapped
+		} else if !ok {
+			t.Fatalf("%s has no grant after the rotation", tc.name)
+		}
+		state, err := identity.NewState(identity.Record{Device: tc.device, Wrapped: wrapped}, reloaded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state.Status != tc.status || state.KeyEpoch() != tc.epoch {
+			t.Errorf("%s: status %v, epoch %d, want %v and %d", tc.name, state.Status, state.KeyEpoch(), tc.status, tc.epoch)
+		}
+	}
+}
+
 func TestKeyHistory_EmptyChainHasNoAccountOrDeviceKeys(t *testing.T) {
 	t.Parallel()
 	var empty identity.Chain
