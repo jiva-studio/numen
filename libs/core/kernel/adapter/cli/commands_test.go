@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
@@ -33,6 +34,10 @@ import (
 )
 
 var errRefused = errors.New("rejected on purpose")
+
+type refusingWriter struct{}
+
+func (refusingWriter) Write([]byte) (int, error) { return 0, errRefused }
 
 func getNotebook() domain.Vault {
 	return domain.Vault{ID: "vlt-01", Name: "notebook", Path: "/nowhere/notebook"}
@@ -282,6 +287,20 @@ func TestProblemsNeedsAVault(t *testing.T) {
 	}
 }
 
+func TestProblemsReturnsTheWriteErrorWithOrWithoutFindings(t *testing.T) {
+	t.Parallel()
+	provided := problemsDeps(fixedProblemQueries{
+		parse: []domain.VaultProblem{{Path: "a.md", Detail: "no role"}},
+	})
+	for _, check := range []string{"parse", "dangling"} {
+		err := cli.Run(t.Context(), refusingWriter{}, io.Discard, []string{"problems", "notebook", check},
+			func(cli.Locations) cli.Session { return provided.session() })
+		if !errors.Is(err, errRefused) {
+			t.Errorf("problems %s returned %v, want the write error", check, err)
+		}
+	}
+}
+
 func TestProblemsReturnsWhatWentWrong(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -394,6 +413,14 @@ func TestAMistypedFlagIsAnErrorAndNothingElse(t *testing.T) {
 	if wasOpened {
 		t.Error("an installation was opened for a command line that did not parse")
 	}
+	for _, args := range [][]string{
+		{"chat", "--no-such-flag", "hello"},
+		{"identity", "restore", "--no-such-flag"},
+	} {
+		if _, err := runWithDeps(stubSession{}, args...); err == nil || !strings.Contains(err.Error(), "usage: numen "+args[0]) {
+			t.Errorf("%v returned %v, want its usage", args, err)
+		}
+	}
 	response, readErr := os.ReadFile(file.Name())
 	if readErr != nil {
 		t.Fatal(readErr)
@@ -408,13 +435,50 @@ func TestEveryLocationIsHandedToTheOpener(t *testing.T) {
 	var got cli.Locations
 	var out bytes.Buffer
 	err := cli.Run(t.Context(), &out, io.Discard,
-		[]string{"--index", "i.db", "--registry", "r.json", "--service-dir", ".mine", "help"},
+		[]string{"--index", "i.db", "--registry", "r.json", "--service-dir", ".mine", "--socket", "app.sock", "--safe-mode", "help"},
 		func(where cli.Locations) cli.Session { got = where; return stubSession{}.session() })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (cli.Locations{Index: "i.db", Registry: "r.json", ServiceDir: ".mine"}); got != want {
+	want := cli.Locations{Index: "i.db", Registry: "r.json", ServiceDir: ".mine", Socket: "app.sock", SafeMode: true}
+	if got != want {
 		t.Errorf("the opener was handed %+v", got)
+	}
+}
+
+func TestHelpListsBuiltInCommandsAndOmitsEmptyGroups(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"help"}, {"--", "-h"}, {"--", "--help"}} {
+		out, err := runWithDeps(stubSession{}, args...)
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		for _, line := range []string{
+			"numen scan <vault> [--rebuild-index]",
+			"--rebuild-index reads every file again",
+			"numen chat [--row <connection>] <text>",
+			"numen problems <vault> [<check>...]",
+			"numen identity create",
+			"numen identity restore [--mark <mark>]",
+			"numen identity show",
+			"numen identity devices",
+		} {
+			if !strings.Contains(out, line) {
+				t.Errorf("%v omitted %q from help", args, line)
+			}
+		}
+		if strings.Contains(out, "commands of the plugins:") || strings.Contains(out, "shared commands, run by the handler of a plugin:") {
+			t.Errorf("%v listed an empty group: %q", args, out)
+		}
+	}
+}
+
+func TestHelpReturnsTheWriteError(t *testing.T) {
+	t.Parallel()
+	err := cli.Run(t.Context(), refusingWriter{}, io.Discard, []string{"help"},
+		func(cli.Locations) cli.Session { return stubSession{}.session() })
+	if !errors.Is(err, errRefused) {
+		t.Errorf("help returned %v, want the write error", err)
 	}
 }
 
@@ -480,6 +544,7 @@ type scanFixture struct {
 	unembedded error
 	summary    error
 	rebuilt    bool
+	now        func() time.Time
 }
 
 func (s *scanFixture) deps(t *testing.T, target domain.Vault) stubSession {
@@ -514,6 +579,7 @@ func (s *scanFixture) deps(t *testing.T, target domain.Vault) stubSession {
 			read.Unembedded = s.unembedded
 			return cli.IndexRun{Scan: cli.Scan{
 				Scan: indexing.NewScanVault(read, refusingSummaries{VaultSummaries: db.Notes().Queries(), err: s.summary}),
+				Now:  s.now,
 			}}, nil
 		},
 	}
@@ -535,7 +601,7 @@ func TestScanReportsTheNotesItIndexed(t *testing.T) {
 	if want := "not embedding " + target.Name + ": no model here\n"; !strings.HasPrefix(out, want) {
 		t.Errorf("scan did not say why no vectors are made:\n%q", out)
 	}
-	for _, want := range []string{"  1 indexed\r", "index now holds 1 notes"} {
+	for _, want := range []string{"  1 indexed\r", "index now holds 1 notes and 1 headings\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("scan did not say %q:\n%q", want, out)
 		}
@@ -547,6 +613,20 @@ func TestScanReportsTheNotesItIndexed(t *testing.T) {
 	}
 	if s.rebuilt {
 		t.Error("a scan with no flag rebuilt the index")
+	}
+}
+
+func TestScanReportsElapsedTimeRoundedToMilliseconds(t *testing.T) {
+	t.Parallel()
+	target := createNoteVault(t)
+	clock := testsupport.NewClock()
+	s := &scanFixture{now: func() time.Time { return clock.Advance(1234567 * time.Microsecond) }}
+	out, err := runWithDeps(s.deps(t, target), "scan", target.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "index now holds 1 notes and 1 headings, in 1.235s\n"; !strings.HasSuffix(out, want) {
+		t.Errorf("scan printed %q, want it to end with %q", out, want)
 	}
 }
 

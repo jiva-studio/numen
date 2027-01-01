@@ -2,6 +2,8 @@ package cli_test
 
 import (
 	"context"
+	"errors"
+	"io"
 	"path"
 	"strings"
 	"testing"
@@ -125,6 +127,47 @@ func TestQueryPrintsAWarningAsAnEnglishSentence(t *testing.T) {
 	}
 }
 
+func TestQueryReturnsTheWriteErrorOnEitherStream(t *testing.T) {
+	session := newQuerySession(t, func(_ *index.DB, deps *searchquerytest.Deps) {
+		deps.Limits = searchquerydomain.DefaultLimits()
+		deps.Limits.MaxCandidates = 1
+	})
+	for _, stream := range []string{"stdout", "stderr"} {
+		t.Run(stream, func(t *testing.T) {
+			out, errOut := io.Discard, io.Discard
+			if stream == "stdout" {
+				out = refusingWriter{}
+			} else {
+				errOut = refusingWriter{}
+			}
+			err := cli.Run(t.Context(), out, errOut, []string{"query", "shelf", `words("tide")`},
+				func(cli.Locations) cli.Session { return session.session() })
+			if !errors.Is(err, errRefused) {
+				t.Errorf("query returned %v, want the write error", err)
+			}
+		})
+	}
+}
+
+func TestQueryReportsWhatPreventedTheSearch(t *testing.T) {
+	limited := newQuerySession(t, func(_ *index.DB, deps *searchquerytest.Deps) {
+		deps.Limits = searchquerydomain.DefaultLimits()
+		deps.Limits.MaxDocuments = 1
+	})
+	out, stderr, err := runWithStderr(t, limited, "query", "shelf", `kind == "note"`)
+	if err == nil || !strings.Contains(err.Error(), "the document conditions match more than 1 documents (MaxDocuments)") || out != "" {
+		t.Errorf("query over the document limit printed %q, stderr %q, error %v", out, stderr, err)
+	}
+	out, _, err = runWithStderr(t, limited, "query", "missing", `words("tide")`)
+	if err == nil || !strings.Contains(err.Error(), "numen vault add missing") || out != "" {
+		t.Errorf("query of a missing vault printed %q, error %v", out, err)
+	}
+	out, _, err = runWithStderr(t, stubSession{}, "query", "shelf", `words("tide")`)
+	if !errors.Is(err, errNotProvided) || out != "" {
+		t.Errorf("query without an index printed %q, error %v", out, err)
+	}
+}
+
 func TestQueryReportsAMisspelledFunctionWithItsPlaceAndASuggestion(t *testing.T) {
 	_, stderr, err := runWithStderr(t, newQueryDeps(t), "query", "shelf", `meanin("a")`)
 	if err == nil {
@@ -135,7 +178,7 @@ func TestQueryReportsAMisspelledFunctionWithItsPlaceAndASuggestion(t *testing.T)
 	}
 }
 
-func TestQueryPrintsAtMostTheLimitAndRefusesALimitThatIsNotACount(t *testing.T) {
+func TestQueryPrintsAtMostTheLimit(t *testing.T) {
 	out, stderr, err := runWithStderr(t, newQueryDeps(t), "query", "--limit", "1", "shelf", `words("tide")`)
 	if err != nil {
 		t.Fatalf("%v: %s", err, stderr)
@@ -143,9 +186,27 @@ func TestQueryPrintsAtMostTheLimitAndRefusesALimitThatIsNotACount(t *testing.T) 
 	if lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n"); len(lines) != 2 {
 		t.Errorf("printed %q, want one result", out)
 	}
-	_, _, err = runWithStderr(t, newQueryDeps(t), "query", "--limit", "x", "shelf", `words("tide")`)
-	if err == nil || !strings.Contains(err.Error(), "usage: numen query") {
-		t.Errorf("--limit x returned %v, want the usage", err)
+}
+
+func TestQueryRejectsInvalidArgumentsBeforeOpeningTheIndex(t *testing.T) {
+	for _, args := range [][]string{
+		{"query"}, {"query", "shelf"}, {"query", "shelf", "text", "extra"},
+		{"query", "--limit"}, {"query", "--limit", "1", "shelf"},
+		{"query", "--limit", "x", "shelf", "text"},
+		{"query", "--limit", "0", "shelf", "text"},
+		{"query", "--limit", "-1", "shelf", "text"},
+	} {
+		out, stderr, err := runWithStderr(t, stubSession{}, args...)
+		if err == nil || !strings.Contains(err.Error(), "usage: numen query") || out != "" || stderr != "" {
+			t.Errorf("%v printed %q, stderr %q, error %v", args, out, stderr, err)
+		}
+	}
+}
+
+func TestQueryReportsAnEmptyResult(t *testing.T) {
+	out, stderr, err := runWithStderr(t, newQueryDeps(t), "query", "shelf", `words("volcano")`)
+	if err != nil || out != "nothing found\n" || stderr != "" {
+		t.Errorf("query printed %q, stderr %q, error %v", out, stderr, err)
 	}
 }
 
@@ -164,8 +225,8 @@ func TestQueryFindsTheNotesThatLinkToANote(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v: %s", err, stderr)
 	}
-	if !strings.Contains(out, "notes/Sea.md  note") || strings.Contains(out, "notes/Moon.md") {
-		t.Errorf("printed %q, want notes/Sea.md alone", out)
+	if want := "-      notes/Sea.md  note  whole file\n"; out != want {
+		t.Errorf("printed %q, want %q", out, want)
 	}
 }
 
