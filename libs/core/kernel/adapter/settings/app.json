@@ -78,6 +78,18 @@
       "icon": "languages"
     },
     {
+      "key": "appearance.tabsPosition",
+      "type": "enum",
+      "title": "setting.appearance.tabsPosition",
+      "group": "interface",
+      "description": "setting.appearance.tabsPosition.description",
+      "default": "top",
+      "options": [
+        { "value": "top", "title": "setting.appearance.tabsPosition.top" },
+        { "value": "bottom", "title": "setting.appearance.tabsPosition.bottom" }
+      ]
+    },
+    {
       "key": "appearance.interfaceScale",
       "type": "range",
       "title": "setting.appearance.interfaceScale",

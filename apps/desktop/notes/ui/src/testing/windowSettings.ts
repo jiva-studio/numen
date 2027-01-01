@@ -72,6 +72,7 @@ export function createWindowSettingsPart(deps: WindowSettingsDeps) {
   return {
     rest,
     appearance: windowSettings.appearance,
+    tabsPosition: windowSettings.tabsPosition,
     settingPalette: windowSettings.settingPalette,
     paletteLists: windowSettings.paletteLists,
     start: windowSettings.start,

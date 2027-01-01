@@ -13,6 +13,7 @@ export interface TabMenu {
 
 export interface WorkspaceLayoutProps {
   tabs: readonly Tab[]
+  tabsPosition?: 'top' | 'bottom'
   createId?: NodeIdFactory | undefined
   edge?: number
   threshold?: number

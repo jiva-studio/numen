@@ -1,6 +1,26 @@
 package settings_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+)
+
+func TestTabsPositionDefaultsToTop(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{
+		`{"app":{"appearance":{"mode":"dark"}}}`,
+		`{"app":{"appearance":{"tabsPosition":"side"}}}`,
+	} {
+		cfg, err := openAt(write(t, body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if position, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "tabsPosition"); position != "top" {
+			t.Errorf("tabsPosition in %s is %q, want top", body, position)
+		}
+	}
+}
 
 func TestScales_AcceptBothBounds(t *testing.T) {
 	t.Parallel()

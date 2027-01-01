@@ -79,7 +79,7 @@ func (f *File) WriteJSON() (string, error) {
 // MarshalJSON writes the version, the object of the owner app, the connections when there are any, and
 // the object of each plugin by id.
 func (f *File) MarshalJSON() ([]byte, error) {
-	appearance, err := marshalAppearance(f.Appearance, f.Texts[keyLanguage])
+	appearance, err := marshalAppearance(f.Appearance, f.Texts)
 	if err != nil {
 		return nil, err
 	}
@@ -127,11 +127,12 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func marshalAppearance(appearance Appearance, language string) (json.RawMessage, error) {
+func marshalAppearance(appearance Appearance, texts Texts) (json.RawMessage, error) {
 	return json.Marshal(struct {
 		Appearance
-		Language string `json:"language"`
-	}{appearance, language})
+		Language     string `json:"language"`
+		TabsPosition string `json:"tabsPosition"`
+	}{appearance, texts[keyLanguage], texts[keyTabsPosition]})
 }
 
 // UnmarshalJSON reads the file over the values it already holds. A value of the shell that is
@@ -200,15 +201,20 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Sections.merge(valid)
-	language := f.Texts[keyLanguage]
-	chosen, _ := lookupPath(valid, strings.Split(keyLanguage, "."))
-	if text, isText := chosen.(string); isText {
-		language = text
-	}
 	f.Texts = Texts{
-		keyDevice: compute.Device, keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder,
+		keyDevice:          compute.Device,
+		keyLogLevel:        logging.Level,
+		keyCredentialsFile: keys.CredentialsFile,
+		keyVaultsFolder:    vaults.Folder,
+		keyLanguage:        f.Texts[keyLanguage],
+		keyTabsPosition:    f.Texts[keyTabsPosition],
 	}
-	f.Texts.set(keyLanguage, language)
+	for _, key := range []string{keyLanguage, keyTabsPosition} {
+		chosen, _ := lookupPath(valid, strings.Split(key, "."))
+		if text, isText := chosen.(string); isText {
+			f.Texts.set(key, text)
+		}
+	}
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)
 	}

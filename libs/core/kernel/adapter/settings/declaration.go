@@ -23,6 +23,7 @@ const (
 	keyTheme                 = "appearance.theme"
 	keyMode                  = "appearance.mode"
 	keyLanguage              = "appearance.language"
+	keyTabsPosition          = "appearance.tabsPosition"
 	keyInterfaceScale        = "appearance.interfaceScale"
 	keyTextScale             = "appearance.textScale"
 	keySyncNaming            = "naming.syncTitleAndFilename"

@@ -30,6 +30,7 @@ const mountBranch = (node: Branch, slots: Record<string, string> = {}) => {
     minimum: 220,
     handleLabel: 'Resize panes',
     getStripEdge: () => NO_STRIP_EDGE,
+    tabsPosition: 'top',
     choose: vi.fn(),
     close: vi.fn(),
     startTabPress: vi.fn(),

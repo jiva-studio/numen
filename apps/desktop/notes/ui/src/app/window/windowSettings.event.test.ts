@@ -167,6 +167,16 @@ describe('a setting that changes', () => {
     settings.close()
   })
 
+  it('moves the tab bar when another window changes its position', async () => {
+    const { settings, feed } = create()
+    await settings.start()
+    expect(settings.tabsPosition.value).toBe('top')
+
+    change(feed, ['app', 'appearance', 'tabsPosition'], 'bottom')
+    await vi.waitFor(() => expect(settings.tabsPosition.value).toBe('bottom'))
+    settings.close()
+  })
+
   it('draws the mode in the window when the event arrives', async () => {
     const { settings, feed } = create()
     await settings.start()

@@ -25,7 +25,7 @@ func readFileWith(t *testing.T, body string) settings.File {
 func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 	t.Parallel()
 	file := readFileWith(t, `{"app":{
-		"appearance":{"theme":"mine:sea","mode":"dark","language":"ru","interfaceScale":1.25,"textScale":1.5},
+		"appearance":{"theme":"mine:sea","mode":"dark","language":"ru","tabsPosition":"bottom","interfaceScale":1.25,"textScale":1.5},
 		"naming":{"syncTitleAndFilename":false},
 		"editor":{"fontSize":19,"fontFamily":"serif","lineHeight":2,"lineNumbers":true,"highlightActiveLine":true,"softWrap":false},
 		"performance":{"profile":"eco","disableDmabufRenderer":true},
@@ -42,6 +42,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"appearance.theme":                  "mine:sea",
 		"appearance.mode":                   "dark",
 		"appearance.language":               "ru",
+		"appearance.tabsPosition":           "bottom",
 		"appearance.interfaceScale":         1.25,
 		"appearance.textScale":              1.5,
 		"naming.syncTitleAndFilename":       false,

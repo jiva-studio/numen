@@ -56,6 +56,7 @@ type Arrangement = keyof typeof ARRANGEMENTS
 
 interface Knobs {
   arrangement: Arrangement
+  tabsPosition: 'top' | 'bottom'
   edge: number
   threshold: number
   marks: Readonly<Record<string, string>>
@@ -77,13 +78,14 @@ const meta: Meta<Knobs> = {
       description: 'What the workspace starts as. Changing it starts afresh.',
     },
     edge: { control: { type: 'range', min: 4, max: 80, step: 2 } },
+    tabsPosition: { control: 'select', options: ['top', 'bottom'] },
     threshold: { control: { type: 'range', min: 0, max: 24, step: 1 } },
     marks: { control: 'object' },
     tabs: { table: { disable: true } },
     naming: { table: { disable: true } },
     modelValue: { table: { disable: true } },
   },
-  args: { arrangement: 'side by side', edge: 22, threshold: 4, marks: {} },
+  args: { arrangement: 'side by side', tabsPosition: 'top', edge: 22, threshold: 4, marks: {} },
   render: (args) => ({
     components: { WorkspaceLayout, TabStub },
     setup() {
@@ -103,6 +105,7 @@ const meta: Meta<Knobs> = {
         <WorkspaceLayout
           v-model="layout"
           :tabs="tabs()"
+          :tabs-position="args.tabsPosition"
           handle-label="Resize panes"
           :edge="args.edge"
           :threshold="args.threshold"
@@ -123,6 +126,23 @@ type Story = StoryObj<Knobs>
 
 /** What the desktop opens with. */
 export const SideBySide: Story = {}
+
+export const TabsAtBottom: Story = {
+  tags: ['behavior'],
+  args: { tabsPosition: 'bottom' },
+  play: async ({ canvasElement }) => {
+    for (const pane of ['main', 'aside']) {
+      const area = getPane(canvasElement, pane)
+      const { clientX, clientY } = getPointerPosition(area, 0.5, 1)
+      const hit = document.elementFromPoint(clientX, clientY - 4)
+      await expect(
+        within(area as HTMLElement)
+          .getByRole('tablist')
+          .contains(hit),
+      ).toBe(true)
+    }
+  },
+}
 
 /** Both panes in one stack, of which one is visible at a time. */
 export const OneStack: Story = { args: { arrangement: 'one stack' } }
@@ -290,6 +310,11 @@ export const ReordersInAStrip: Story = {
     )
     await expect(order.slice(0, 3)).toStrictEqual(['three', 'one', 'two'])
   },
+}
+
+export const ReordersAtBottom: Story = {
+  ...ReordersInAStrip,
+  args: { arrangement: 'crowded', tabsPosition: 'bottom' },
 }
 
 /** Pressing a close button emits the tab with a way to hold it open. */

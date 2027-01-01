@@ -33,7 +33,11 @@ defineExpose({ reach })
 /* ---------------------------------- State --------------------------------- */
 const workspace = inject(WORKSPACE_CONTEXT)
 
-const edge = computed(() => workspace?.value.getStripEdge(props.pane.id) ?? NO_STRIP_EDGE)
+const edge = computed(() =>
+  workspace?.value.tabsPosition === 'top'
+    ? workspace.value.getStripEdge(props.pane.id)
+    : NO_STRIP_EDGE,
+)
 
 const edgeStyle = computed(() =>
   edge.value.isDraggable
@@ -79,6 +83,7 @@ function reach(tab: TabId): void {
 <template>
   <div
     class="pane__strip flex min-w-0 shrink-0 items-stretch overflow-hidden"
+    :class="{ 'pane__strip--bottom': workspace?.tabsPosition === 'bottom' }"
     role="tablist"
     :data-workspace-strip="pane.id"
     :data-window-drag="edge.isDraggable || undefined"
@@ -115,6 +120,11 @@ function reach(tab: TabId): void {
 <style scoped>
 .pane__strip {
   border-block-end: var(--numen-stroke) solid var(--numen-rule);
+}
+
+.pane__strip--bottom {
+  border-block-start: var(--numen-stroke) solid var(--numen-rule);
+  border-block-end: none;
 }
 
 .pane__strip[data-window-drag] {

@@ -163,8 +163,8 @@ func (f *File) resetApp(declared manifest.Setting) {
 		f.Appearance.Theme = declaration.getString(keyTheme)
 	case keyMode:
 		f.Appearance.Mode = declaration.getString(keyMode)
-	case keyLanguage:
-		f.Texts.set(keyLanguage, declaration.getString(keyLanguage))
+	case keyLanguage, keyTabsPosition:
+		f.Texts.set(declared.Key, declaration.getString(declared.Key))
 	case keyInterfaceScale:
 		f.Appearance.InterfaceScale = declaration.getNumber(keyInterfaceScale)
 	case keyTextScale:

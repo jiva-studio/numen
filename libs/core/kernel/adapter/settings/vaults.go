@@ -14,12 +14,13 @@ type Vaults struct {
 
 // Texts holds the string settings of the shell that stand alone in their section of the file, by their
 // declared key: compute.device, logging.level, keys.credentialsFile and vaults.folder, the JSON of
-// launch.rules while the file has rules, and appearance.language, which only the windows read.
+// launch.rules while the file has rules, and the language and tab position the windows read.
 type Texts map[string]string
 
 func (d *AppDeclaration) createTexts() Texts {
 	return Texts{
 		keyLanguage:        d.getString(keyLanguage),
+		keyTabsPosition:    d.getString(keyTabsPosition),
 		keyDevice:          d.getString(keyDevice),
 		keyLogLevel:        d.getString(keyLogLevel),
 		keyCredentialsFile: d.getString(keyCredentialsFile),
