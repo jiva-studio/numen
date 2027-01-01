@@ -56,7 +56,6 @@ func (d *AppDeclaration) createAppearance() Appearance {
 		TextScale:      d.getNumber(keyTextScale),
 		Mode:           d.getString(keyMode),
 		Theme:          d.getString(keyTheme),
-		TabsPosition:   d.getString(keyTabsPosition),
 	}
 }
 

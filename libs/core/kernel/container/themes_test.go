@@ -41,7 +41,7 @@ func TestAnAppearanceChosenInTheWindowIsSavedToTheSettingsFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := settings.Appearance{Theme: "mine:nord", Mode: theme.SchemeDark, InterfaceScale: 1.5, TextScale: 1, TabsPosition: "top"}
+	want := settings.Appearance{Theme: "mine:nord", Mode: theme.SchemeDark, InterfaceScale: 1.5, TextScale: 1}
 	if stored.Appearance != want {
 		t.Errorf("the settings file has %+v, want %+v", stored.Appearance, want)
 	}
