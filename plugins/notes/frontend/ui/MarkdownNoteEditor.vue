@@ -55,11 +55,12 @@ const {
   setContent,
 } = useMarkdownDocument(props, emit, editorRef)
 
-const editorExtensions = computed(() =>
-  getEditorExtensions(props, props.environment?.extensions.list.value ?? []),
-)
+const editorExtensions = computed(() => {
+  const plugins = props.environment?.extensions
+  const extensions = getEditorExtensions(props, plugins?.list.value ?? [])
+  return plugins ? { extensions, prose: plugins.prose.value } : extensions
+})
 const editorPreferences = computed(() => props.environment?.preferences.value)
-const prose = computed(() => props.environment?.extensions.prose.value)
 
 const fileConflict = computed(() => props.state?.fileConflict?.value ?? null)
 const hasUnsavedText = computed(() => props.state?.hasUnsavedText?.value ?? false)
@@ -123,7 +124,6 @@ function onOpen(url: string) {
       :is-soft-wrap="editorPreferences.softWrap"
       :has-line-numbers="editorPreferences.lineNumbers"
       :tab-size="tabSize"
-      :prose="prose"
       v-bind="editorExtensions ? { extensions: editorExtensions } : {}"
       class="markdown-note-editor__pane note__text"
       @update:model-value="onUpdateModelValue"

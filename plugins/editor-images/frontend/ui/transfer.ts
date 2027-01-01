@@ -1,7 +1,7 @@
 import { isWebAddress } from '@numen/plugin-sdk'
 import { getImageType } from '../lib/paths'
 
-export function isImage(file: File): boolean {
+function isImage(file: File): boolean {
   return file.type.startsWith('image/') || (!file.type && !!getImageType(file.name))
 }
 

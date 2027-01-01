@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { EditorView, WidgetType } from '@codemirror/view'
-import { NOTE_EDITOR, type HostServices, type MountedView } from '@numen/plugin-sdk'
+import { NOTE_EDITOR, type PluginUi, type PluginVault, type MountedView } from '@numen/plugin-sdk'
 import { doc } from '@numen/ui'
 import { createProjectedNote } from './projection'
 import { t } from '../../lib/t'
@@ -22,7 +22,10 @@ export class EmbeddedNote extends WidgetType {
   private readonly isReadOnly = shallowRef(false)
 
   constructor(
-    readonly host: HostServices,
+    readonly host: {
+      readonly vault: Pick<PluginVault, 'resolveNote'>
+      readonly ui: Pick<PluginUi, 'mountView'>
+    },
     readonly reference: Reference,
     isReadOnly: boolean,
   ) {

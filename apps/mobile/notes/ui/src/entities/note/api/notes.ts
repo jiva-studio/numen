@@ -80,3 +80,7 @@ export const createOpeningPathReader =
     if (focus && path && !focus.value) focus.value = path
     return path
   }
+
+export const createNoteResolver =
+  (notes: Pick<NoteApi, 'findNotePaths'>) => async (from: string, name: string) =>
+    (await notes.findNotePaths([name], from)).get(name) ?? ''

@@ -111,8 +111,8 @@ export function createVaultAccess(deps: VaultAccessDeps): Pick<
     files,
     attachments: {
       list: (folder) => files.list(folder),
-      readBytes: deps.files.attachments.readBytes,
-      createBytes: deps.files.attachments.createBytes,
+      readBytes: (path) => deps.files.attachments.readBytes(path),
+      createBytes: (path, content) => deps.files.attachments.createBytes(path, content),
       watchDownloads: (handler) => files.watchDownloads?.(handler) ?? { dispose: () => undefined },
     },
   }

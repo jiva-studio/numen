@@ -1,4 +1,4 @@
-export { createNoteApi, createOpeningPathReader } from './api/notes'
+export { createNoteApi, createNoteResolver, createOpeningPathReader } from './api/notes'
 export { createPhoneVaultNotes } from './api/vaultNotes'
 export type { NoteApi, NoteLink, NoteRequest, NoteRole } from './lib/note'
 export { createNoteRow, getNoteRef } from './lib/noteRow'

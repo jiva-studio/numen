@@ -133,7 +133,6 @@ export const wholeLines = StateField.define<Blocks>({
 const filterReplacing = (marks: DecorationSet): DecorationSet =>
   marks.update({ filter: (_from, _to, mark) => isReplacing(mark) })
 
-// A parse can finish in a transaction that changes neither the document nor the selection.
 function shouldRedraw(update: ViewUpdate): boolean {
   return (
     update.docChanged ||

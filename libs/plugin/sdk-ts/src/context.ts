@@ -132,7 +132,6 @@ export interface PluginTabs {
 
 // PluginVault is what a plugin reads and writes of the vault. A service the window does not offer is absent.
 export interface PluginVault {
-  // The path a name resolves to from a note in this vault, or an empty string.
   readonly resolveNote?: (from: string, name: string) => Promise<string>
   readonly notes?: VaultNotes
   readonly relations?: VaultRelations

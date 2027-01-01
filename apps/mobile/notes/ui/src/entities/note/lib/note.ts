@@ -1,7 +1,7 @@
 import type { Result } from '@numen/result'
 import type { Ref } from 'vue'
 
-export interface NoteSession {
+interface NoteSession {
   readonly prose: Ref<string>
   readonly isReading: Ref<boolean>
   hasEdits(): boolean

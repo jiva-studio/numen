@@ -3,7 +3,12 @@ import { browserTimer } from '@numen/mobile-ui'
 import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createPhoneVaultAttachments } from '@/entities/file'
-import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@/entities/note'
+import {
+  createNoteApi,
+  createNoteResolver,
+  createOpeningPathReader,
+  createPhoneVaultNotes,
+} from '@/entities/note'
 import type { PluginSettingValues } from '@/entities/plugin-settings'
 import { followRenames, type Vault } from '@/entities/vault'
 import { createNoteCommands } from '@/features/note-create'
@@ -50,7 +55,7 @@ export function createPhoneServices({ core, clients, openVault, pluginSettings }
   const tabs = createPluginTabServices(transport, () => openVault.value)
   const vault: PhoneVault = {
     noteBuffer: noteViews.buffer,
-    resolveLink: async (from, name) => (await notes.findNotePaths([name], from)).get(name) ?? '',
+    resolveLink: createNoteResolver(notes),
     notes: createPhoneVaultNotes(clients.notes, notes, clients.search),
     attachments: createPhoneVaultAttachments(clients.files),
     relations: createRelations(clients.notes, () => Promise.resolve([])),

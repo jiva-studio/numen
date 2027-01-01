@@ -28,6 +28,11 @@ import {
 import { addressOpener, addressResolver, saveHandler, titleHandler } from '../lib/outside'
 import { createOutsideText } from './outsideText'
 
+interface EditorConfiguration {
+  readonly prose: Extension
+  readonly extensions: Extension | undefined
+}
+
 export interface EditorProps {
   isLive?: boolean | undefined
   isReadonly?: boolean | undefined
@@ -36,8 +41,7 @@ export interface EditorProps {
   keys?: string | undefined
   change?: EditorChange | null | undefined
   resolve?: ((address: string) => string) | undefined
-  extensions?: Extension | undefined
-  prose?: Extension | undefined
+  extensions?: Extension | EditorConfiguration | undefined
   isSoftWrap?: boolean | undefined
   hasLineNumbers?: boolean | undefined
   tabSize?: number | undefined
@@ -80,6 +84,11 @@ function releaseFocus(view: EditorView): void {
   if (active instanceof HTMLElement && view.dom.contains(active)) active.blur()
 }
 
+function getConfiguration(value: EditorProps['extensions']) {
+  if (value && 'prose' in value) return value
+  return { extensions: value, prose: undefined }
+}
+
 function watchConfiguration(
   props: EditorProps,
   readers: SettingReaders,
@@ -108,13 +117,19 @@ function watchConfiguration(
       getView()?.dispatch({ effects: changeCompartment.reconfigure(showChange(change ?? null)) }),
   )
 
-  watch([() => props.extensions, () => props.prose], ([more, prose], [previous, oldProse]) => {
-    const effects = []
-    if (more !== previous) effects.push(extensionsCompartment.reconfigure(more ?? []))
-    if (prose !== oldProse)
-      effects.push(proseCompartment.reconfigure(prose ?? createProseExtension()))
-    getView()?.dispatch({ effects })
-  })
+  watch(
+    () => props.extensions,
+    (next, previous) => {
+      const { extensions, prose } = getConfiguration(next)
+      const before = getConfiguration(previous)
+      const effects = []
+      if (extensions !== before.extensions)
+        effects.push(extensionsCompartment.reconfigure(extensions ?? []))
+      if (prose !== before.prose)
+        effects.push(proseCompartment.reconfigure(prose ?? createProseExtension()))
+      getView()?.dispatch({ effects })
+    },
+  )
 
   watch(readers.readSoftWrap, (softWrap) =>
     getView()?.dispatch({
@@ -197,8 +212,7 @@ export function useEditor(options: EditorStateOptions) {
             name: options.props.name,
             describedBy: options.keysId,
             change: options.props.change,
-            extensions: options.props.extensions,
-            prose: options.props.prose,
+            ...getConfiguration(options.props.extensions),
             softWrap: readers.readSoftWrap(),
             lineNumbers: readers.readLineNumbers(),
             tabSize: readers.readTabSize(),

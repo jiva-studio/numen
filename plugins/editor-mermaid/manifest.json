@@ -20,7 +20,7 @@
       ]
     },
     "feature": "plugin.feature",
-    "category": "views"
+    "category": "editor"
   },
   "permissions": [
     "vault:read"

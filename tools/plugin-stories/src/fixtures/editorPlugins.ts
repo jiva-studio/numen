@@ -24,7 +24,6 @@ export const pluginIds = [...plugins.keys()].filter((id) => id !== todosId)
 type Registration = Parameters<NonNullable<PluginContext['register']['addEditorExtension']>>[0]
 type Tick = (request: { path: string; line: number; raw: string; isDone: boolean }) => Promise<void>
 
-/** The editor fixture supplies the task write behind the Todos checkbox. */
 async function loadTasks(tick: Tick) {
   const entries = import.meta.glob<{
     createTaskExtension: (deps: {
