@@ -3,13 +3,13 @@ import { editorNotePath, type EditorWidget, type HostServices } from '@numen/plu
 import { ancestors } from './model/projection'
 import { EmbeddedNote } from './model/widget'
 
-const syntax = /^!\[\[([^\[\]\n]+)\]\]$/u
+const syntax = /^!\[\[([^\][\n]+)\]\]$/u
 
 export function createEmbed(host: HostServices): EditorWidget {
   return {
     node: 'Image',
     display: 'block',
-    matches: (input) => syntax.test(input.source),
+    canRender: (input) => syntax.test(input.source),
     create: (state, node) => {
       const text = state.sliceDoc(node.from + 3, node.to - 2)
       const separator = text.indexOf('#')

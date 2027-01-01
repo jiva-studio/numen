@@ -45,7 +45,7 @@ export const NOTE_EDITOR = 'note-editor'
 export interface NoteEditorContext {
   readonly path: string
   // A view can project the open note to a range of its text.
-  readonly project?: (note: NoteTabState) => NoteTabState
+  readonly createNoteView?: (note: NoteTabState) => NoteTabState
 }
 
 // NoteEditorViewProps is what the host passes the view of NOTE_EDITOR: the context of the mount, and

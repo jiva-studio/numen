@@ -9,6 +9,7 @@ import { EditorView, WidgetType } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { listen } from './cells'
 import { isWritable } from './writable'
+import { t } from '../lib/t'
 import { readCell, readTable, getRows, type Cell, type Row, type Table } from '../lib/table'
 
 class Grid extends WidgetType {
@@ -53,7 +54,7 @@ class Grid extends WidgetType {
 
     viewElement.forEach((element, index) => {
       const cell = cells[index]
-      place(element, cell ?? null, this.isWritable)
+      place(element, cell ?? null, this.isWritable, this.table)
       if (cell && element !== doc.activeElement && !element.matches(':focus')) {
         element.textContent = readCell(cell.text)
       }
@@ -69,14 +70,14 @@ class Grid extends WidgetType {
       line.dataset['row'] = String(index)
       row.forEach((cell, column) => {
         const element = doc.createElement(tag)
+        line.appendChild(element)
         element.className = 'cm-cell'
         element.dataset['column'] = String(column)
         const align = this.table.align[column]
         if (align === 'centre') element.style.textAlign = 'center'
         else if (align === 'start' || align === 'end') element.style.textAlign = align
-        place(element, cell, this.isWritable)
+        place(element, cell, this.isWritable, this.table)
         if (cell) element.textContent = readCell(cell.text)
-        line.appendChild(element)
       })
       return line
     }
@@ -105,18 +106,28 @@ const measureSpan = (frame: HTMLElement, table: Table) => {
 const createAddButton = (name: string) => {
   const button = doc.createElement('button')
   button.className = name
+  button.setAttribute(
+    'aria-label',
+    t(name === 'cm-add-column' ? 'table.addColumn' : 'table.addRow'),
+  )
   button.textContent = '+'
   return button
 }
 
-const place = (element: HTMLElement, cell: Cell | null, isWritable: boolean) => {
+const place = (element: HTMLElement, cell: Cell | null, isWritable: boolean, table: Table) => {
   if (!cell || !isWritable) {
     element.removeAttribute('contenteditable')
+    element.removeAttribute('aria-label')
     delete element.dataset['from']
     delete element.dataset['to']
     return
   }
   element.setAttribute('contenteditable', 'plaintext-only')
+  const column = Number(element.dataset['column'])
+  const row = Number(element.parentElement?.dataset['row'])
+  const heading = table.head[column]?.text
+  const label = heading || `${t('table.column')} ${column + 1}`
+  element.setAttribute('aria-label', row > 0 ? `${label}, ${t('table.row')} ${row}` : label)
   element.dataset['from'] = String(cell.from)
   element.dataset['to'] = String(cell.to)
 }

@@ -1,9 +1,15 @@
 import type { BlockContext, InlineContext, LeafBlock, MarkdownConfig } from '@lezer/markdown'
 
+function canOpenMath(context: InlineContext, position: number): boolean {
+  return (
+    context.char(position - 1) !== 36 &&
+    context.char(position + 1) !== 36 &&
+    !/\s/u.test(context.slice(position + 1, position + 2))
+  )
+}
+
 function parseInlineMath(context: InlineContext, next: number, position: number): number {
-  if (next !== 36 || context.char(position + 1) === 36 || context.char(position - 1) === 36)
-    return -1
-  if (/\s/u.test(context.slice(position + 1, position + 2))) return -1
+  if (next !== 36 || !canOpenMath(context, position)) return -1
   for (let end = position + 1; end < context.end; end++) {
     const code = context.char(end)
     if (code === 10) return -1

@@ -3,11 +3,12 @@ package file
 import (
 	"context"
 	"errors"
-	"io/fs"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // ReadAttachment reads the bytes of a file, fetching a listed file once if it is absent from the device.
@@ -68,8 +69,10 @@ func (u *CreateAttachment) Execute(ctx context.Context, v domain.Vault, path str
 }
 
 func checkAttachmentPath(path string) error {
-	if path == "." || !fs.ValidPath(path) {
-		return vault.ErrOutside
+	for part := range strings.SplitSeq(path, "/") {
+		if part == "" || pathscope.IsDotElement(part) {
+			return vault.ErrOutside
+		}
 	}
 	return domain.CheckPath(path)
 }

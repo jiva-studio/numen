@@ -17,7 +17,7 @@ interface EditorHandler {
   readonly node: string
   readonly language?: string
   readonly display: 'inline' | 'block'
-  readonly matches?: (input: EditorRenderInput) => boolean
+  readonly canRender?: (input: EditorRenderInput) => boolean
 }
 
 export interface EditorRenderer extends EditorHandler {

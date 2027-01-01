@@ -61,7 +61,7 @@ export function createPictures(files: VaultAttachments | undefined) {
   const renderer: EditorRenderer = {
     node: 'Image',
     display: 'inline',
-    matches: (input) => readImage(input.source).ok,
+    canRender: (input) => readImage(input.source).ok,
     render: (input, element, signal) => {
       const image = readImage(input.source)
       if (!image.ok) return

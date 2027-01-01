@@ -2,7 +2,7 @@ import { shallowRef } from 'vue'
 import { EditorView, WidgetType } from '@codemirror/view'
 import { NOTE_EDITOR, type HostServices, type MountedView } from '@numen/plugin-sdk'
 import { doc } from '@numen/ui'
-import { projectNote } from './projection'
+import { createProjectedNote } from './projection'
 import { t } from '../../lib/t'
 
 export interface Reference {
@@ -56,7 +56,7 @@ export class EmbeddedNote extends WidgetType {
     }
     mount.view = this.host.ui.mountView(NOTE_EDITOR, element, {
       path,
-      project: (note) => projectNote(note, section, chain, this.isReadOnly),
+      createNoteView: (note) => createProjectedNote(note, section, chain, this.isReadOnly),
     })
   }
 

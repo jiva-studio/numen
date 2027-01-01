@@ -41,15 +41,20 @@ function getEditor(canvas: HTMLElement): HTMLElement {
 
 async function checkExtensions(editor: HTMLElement) {
   await waitFor(
-    () => {
-      expect(editor.querySelector('.cm-table td')).toHaveTextContent('North shore')
-      expect(
+    async () => {
+      await expect(editor.querySelector('.cm-table td')).toHaveTextContent('North shore')
+      await expect(
         editor.querySelector<HTMLImageElement>('.cm-picture img')?.naturalWidth,
       ).toBeGreaterThan(0)
-      expect(editor.querySelector('.cm-callout-title')).toHaveAttribute('aria-expanded', 'false')
-      expect(editor.querySelector('svg[id^="numen-mermaid-"]')).toBeInTheDocument()
-      expect(editor.querySelectorAll('.katex')).toHaveLength(2)
-      expect(editor.querySelector('.cm-embed .cm-content')).toHaveTextContent('wind picked up')
+      await expect(editor.querySelector('.cm-callout-title')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+      await expect(editor.querySelector('svg[id^="numen-mermaid-"]')).toBeInTheDocument()
+      await expect(editor.querySelectorAll('.katex')).toHaveLength(2)
+      await expect(editor.querySelector('.cm-embed .cm-content')).toHaveTextContent(
+        'wind picked up',
+      )
     },
     { timeout: 10000 },
   )
@@ -108,9 +113,9 @@ export const KeepsCellEdits: Story = {
     await waitFor(() => expect(loaded.host.readBody()).toContain('| West shore | 1.2 | 08:00 |'))
     const tables = getEditorPluginId('tables')
     await loaded.activation.deactivatePlugin(tables)
-    await waitFor(() => {
-      expect(editor.querySelector('.cm-table')).toBeNull()
-      expect(editor).toHaveTextContent('| West shore | 1.2 | 08:00 |')
+    await waitFor(async () => {
+      await expect(editor.querySelector('.cm-table')).toBeNull()
+      await expect(editor).toHaveTextContent('| West shore | 1.2 | 08:00 |')
     })
     editor.focus()
     const isMac = /Mac|iPhone|iPad/u.test(navigator.platform)
@@ -124,16 +129,16 @@ export const KeepsCellEdits: Story = {
     )
     const images = getEditorPluginId('images')
     await loaded.activation.deactivatePlugin(images)
-    await waitFor(() => {
-      expect(editor.querySelector('.cm-picture')).toBeNull()
-      expect(editor).toHaveTextContent('![The lake at sunrise](lake.png)')
+    await waitFor(async () => {
+      await expect(editor.querySelector('.cm-picture')).toBeNull()
+      await expect(editor).toHaveTextContent('![The lake at sunrise](lake.png)')
     })
     await loaded.activation.startPlugin(images)
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         editor.querySelector<HTMLImageElement>('.cm-picture img')?.naturalWidth,
       ).toBeGreaterThan(0)
-      expect(editor.querySelector('.cm-table td')).toHaveTextContent('West shore')
+      await expect(editor.querySelector('.cm-table td')).toHaveTextContent('West shore')
     })
   },
 }
@@ -153,7 +158,9 @@ export const EditsTheLog: Story = {
     await browser.keyboard('{End}')
     await browser.keyboard('x')
     await waitFor(() => expect(loaded.host.readNoteBody('Survey log.md')).toContain('x'))
-    expect(loaded.host.readNoteBody('Survey log.md')).toContain('The depth gauge is in the boat.')
-    expect(loaded.host.readBody()).toBe(before)
+    await expect(loaded.host.readNoteBody('Survey log.md')).toContain(
+      'The depth gauge is in the boat.',
+    )
+    await expect(loaded.host.readBody()).toBe(before)
   },
 }

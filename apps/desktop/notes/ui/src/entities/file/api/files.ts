@@ -12,7 +12,7 @@ import { mapEntry } from './fileWords'
 
 /** The calls of the file service over `files`. */
 export const createFileApi = (files: WindowClients['files']) => ({
-  ...createAttachmentClient(files),
+  attachments: createAttachmentClient(files),
   /** A file or folder moved out of the vault into the trash, from which it can be restored. */
   removeFile: async (path: string): Promise<RemoveResult> => {
     const answer = await files.removeFile({ path })

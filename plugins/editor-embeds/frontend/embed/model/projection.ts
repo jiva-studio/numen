@@ -8,7 +8,7 @@ export const ancestors = Facet.define<readonly string[], readonly string[]>({
   combine: (values) => values[0] ?? [],
 })
 
-export function projectNote(
+export function createProjectedNote(
   note: NoteTabState,
   title: string,
   chain: readonly string[],

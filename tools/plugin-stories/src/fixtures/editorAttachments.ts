@@ -7,16 +7,18 @@ export function createEditorAttachments(): VaultAttachments {
   const original = 'lake.png'
 
   return {
-    list: async (folder) =>
-      folder
-        ? []
-        : [original, ...files.keys()].map((path) => ({
-            path,
-            name: path,
-            isFolder: false,
-            isNote: false,
-            type: 'file',
-          })),
+    list: (folder) =>
+      Promise.resolve(
+        folder
+          ? []
+          : [original, ...files.keys()].map((path) => ({
+              path,
+              name: path,
+              isFolder: false,
+              isNote: false,
+              type: 'file',
+            })),
+      ),
     readBytes: async (path) => {
       if (path === original) {
         const response = await fetch(lake)
@@ -26,10 +28,11 @@ export function createEditorAttachments(): VaultAttachments {
       const content = files.get(path)
       return content ? { ok: true, value: content.slice() } : { ok: false, error: 'notFound' }
     },
-    createBytes: async (path, content) => {
-      if (path === original || files.has(path)) return { ok: false, error: 'alreadyExists' }
+    createBytes: (path, content) => {
+      if (path === original || files.has(path))
+        return Promise.resolve({ ok: false, error: 'alreadyExists' })
       files.set(path, content.slice())
-      return { ok: true, value: path }
+      return Promise.resolve({ ok: true, value: path })
     },
   }
 }

@@ -39,6 +39,7 @@ export function renderTable() {
           doc: source,
           extensions: [
             markdown({ extensions: tableExtension.syntax ?? [] }),
+            EditorView.contentAttributes.of({ 'aria-label': 'Markdown' }),
             tableExtension.extension ?? [],
             table,
             EditorView.updateListener.of((update) => {

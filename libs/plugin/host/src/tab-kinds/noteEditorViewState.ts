@@ -21,11 +21,11 @@ export function createViewStateFactory(
     if (!buffer)
       throw new Error(`This window keeps no store of notes for a view of "${NOTE_EDITOR}"`)
     mountCount += 1
-    const { path, project } = context as NoteEditorContext
+    const { path, createNoteView } = context as NoteEditorContext
     const note = createNoteEditorViewState(
       { targetPath: path, id: `view:${NOTE_EDITOR}:${mountCount}`, buffer },
       deps,
     )
-    return project ? project(note) : note
+    return createNoteView ? createNoteView(note) : note
   }
 }

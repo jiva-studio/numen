@@ -86,7 +86,7 @@ afterEach(() => {
 })
 
 describe('the extensions other plugins add to the editor', () => {
-  it('uses the first matching renderer and hands the block to the next without reparsing', async () => {
+  it('uses the next matching renderer after disposal without reparsing', async () => {
     const body = 'intro\n\n```diagram\nA\n```'
     const first = diagram('one')
     const second = diagram('two')
@@ -105,7 +105,7 @@ describe('the extensions other plugins add to the editor', () => {
     wrapper.unmount()
   })
 
-  it('lets a focused widget finish editing before its owner leaves', async () => {
+  it('finishes editing a focused widget before disposal', async () => {
     const onBlur = vi.fn()
     class Field extends WidgetType {
       toDOM() {
@@ -222,7 +222,7 @@ describe('the extensions other plugins add to the editor', () => {
           {
             node: 'Image',
             display: 'inline',
-            matches: (input) => !input.source.startsWith('![['),
+            canRender: (input) => !input.source.startsWith('![['),
             render: (_input, element) => {
               element.textContent = 'image'
             },
@@ -230,7 +230,7 @@ describe('the extensions other plugins add to the editor', () => {
           {
             node: 'Image',
             display: 'block',
-            matches: (input) => input.source.startsWith('![['),
+            canRender: (input) => input.source.startsWith('![['),
             render: (_input, element) => {
               element.textContent = 'embedded'
             },
@@ -249,7 +249,7 @@ describe('the extensions other plugins add to the editor', () => {
     wrapper.unmount()
   })
 
-  it('keeps the first rule of a given name and applies the next when the first leaves', async () => {
+  it('applies the next rule of the same name after disposal', async () => {
     const createSyntax = (node: string): MarkdownConfig => ({
       defineNodes: [node],
       parseInline: [

@@ -16,12 +16,15 @@ export function releaseWidgetFocus(owner: EditorExtensionEntry): void {
 
 /** Keep DOM reuse within the registration that created the widget. */
 export class RegisteredWidget extends WidgetType {
+  override readonly coordsAt: WidgetType['coordsAt']
+
   constructor(
     readonly owner: EditorExtensionEntry,
     readonly handler: EditorWidget,
     readonly widget: WidgetType,
   ) {
     super()
+    this.coordsAt = widget.coordsAt.bind(widget)
   }
 
   private hasSameOwner(other: RegisteredWidget): boolean {
@@ -63,10 +66,6 @@ export class RegisteredWidget extends WidgetType {
 
   override get lineBreaks(): number {
     return this.widget.lineBreaks
-  }
-
-  override coordsAt(element: HTMLElement, pos: number, side: number) {
-    return this.widget.coordsAt(element, pos, side)
   }
 
   map(changes: ChangeDesc): RegisteredWidget {

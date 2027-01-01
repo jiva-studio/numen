@@ -17,7 +17,7 @@ func (s Sources) Policy() string {
 		"; media-src " + listSources(s.Media) +
 		"; frame-src " + listSources(s.Frames) +
 		"; style-src 'self' 'unsafe-inline'; " +
-		"font-src 'self'; connect-src " + listSources(s.Connect) + "; object-src 'none'; base-uri 'none'; " +
+		"font-src " + listSources(s.Fonts) + "; connect-src " + listSources(s.Connect) + "; object-src 'none'; base-uri 'none'; " +
 		"form-action 'none'; frame-ancestors 'none'"
 }
 
@@ -26,6 +26,7 @@ func (s Sources) Policy() string {
 // comes from must not widen where sound does.
 type Sources struct {
 	Images  []string
+	Fonts   []string
 	Media   []string
 	Frames  []string
 	Connect []string

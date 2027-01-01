@@ -20,7 +20,12 @@ func (s pageSet) getPolicy(played []string) string {
 	if s.plugins != nil {
 		frames = append(frames, s.plugins.ListFrameOrigins()...)
 	}
-	return csp.Sources{Media: played, Frames: frames}.Policy()
+	return csp.Sources{
+		Images: []string{"blob:"},
+		Fonts:  []string{"data:"},
+		Media:  played,
+		Frames: frames,
+	}.Policy()
 }
 
 // pluginPageReferrer is the Referrer-Policy of a file of a plugin's store on the loopback socket. A

@@ -1,4 +1,8 @@
 {
   "plugin.description": "Редактирование таблиц Markdown в заметках",
-  "plugin.feature": "Таблицы"
+  "plugin.feature": "Таблицы",
+  "table.column": "Столбец",
+  "table.row": "Строка",
+  "table.addColumn": "Добавить столбец",
+  "table.addRow": "Добавить строку"
 }

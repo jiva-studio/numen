@@ -32,7 +32,7 @@ class Title extends WidgetType {
       title.type = 'button'
       title.setAttribute('aria-expanded', String(!this.isClosed))
       title.addEventListener('click', () => {
-        const position = view.posAtDOM(title)
+        const position = view.state.doc.lineAt(view.posAtDOM(title)).from
         view.dispatch({ effects: toggle.of(position) })
       })
     }
@@ -44,6 +44,21 @@ interface Callouts {
   readonly marks: DecorationSet
   readonly toggled: ReadonlySet<number>
   readonly hidden: DecorationSet
+}
+
+function drawTitle(
+  state: EditorState,
+  from: number,
+  to: number,
+  label: string,
+  isFoldable: boolean,
+  isClosed: boolean,
+) {
+  const isEditing =
+    !state.readOnly && state.selection.ranges.some((range) => range.from <= to && range.to >= from)
+  if (isEditing && !isClosed) return
+  const widget = new Title(label, isFoldable, isClosed)
+  return Decoration.replace({ widget }).range(from, to)
 }
 
 function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callouts {
@@ -63,17 +78,12 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
       if (!header) return
       const from = node.from + prefix
       const isFoldable = header.isFoldable && node.to > line.to
-      if (toggled.has(from)) active.add(from)
-      const isClosed = isFoldable && header.isClosed !== toggled.has(from)
-      const isEditing =
-        !state.readOnly &&
-        state.selection.ranges.some((range) => range.from <= line.to && range.to >= node.from)
-      if (!isEditing || isClosed) {
-        const name = from + header.marker.length === line.to ? header.name : ''
-        const label = [header.icon, name].filter(Boolean).join(' ')
-        const widget = new Title(label, isFoldable, isClosed)
-        marks.push(Decoration.replace({ widget }).range(from, from + header.marker.length))
-      }
+      if (toggled.has(line.from)) active.add(line.from)
+      const isClosed = isFoldable && header.isClosed !== toggled.has(line.from)
+      const end = from + header.marker.length
+      const label = end === line.to ? `${header.icon} ${header.name}` : header.icon
+      const title = drawTitle(state, from, end, label, isFoldable, isClosed)
+      if (title) marks.push(title)
       marks.push(Decoration.line({ class: 'cm-callout' }).range(line.from))
       if (isClosed) {
         hidden.push(Decoration.replace({ block: true }).range(line.to, node.to))

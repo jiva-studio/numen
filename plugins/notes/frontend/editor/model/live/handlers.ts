@@ -78,7 +78,7 @@ export function findHandler(state: EditorState, node: SyntaxNodeRef): Match | un
     if (handler.language !== undefined && handler.language.toLowerCase() !== input.language)
       continue
     try {
-      if (!handler.matches || handler.matches(input)) return { ...registration, input }
+      if (!handler.canRender || handler.canRender(input)) return { ...registration, input }
     } catch (error) {
       fail(owner, error)
     }

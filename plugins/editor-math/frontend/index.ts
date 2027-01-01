@@ -4,12 +4,12 @@ import { mathSyntax } from './lib/syntax'
 function createRenderer(
   node: string,
   display: EditorRenderer['display'],
-  language?: string,
+  language = '',
 ): EditorRenderer {
   return {
     node,
     display,
-    ...(language && { language }),
+    language,
     render: async (input, element, signal) => {
       const [katex, css] = await Promise.all([
         import('katex'),
