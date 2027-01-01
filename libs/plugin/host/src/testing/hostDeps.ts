@@ -108,6 +108,7 @@ const MEMBERS: GroupMembers = {
     getNotes: true,
     getRelations: true,
     getFiles: true,
+    getAttachments: true,
     getVaults: true,
     getBuffers: true,
     getTexts: true,
