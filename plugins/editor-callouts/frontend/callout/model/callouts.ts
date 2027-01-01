@@ -1,0 +1,98 @@
+import { syntaxTree } from '@codemirror/language'
+import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
+import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
+import { doc } from '@numen/ui'
+import { readHeader } from '../lib/header'
+
+const toggle = StateEffect.define<number>({ map: (position, changes) => changes.mapPos(position) })
+
+class Title extends WidgetType {
+  constructor(
+    readonly label: string,
+    readonly isFoldable: boolean,
+    readonly isClosed: boolean,
+  ) {
+    super()
+  }
+
+  override eq(other: Title): boolean {
+    return (
+      this.label === other.label &&
+      this.isClosed === other.isClosed &&
+      this.isFoldable === other.isFoldable
+    )
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const title = doc.createElement(this.isFoldable ? 'button' : 'span')
+    title.className = 'cm-callout-title'
+    title.textContent = this.label
+    if (title instanceof HTMLButtonElement) {
+      title.type = 'button'
+      title.setAttribute('aria-expanded', String(!this.isClosed))
+      title.addEventListener('click', () => {
+        const position = view.posAtDOM(title)
+        view.dispatch({ effects: toggle.of(position) })
+      })
+    }
+    return title
+  }
+}
+
+interface Callouts {
+  readonly marks: DecorationSet
+  readonly toggled: ReadonlySet<number>
+  readonly hidden: DecorationSet
+}
+
+function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callouts {
+  const marks: Range<Decoration>[] = []
+  const hidden: Range<Decoration>[] = []
+  const active = new Set<number>()
+  syntaxTree(state).iterate({
+    enter(node) {
+      if (node.name !== 'Blockquote') return
+      const line = state.doc.lineAt(node.from)
+      const text = state.sliceDoc(node.from, line.to)
+      const prefix = /^>\s*/u.exec(text)?.[0].length ?? 0
+      const header = readHeader(text.slice(prefix))
+      if (!header) return
+      const from = node.from + prefix
+      const isFoldable = header.isFoldable && node.to > line.to
+      if (toggled.has(from)) active.add(from)
+      const isClosed = isFoldable && header.isClosed !== toggled.has(from)
+      const isEditing =
+        !state.readOnly &&
+        state.selection.ranges.some((range) => range.from <= line.to && range.to >= node.from)
+      if (!isEditing || isClosed) {
+        const name = from + header.marker.length === line.to ? header.name : ''
+        const label = [header.icon, name].filter(Boolean).join(' ')
+        const widget = new Title(label, isFoldable, isClosed)
+        marks.push(Decoration.replace({ widget }).range(from, from + header.marker.length))
+      }
+      marks.push(Decoration.line({ class: 'cm-callout' }).range(line.from))
+      if (isClosed) {
+        hidden.push(Decoration.replace({ block: true }).range(line.to, node.to))
+        return false
+      }
+    },
+  })
+  const folded = Decoration.set(hidden, true)
+  return { marks: Decoration.set([...marks, ...hidden], true), hidden: folded, toggled: active }
+}
+
+export const calloutState = StateField.define<Callouts>({
+  create: (state) => drawCallouts(state, new Set()),
+  update: (before, tr) => {
+    const toggled = new Set([...before.toggled].map((pos) => tr.changes.mapPos(pos, 1)))
+    for (const effect of tr.effects) {
+      if (!effect.is(toggle)) continue
+      if (!toggled.delete(effect.value)) toggled.add(effect.value)
+    }
+    return drawCallouts(tr.state, toggled)
+  },
+  provide: (field) => [
+    EditorView.decorations.from(field, (state) => state.marks),
+    EditorView.atomicRanges.of((view) => view.state.field(field).hidden),
+  ],
+})
