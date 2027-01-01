@@ -119,6 +119,12 @@ build_debug_apk() {
   (cd "${REPO}/libs/ui/mobile" && npm run build)
   (cd "${REPO}/plugins/views-plex-graph" && npm run build)
   (cd "${REPO}/plugins/notes" && npm run build)
+  (cd "${REPO}/plugins/editor-tables" && npm run build)
+  (cd "${REPO}/plugins/editor-images" && npm run build)
+  (cd "${REPO}/plugins/editor-mermaid" && npm run build)
+  (cd "${REPO}/plugins/editor-math" && npm run build)
+  (cd "${REPO}/plugins/editor-callouts" && npm run build)
+  (cd "${REPO}/plugins/editor-embeds" && npm run build)
   (cd "${REPO}/plugins/tools-taxonomy" && npm run build)
   (cd "${REPO}/plugins/tools-history" && npm run build)
   make -C "${MOBILE}" core TARGETS=android/arm64 ANDROID_NDK_HOME="${ANDROID_NDK_HOME}"

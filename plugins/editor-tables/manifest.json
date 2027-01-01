@@ -1,0 +1,30 @@
+{
+  "id": "md.numen.editor.tables",
+  "name": "Tables",
+  "version": "0.0.0",
+  "protocol": 1,
+  "description": "plugin.description",
+  "capabilities": [],
+  "targets": [
+    "desktop.notes",
+    "mobile.notes"
+  ],
+  "contributes": {
+    "editor": {
+      "extensions": [
+        {
+          "id": "tables",
+          "title": "plugin.feature",
+          "description": "plugin.description"
+        }
+      ]
+    },
+    "feature": "plugin.feature",
+    "category": "views"
+  },
+  "permissions": [
+    "vault:read",
+    "vault:write"
+  ],
+  "frontend": {}
+}

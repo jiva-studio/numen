@@ -1,0 +1,30 @@
+{
+  "id": "md.numen.editor.images",
+  "name": "Images",
+  "version": "0.0.0",
+  "protocol": 1,
+  "description": "plugin.description",
+  "capabilities": [],
+  "targets": [
+    "desktop.notes",
+    "mobile.notes"
+  ],
+  "contributes": {
+    "editor": {
+      "extensions": [
+        {
+          "id": "images",
+          "title": "plugin.feature",
+          "description": "plugin.description"
+        }
+      ]
+    },
+    "feature": "plugin.feature",
+    "category": "views"
+  },
+  "permissions": [
+    "vault:read",
+    "vault:write"
+  ],
+  "frontend": {}
+}

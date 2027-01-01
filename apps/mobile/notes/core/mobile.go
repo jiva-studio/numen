@@ -39,6 +39,12 @@ import (
 	agentsservice "github.com/jiva-studio/numen/plugins/agents-numen/backend/service"
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
+	"github.com/jiva-studio/numen/plugins/editor-callouts"
+	"github.com/jiva-studio/numen/plugins/editor-embeds"
+	"github.com/jiva-studio/numen/plugins/editor-images"
+	"github.com/jiva-studio/numen/plugins/editor-math"
+	"github.com/jiva-studio/numen/plugins/editor-mermaid"
+	"github.com/jiva-studio/numen/plugins/editor-tables"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	enginesspeech "github.com/jiva-studio/numen/plugins/engines-speech"
 	speechservice "github.com/jiva-studio/numen/plugins/engines-speech/backend/service"
@@ -277,6 +283,12 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(enginesspeech.Manifest, serveSpeechPlugin, enginesspeech.Files),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, plexgraph.Files),
 				registrar.RegisterBuiltIn(notes.Manifest, nil, notes.Files),
+				registrar.RegisterBuiltIn(editortables.Manifest, nil, editortables.Files),
+				registrar.RegisterBuiltIn(editorimages.Manifest, nil, editorimages.Files),
+				registrar.RegisterBuiltIn(editormermaid.Manifest, nil, editormermaid.Files),
+				registrar.RegisterBuiltIn(editormath.Manifest, nil, editormath.Files),
+				registrar.RegisterBuiltIn(editorcallouts.Manifest, nil, editorcallouts.Files),
+				registrar.RegisterBuiltIn(editorembeds.Manifest, nil, editorembeds.Files),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, taxonomy.Files),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, embeddings.Files),

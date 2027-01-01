@@ -89,6 +89,12 @@ require (
 	github.com/jiva-studio/numen/plugins/agents-chat-history v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-numen v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-tools-vault v0.0.0
+	github.com/jiva-studio/numen/plugins/editor-tables v0.0.0
+	github.com/jiva-studio/numen/plugins/editor-images v0.0.0
+	github.com/jiva-studio/numen/plugins/editor-mermaid v0.0.0
+	github.com/jiva-studio/numen/plugins/editor-math v0.0.0
+	github.com/jiva-studio/numen/plugins/editor-callouts v0.0.0
+	github.com/jiva-studio/numen/plugins/editor-embeds v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-embeddings v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-speech v0.0.0
 	github.com/jiva-studio/numen/plugins/notes v0.0.0
@@ -113,6 +119,18 @@ replace github.com/jiva-studio/numen/plugins/agents-chat-history => ../../../plu
 replace github.com/jiva-studio/numen/plugins/agents-numen => ../../../plugins/agents-numen
 
 replace github.com/jiva-studio/numen/plugins/agents-tools-vault => ../../../plugins/agents-tools-vault
+
+replace github.com/jiva-studio/numen/plugins/editor-tables => ../../../plugins/editor-tables
+
+replace github.com/jiva-studio/numen/plugins/editor-images => ../../../plugins/editor-images
+
+replace github.com/jiva-studio/numen/plugins/editor-mermaid => ../../../plugins/editor-mermaid
+
+replace github.com/jiva-studio/numen/plugins/editor-math => ../../../plugins/editor-math
+
+replace github.com/jiva-studio/numen/plugins/editor-callouts => ../../../plugins/editor-callouts
+
+replace github.com/jiva-studio/numen/plugins/editor-embeds => ../../../plugins/editor-embeds
 
 replace github.com/jiva-studio/numen/plugins/notes => ../../../plugins/notes
 

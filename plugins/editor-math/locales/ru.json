@@ -1,0 +1,4 @@
+{
+  "plugin.description": "Отображение формул в заметках с помощью KaTeX",
+  "plugin.feature": "Формулы"
+}
