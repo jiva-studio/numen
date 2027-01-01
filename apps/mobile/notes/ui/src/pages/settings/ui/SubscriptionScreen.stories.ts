@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createSubscription } from '@/testing/settings/phone'
-import { createPlaySubscription } from '@/testing/settings/playSubscription'
+import { createAppStoreSubscription, createPlaySubscription } from '@/testing/settings/playSubscription'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from '@/testing/settings/settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Subscription/Subscription page', ...SETTINGS_STORY }
@@ -21,6 +21,19 @@ const HALF_USED = { percent: 50, resetsAt: '2027-01-13T12:00:00Z' }
 
 /** A subscription: its plan, the date it renews, the space used, and what can be done with it. */
 export const Subscription: Story = { args: { start: ['subscription'] } }
+
+/** A subscription bought in another store: the sheet says where to cancel it, and names no store. */
+export const SubscriptionOfAnotherStore: Story = {
+  args: { setup: { subscription: createAppStoreSubscription('active') }, start: ['subscription'] },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await getCanvas(canvasElement).findByRole('button', { name: 'Cancel subscription' }),
+    )
+    const sheet = await within(document.body).findByRole('dialog')
+    await waitFor(() => expect(sheet).toBeVisible())
+    await expect(sheet).toHaveTextContent('Cancel it where you bought it.')
+  },
+}
 
 /** No subscription: what Numen Sync gives, and the plans at the prices of Google Play. */
 export const SubscriptionNone: Story = {

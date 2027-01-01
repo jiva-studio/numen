@@ -5,7 +5,7 @@
  * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in the store
  * of the phone, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
  * payment method after a failed payment, managing it, and cancelling it, which asks first. Nothing is changed in the app.
- * A subscription bought elsewhere has no such row, and the page does not say where it is managed: the stores forbid
+ * A subscription bought elsewhere has the row that cancels it alone, whose sheet says where to cancel: the stores forbid
  * leading to another way to pay. Always: the terms and the privacy policy, which open in the browser.
  * While it is not known whether there is a subscription, cards of the final size with skeletons stand in place of the
  * plan and of the rows under it, and what arrives after them fades in. The usage of the allowance is read when the page
@@ -47,6 +47,7 @@ const isPaymentFailed = computed(
   () => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold',
 )
 const isCancelAsked = ref(false)
+const isElsewhere = computed(() => props.sub.managedIn.value === 'elsewhere')
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
 const { storeName, isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
@@ -65,6 +66,7 @@ const storage = computed(() =>
   }),
 )
 const cancelText = computed(() => {
+  if (isElsewhere.value) return t('settings.subscription.cancelElsewhere')
   const isDated = current.value?.state !== 'onHold' && date.value !== ''
   return isDated
     ? t('settings.subscription.cancelText', { date: date.value })
@@ -121,7 +123,7 @@ function onUpdatePaymentMethod(): void {
     <SubscriptionPlans v-else :sub="sub" />
   </template>
   <SettingsGroup
-    v-else-if="sub.isManagedHere.value"
+    v-else-if="sub.managedIn.value === 'phoneStore'"
     :class="{ 'subscription-page__arrived': isAwaited }"
   >
     <ValueRow
@@ -145,6 +147,9 @@ function onUpdatePaymentMethod(): void {
       :title="t('settings.subscription.cancel')"
       @open="isCancelAsked = true"
     />
+  </SettingsGroup>
+  <SettingsGroup v-else-if="isElsewhere">
+    <ValueRow :title="t('settings.subscription.cancel')" @open="isCancelAsked = true" />
   </SettingsGroup>
 
   <SettingsGroup v-if="isRestoreShown" :class="{ 'subscription-page__arrived': isAwaited }">
@@ -179,8 +184,8 @@ function onUpdatePaymentMethod(): void {
     :title="t('settings.subscription.cancelQuestion')"
     :detail="cancelText"
     :items="[]"
-    :cancel-label="t('settings.subscription.keep')"
-    :done-label="t('settings.subscription.cancel')"
+    :cancel-label="isElsewhere ? t('common.ok') : t('settings.subscription.keep')"
+    :done-label="isElsewhere ? '' : t('settings.subscription.cancel')"
     done-tone="alarm"
     @done="onManage"
   />

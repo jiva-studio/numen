@@ -2,7 +2,7 @@
  * The state of the Account page: the link of a device, the devices of the identity and its cloud data, the last two
  * shown as last known and read again when the settings open and whenever the phone has another identity.
  */
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { useCloudData } from '@/features/cloud-data-deletion'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
@@ -37,7 +37,7 @@ export function useAccountPage(
     apis.cloudData,
     {
       ...subscription.state,
-      isManagedHere: subscription.isManagedHere,
+      isManagedHere: computed(() => subscription.managedIn.value === 'phoneStore'),
       openManagement: subscription.management.openManagement,
     },
     state.isCloudDataDeleted,

@@ -469,6 +469,7 @@
   "settings.subscription.cancelQuestion": "Cancel the subscription?",
   "settings.subscription.cancelText": "Your vaults keep syncing until {date}. Then the vaults in the cloud can only be read. Nothing on your devices is deleted.",
   "settings.subscription.cancelTextOnHold": "The vaults in the cloud can only be read. Nothing on your devices is deleted.",
+  "settings.subscription.cancelElsewhere": "It cannot be cancelled on this phone. Cancel it where you bought it.",
   "settings.subscription.keep": "Keep subscription",
   "settings.subscription.manageInStore": "Manage in the store",
   "settings.subscription.restorePurchases": "Restore purchases",
