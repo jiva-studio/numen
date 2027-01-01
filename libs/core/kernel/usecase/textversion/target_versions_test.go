@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -107,4 +108,23 @@ func TestThePaletteFindsTheTranscriptWhenTheSecondBatchReplacesTheFirstDuringThe
 	}
 
 	s.requireLiveTranscript(t, strings.Repeat("word ", 16)+"end")
+}
+
+func TestThePaletteChecksAMissingPartialFileOnlyTwice(t *testing.T) {
+	s, files := newFaultyScene(t)
+	s.putFirstBatch(t)
+	reads := 0
+	files.beforeReadRecord = func(context.Context, string) error {
+		reads++
+		if reads > 2 {
+			t.Fatal("the palette kept reading a missing file")
+		}
+		return textdomain.ErrNoText
+	}
+
+	versions, err := s.versions.Texts.ListTargetVersions(t.Context(), s.vault, recordingPath)
+
+	if err != nil || len(versions) != 1 || versions[0].IsLive || reads != 2 {
+		t.Errorf("versions = %+v, err = %v, reads = %d, want no live version after two reads", versions, err, reads)
+	}
 }
