@@ -3,8 +3,8 @@
  * The answer of the agent while its chat is not on screen: a card above the
  * floating bar. Its head has the title, or a spinner and the step while the
  * agent works, and the button that opens the chat. The text is Markdown whose
- * links are followed. The card grows with the text up to half of the screen.
- * A tap or a drag on the handle raises the limit to three quarters. The text
+ * links are followed. The card opens at half the screen height.
+ * Dragging the handle raises it to at most three quarters. The text
  * scrolls and stays where the reader left it while more arrives. An
  * unfinished mark at the end of the arriving text is drawn as finished. A
  * swipe down on the head closes the card. Each of the `actions` is a button of
@@ -15,7 +15,6 @@
 import { Prose } from '@numen/ui'
 import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
-import { useScrollEdges } from '../scroll-pane'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
 import AnswerCardHead from './AnswerCardHead.vue'
@@ -43,11 +42,7 @@ defineSlots<{ before?: () => unknown }>()
 /* --------------------------------- State ---------------------------------- */
 const heading = computed(() => (props.isRunning ? props.step : props.title))
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const { edges, updateEdges } = useScrollEdges(
-  useTemplateRef<HTMLElement>('text'),
-  useTemplateRef<HTMLElement>('content'),
-)
-const { limit, isExpanded, onPointerDown, onClick } = useAnswerHeight(
+const { limit, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
 )
@@ -66,15 +61,11 @@ function onAct(id: string): void {
   <div class="numen answer-card rise-numen" role="status">
     <div class="answer-card__shade" />
     <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
-      <button
-        v-if="text || $slots.before"
-        v-show="limit !== undefined || edges.hasEarlier || edges.hasLater"
-        type="button"
+      <div
+        role="separator"
         class="answer-card__handle"
         :aria-label="title"
-        :aria-expanded="isExpanded"
         @pointerdown="onPointerDown"
-        @click="onClick"
       />
       <AnswerCardHead
         :heading="heading"
@@ -84,19 +75,16 @@ function onAct(id: string): void {
         @open="emit('open')"
         @dismiss="emit('dismiss')"
       />
-      <div v-if="text || $slots.before" ref="text" class="answer-card__text" @scroll="updateEdges">
-        <div ref="content">
-          <slot name="before" />
-          <Prose
-            v-if="text"
-            class="answer-card__prose"
-            :text="shownText"
-            :is-arriving="isRunning"
-            :links="links"
-            :unresolved="unresolved"
-            @follow="onFollow"
-          />
-        </div>
+      <div v-if="text || $slots.before" class="answer-card__text">
+        <slot name="before" />
+        <Prose
+          v-if="text"
+          :text="shownText"
+          :is-arriving="isRunning"
+          :links="links"
+          :unresolved="unresolved"
+          @follow="onFollow"
+        />
       </div>
     </div>
     <Transition name="answer-card-actions">
@@ -141,7 +129,8 @@ function onAct(id: string): void {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  max-block-size: clamp(50dvh, var(--answer-limit), 75dvh);
+  block-size: clamp(50dvh, var(--answer-limit), 75dvh);
+  max-block-size: 100%;
   overflow: hidden;
   box-shadow: none;
 }
@@ -166,11 +155,6 @@ function onAct(id: string): void {
   background: var(--numen-hushed);
 }
 
-.answer-card__handle:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: -0.25rem;
-}
-
 .answer-card__text {
   min-block-size: 0;
   padding: 0.625rem 1.125rem 0;
@@ -180,7 +164,7 @@ function onAct(id: string): void {
   line-height: var(--numen-line-height-loose);
 }
 
-.answer-card__prose {
+.answer-card__text > :deep(.prose-numen) {
   font-size: var(--numen-phone-text);
   line-height: var(--numen-line-height-relaxed);
 }

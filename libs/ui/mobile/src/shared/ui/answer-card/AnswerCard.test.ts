@@ -83,13 +83,11 @@ describe('an answer card', () => {
     expect(card.text()).not.toContain('note write Seeds')
   })
 
-  it('keeps the chosen height while the answer arrives and starts a new card collapsed', async () => {
+  it('keeps the handle while the answer arrives', async () => {
     const card = mountCard({ isRunning: true })
     const handle = card.get('.answer-card__handle')
-    await handle.trigger('click')
     await card.setProps({ text: 'A longer answer', isRunning: false })
-    expect(handle.attributes('aria-expanded')).toBe('true')
-    expect(mountCard().get('.answer-card__handle').attributes('aria-expanded')).toBe('false')
+    expect(card.get('.answer-card__handle').element).toBe(handle.element)
   })
 
   it('goes away on a swipe down on its head', async () => {
@@ -125,10 +123,8 @@ describe('an answer card', () => {
   })
 
   it('has the resize handle and the chat button without actions', () => {
-    expect(
-      mountCard()
-        .findAll('button')
-        .map((button) => button.text()),
-    ).toEqual(['', 'Open chat'])
+    const card = mountCard()
+    expect(card.get('[role="separator"]').attributes('aria-label')).toBe('Numen')
+    expect(card.get('button').text()).toBe('Open chat')
   })
 })
