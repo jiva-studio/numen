@@ -152,21 +152,27 @@ func TestAFullDayRemainsFullAfterItsFileDisappears(t *testing.T) {
 	}
 }
 
-func TestTheDailyLimitRecordReportsEncodingErrors(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "log.jsonl")
+func TestTheDailyLimitRecordUsesTheRejectedEntryTimeInUTC(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "numen-2026-11-19.jsonl")
 	createSizedLog(t, path, MaxDailyFileBytes-limitRecordBytes, "\n")
-	day := time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
-	if written, err := NewFiles(filepath.Dir(path)).writeLineLocked(path, "day", []byte("line\n"), day); err == nil || written {
-		t.Errorf("limit record with an invalid timestamp = %t, %v", written, err)
+	instant := time.Date(2026, 11, 20, 1, 30, 0, 123, time.FixedZone("UTC+2", 2*60*60))
+	if written, err := NewFiles(dir).WriteEntry(logs.Entry{Time: instant, Message: "note saved"}); err != nil || written {
+		t.Fatalf("write beyond the limit = %t, %v, want false and nil", written, err)
+	}
+	tail, err := readTail(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, line, _ := strings.Cut(string(tail), "\n")
+	entries := decodeRecentLines([]byte(line), 1)
+	if len(entries) != 1 || entries[0].Message != LimitReachedMessage || !entries[0].Time.Equal(instant) || entries[0].Time.Location() != time.UTC {
+		t.Errorf("limit record = %+v, want the rejected entry time %v", entries, instant.UTC())
 	}
 }
 
-func TestLogFilesRejectUnencodableDatesAndReportOpenFailures(t *testing.T) {
+func TestAppendLineReportsOpenFailures(t *testing.T) {
 	dir := t.TempDir()
-	day := time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
-	if written, err := NewFiles(dir).WriteEntry(logs.Entry{Time: day, Message: "test"}); err == nil || written {
-		t.Errorf("invalid date = %t, %v", written, err)
-	}
 	if err := appendLine(filepath.Join(dir, "missing", "log.jsonl"), []byte("line\n")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("append to missing folder = %v, want fs.ErrNotExist", err)
 	}

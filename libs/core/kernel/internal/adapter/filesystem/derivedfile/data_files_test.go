@@ -73,7 +73,7 @@ func TestDataFilesOmitEntriesOutsideTheArea(t *testing.T) {
 	if err := os.Symlink(".", filepath.Join(area, "folder")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("missing", filepath.Join(area, "missing")); err != nil {
+	if err := os.Symlink("absent", filepath.Join(area, "missing")); err != nil {
 		t.Fatal(err)
 	}
 	list, err := files.List(ctx, v, "area")
