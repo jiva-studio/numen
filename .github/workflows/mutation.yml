@@ -200,6 +200,7 @@ jobs:
             -p MemoryMax=12G -p MemorySwapMax=0 -p OOMPolicy=continue \
             -- env "PATH=$PATH" "HOME=$HOME" \
             "NUMEN_MUTATION_FRESH=$NUMEN_MUTATION_FRESH" \
+            "NUMEN_MUTATION_WORKERS=1" \
             node tools/ci-mutation/mutate.mjs "$TARGET" --shard "$SHARD" --packages "$PACKAGES"
 
       - name: Write the survivors to the summary
