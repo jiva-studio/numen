@@ -191,6 +191,22 @@ type failingIndexCodec struct {
 	err error
 }
 
+func TestFollowReturnsCancellationWhileWaitingForTheFeed(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	feed := &indexFeed{}
+	rig.setIndexFeed(feed)
+	release, err := rig.batch.locks.lockFeed(t.Context(), unitVault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := rig.batch.Follow(ctx, unitVault); !errors.Is(err, context.Canceled) || len(feed.queries) != 0 {
+		t.Errorf("Follow = %v, queries = %+v, want cancellation before reading the feed", err, feed.queries)
+	}
+}
+
 func (c failingIndexCodec) Encode(indexstate.State) ([]byte, error) {
 	return nil, c.err
 }
