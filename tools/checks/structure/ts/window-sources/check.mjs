@@ -132,6 +132,7 @@ export function findShellSettingsSections(files) {
 export const MOBILE_POLICY = {
   'default-src': ["'self'"],
   'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+  'frame-src': ["'none'"],
   'style-src': ["'self'", "'unsafe-inline'"],
   'font-src': ["'self'", 'data:'],
   'connect-src': ["'self'", 'http://127.0.0.1:*'],

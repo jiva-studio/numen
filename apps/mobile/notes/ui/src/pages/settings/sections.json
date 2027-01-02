@@ -31,7 +31,8 @@
             { "setting": "md.numen.editor.mermaid/enabled" },
             { "setting": "md.numen.editor.math/enabled" },
             { "setting": "md.numen.editor.callouts/enabled" },
-            { "setting": "md.numen.editor.embeds/enabled" }
+            { "setting": "md.numen.editor.embeds/enabled" },
+            { "setting": "md.numen.editor.webEmbeds/enabled" }
           ]
         }
       ]

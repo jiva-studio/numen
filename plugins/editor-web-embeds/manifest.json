@@ -1,0 +1,25 @@
+{
+  "id": "md.numen.editor.webEmbeds",
+  "name": "Web Embeds",
+  "version": "0.0.0",
+  "protocol": 1,
+  "description": "plugin.description",
+  "capabilities": [],
+  "targets": ["desktop.notes", "mobile.notes"],
+  "contributes": {
+    "editor": {
+      "extensions": [
+        {
+          "id": "webEmbeds",
+          "title": "plugin.feature",
+          "description": "plugin.description"
+        }
+      ]
+    },
+    "feature": "plugin.feature",
+    "category": "editor",
+    "frameOrigins": ["https://www.youtube-nocookie.com", "https://www.openstreetmap.org"]
+  },
+  "permissions": ["vault:read", "link:open"],
+  "frontend": {}
+}
