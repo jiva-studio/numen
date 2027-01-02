@@ -51,6 +51,7 @@ function getNames(rule: MarkdownConfig): string[] {
 export function selectSyntax(
   entries: readonly EditorExtensionEntry[],
   onError: (entry: EditorExtensionEntry, error: unknown) => void,
+  onConflict: (entry: EditorExtensionEntry, error: Error) => void,
 ): { active: EditorExtensionEntry[]; syntax: MarkdownExtension[] } {
   const claimed = new Set(reserved)
   const active: EditorExtensionEntry[] = []
@@ -64,7 +65,10 @@ export function selectSyntax(
       const names = getRules(entry.syntax).flatMap(getNames)
       if (names.some((name) => reserved.has(name))) throw new Error('A Markdown rule is reserved')
       const conflict = names.find((name) => claimed.has(name))
-      if (conflict) throw new Error(`A Markdown rule is already registered: ${conflict}`)
+      if (conflict) {
+        onConflict(entry, new Error(`A Markdown rule is already registered: ${conflict}`))
+        continue
+      }
       // A rule can refer to the base grammar and its own rules.
       baseParser.configure(entry.syntax)
       active.push(entry)

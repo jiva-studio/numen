@@ -48,10 +48,15 @@ function createChangeReporter(
 export function createPhoneServices({ core, clients, openVault, pluginSettings }: PhoneServices) {
   const { transport, wire } = core
   const notes = createNoteApi(clients.notes)
-  const noteViews = createPhoneNoteBuffer(notes, browserTimer, () => openVault.value.id)
+  const focus = createFocus()
+  const noteViews = createPhoneNoteBuffer(
+    notes,
+    browserTimer,
+    () => openVault.value.id,
+    focus.showFailure,
+  )
   const mountedNotes = { ...notes, openNote: noteViews.openNote }
   const stopHidden = watchScreenHidden(() => runInBackground(noteViews.flush(), reportFailure))
-  const focus = createFocus()
   const pluginFailures = createPluginFailureReporter(focus.showFailure)
   const tabs = createPluginTabServices(transport, () => openVault.value)
   const vault: PhoneVault = {

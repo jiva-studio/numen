@@ -43,6 +43,7 @@ export function createViewBridge(shared: SharedRegistries): ContextViewHost {
       get: editorExtensions.get,
       onChange: editorExtensions.onChange,
       fail: editorExtensions.fail,
+      reportConflict: (entry, error) => editorExtensions.reportConflict?.(entry, error),
     },
   }
 }

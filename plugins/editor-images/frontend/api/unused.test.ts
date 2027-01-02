@@ -15,7 +15,7 @@ it('keeps all images named by an unqualified embed and only the linked path of a
     readBytes: vi.fn(),
     createBytes: vi.fn(),
   }
-  const notes = { read: async () => ({ body: '![[photo.png|Lake]] ![View](view.png)' }) }
+  const notes = { read: async () => ({ body: '![[Photo.PNG|Lake]] ![View](View.png)' }) }
   expect(await findUnusedImages(files, notes)).toEqual(['view.png'])
   expect(files.readBytes).not.toHaveBeenCalled()
 })

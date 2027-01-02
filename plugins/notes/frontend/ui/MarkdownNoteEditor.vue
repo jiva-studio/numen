@@ -126,7 +126,7 @@ function onOpen(url: string) {
         {{ t('conflict.restore') }}
       </Button>
       <Button
-        v-else-if="state && (!state.isReadOnly?.value || hasUnsavedText)"
+        v-else-if="state && state.canRetry?.value !== false"
         size="small"
         @click="onRetry"
       >

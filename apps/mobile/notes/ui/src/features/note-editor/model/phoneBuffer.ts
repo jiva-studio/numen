@@ -6,6 +6,7 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import { createOpenNote, type NoteApi } from '@/entities/note'
 import { followRenames } from '@/entities/vault'
 import { formatCallClause } from '@/shared/api/errors'
+import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import { createPauseSaver } from './createPauseSaver'
 
@@ -15,12 +16,14 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
   const target = ref(path)
   const note = createOpenNote(notes, target)
   const error = ref('')
+  const isMissing = ref(false)
   const hasRead = ref(false)
   const ids = new Set<string>()
 
   async function run(call: () => Promise<Result<null>>): Promise<Result<null>> {
     try {
       const result = await call()
+      isMissing.value = !result.ok && 'isMissing' in result && hasRead.value && note.hasEdits()
       error.value = result.ok ? '' : result.error
       return result
     } catch (failure) {
@@ -71,6 +74,7 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
       hasRead,
     },
     error,
+    isMissing,
     saver,
     save,
     setBody(body: string) {
@@ -85,6 +89,12 @@ type Entry = ReturnType<typeof createEntry>
 
 function shouldSaveOnClose(entry: Entry): boolean {
   return entry.ids.size === 1 && entry.note.hasEdits()
+}
+
+function getEntryState(entry: Entry | undefined): string {
+  if (entry?.note.isReading.value) return 'loading'
+  if (entry?.isMissing.value) return 'gone'
+  return entry?.error.value ? 'stuck' : 'clean'
 }
 
 function createPageOpener(
@@ -108,7 +118,13 @@ function createPageOpener(
   }
 }
 
-function createNoteStore(notes: NoteFiles, timer: Timer, getVault: () => string) {
+function createNoteStore(
+  notes: NoteFiles,
+  timer: Timer,
+  getVault: () => string,
+  onFailure: (failure: ActionFailure) => void,
+) {
+  const report = createFailureReporter(onFailure)
   const entries = shallowReactive(new Map<string, Entry>())
   const members = new Map<string, Entry>()
 
@@ -149,8 +165,13 @@ function createNoteStore(notes: NoteFiles, timer: Timer, getVault: () => string)
     const entry = entries.get(id)
     if (!entry) return true
     if (shouldSaveOnClose(entry)) {
+      entry.saver.clear()
       await entry.save()
-      if (shouldSaveOnClose(entry)) return false
+      if (shouldSaveOnClose(entry) && !entry.isMissing.value) await entry.save()
+      if (shouldSaveOnClose(entry)) {
+        report(t('note.notSaved'), `${entry.target.value} — ${entry.error.value}`)
+        return false
+      }
     }
     discard(id)
     return true
@@ -207,7 +228,11 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
     setBody: (id, body) => entries.get(id)?.setBody(body),
     save: (id) => runInBackground(entries.get(id)?.save() ?? Promise.resolve(), reportFailure),
     flushPending: (id) => entries.get(id)?.save() ?? Promise.resolve(),
-    keep: (id) => runInBackground(entries.get(id)?.save() ?? Promise.resolve(), reportFailure),
+    keep: (id) => {
+      const entry = entries.get(id)
+      if (!entry) return
+      runInBackground(entry.isMissing.value ? entry.note.keep() : entry.save(), reportFailure)
+    },
     take: (id) => {
       const entry = entries.get(id)
       if (!entry) return
@@ -219,7 +244,7 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
       return {
         path: entry?.target.value ?? '',
         body: entry?.note.prose.value ?? '',
-        state: entry?.note.isReading.value ? 'loading' : entry?.error.value ? 'stuck' : 'clean',
+        state: getEntryState(entry),
         isReadOnly: !entry?.reader.hasRead.value,
       }
     },
@@ -228,8 +253,13 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
 }
 
 /** A mounted note view keeps one open note per path in the current vault. */
-export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: () => string) {
-  const store = createNoteStore(notes, timer, getVault)
+export function createPhoneNoteBuffer(
+  notes: NoteFiles,
+  timer: Timer,
+  getVault: () => string,
+  onFailure: (failure: ActionFailure) => void,
+) {
+  const store = createNoteStore(notes, timer, getVault, onFailure)
   return {
     buffer: bindNoteBuffer(store),
     openNote: store.openNote,

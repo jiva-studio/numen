@@ -58,6 +58,8 @@ export interface EditorExtensionHost {
   // Switches an extension off for the rest of the session after it failed in the editor, and reports
   // the error under the plugin that registered it. An entry that is not registered is ignored.
   fail(this: void, entry: EditorExtensionEntry, error: unknown): void
+  // A syntax conflict leaves the registration available when the first owner is removed.
+  reportConflict?(this: void, entry: EditorExtensionEntry, error: Error): void
 }
 
 // EditorExtensionRegistry keeps the extensions plugins register and tells the editor which are on.

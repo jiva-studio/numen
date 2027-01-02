@@ -169,7 +169,7 @@ function revealBeforeDelete(tr: Transaction) {
   return effects.length ? { effects } : tr
 }
 
-export const calloutState = StateField.define<Callouts>({
+export const calloutState: StateField<Callouts> = StateField.define<Callouts>({
   create: (state) => drawCallouts(state, new Set()),
   update: (before, tr) => {
     if (

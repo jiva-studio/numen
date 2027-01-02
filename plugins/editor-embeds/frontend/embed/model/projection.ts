@@ -22,7 +22,9 @@ export function createProjectedNote(
     if (previous?.source === source) return previous
     return readSection(source, title, local.value ?? previous)
   })
-  const body = computed<string>((previous) => section.value?.body ?? previous ?? '')
+  const body = computed<string>(
+    (previous) => section.value?.body ?? local.value?.body ?? previous ?? '',
+  )
   const isBlocked = computed(
     () => isReadOnly.value || note.isReadOnly?.value === true || !section.value,
   )
@@ -37,6 +39,7 @@ export function createProjectedNote(
     extensions: ancestors.of(chain),
     body,
     errorMessage,
+    canRetry: computed(() => Boolean(note.errorMessage.value)),
     isReadOnly: isBlocked,
     updateBody(value, observed) {
       const current = section.value

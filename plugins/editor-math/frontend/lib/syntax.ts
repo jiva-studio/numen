@@ -1,3 +1,4 @@
+import type { Input } from '@lezer/common'
 import type { BlockContext, InlineContext, Line, MarkdownConfig } from '@lezer/markdown'
 
 function canOpenMath(context: InlineContext, position: number): boolean {
@@ -65,7 +66,9 @@ function getQuoteDepth(line: Line): number {
 }
 
 function hasClosingDelimiter(context: BlockContext, line: Line): boolean {
-  const { input } = context
+  // The parser must confirm a closing delimiter before consuming any Markdown blocks.
+  if (!('input' in context)) return false
+  const input = context.input as Input
   const depth = getQuoteDepth(line)
   let start = context.lineStart + line.text.length + 1
   while (start < input.length) {

@@ -21,6 +21,7 @@ function createHost(initial: readonly EditorExtensionEntry[] = []) {
   let entries = initial
   const handlers = new Set<(entries: readonly EditorExtensionEntry[]) => void>()
   const fail = vi.fn()
+  const reportConflict = vi.fn()
   const editorExtensions: EditorExtensionHost = {
     get: () => entries,
     onChange: (handler) => {
@@ -28,6 +29,7 @@ function createHost(initial: readonly EditorExtensionEntry[] = []) {
       return { dispose: () => handlers.delete(handler) }
     },
     fail,
+    reportConflict,
   }
   const environment = createNoteEditorEnvironment(
     createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context.settings,
@@ -37,6 +39,7 @@ function createHost(initial: readonly EditorExtensionEntry[] = []) {
     environment,
     extensions: editorExtensions,
     fail,
+    reportConflict,
     set(next: readonly EditorExtensionEntry[]) {
       entries = next
       for (const handler of handlers) handler(entries)
@@ -310,7 +313,8 @@ describe('the extensions other plugins add to the editor', () => {
     const host = createHost([first, second])
     const { wrapper } = mountNote(host.environment, 'a note')
     await flushPromises()
-    expect(host.fail).toHaveBeenCalledExactlyOnceWith(second, expect.any(Error))
+    expect(host.reportConflict).toHaveBeenCalledExactlyOnceWith(second, expect.any(Error))
+    expect(host.fail).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

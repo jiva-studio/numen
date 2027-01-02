@@ -30,5 +30,11 @@ export async function findUnusedImages(
       else if (getImageType(entry.path)) images.add(entry.path)
     }
   }
-  return [...images].filter((path) => !used.has(path) && !names.has(getFileName(path))).sort()
+  const paths = new Set(Array.from(used, (path) => path.toLowerCase()))
+  const fileNames = new Set(Array.from(names, (name) => name.toLowerCase()))
+  return [...images]
+    .filter(
+      (path) => !paths.has(path.toLowerCase()) && !fileNames.has(getFileName(path).toLowerCase()),
+    )
+    .sort()
 }

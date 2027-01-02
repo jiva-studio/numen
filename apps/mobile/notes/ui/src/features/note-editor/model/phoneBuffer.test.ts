@@ -8,9 +8,11 @@ function createViews() {
   let vault = 'lake'
   const readNote = vi.fn().mockResolvedValue({ ok: true, value: { prose: 'First', stamp: null } })
   const writeNote = vi.fn().mockResolvedValue({ ok: true, value: null })
-  const views = createPhoneNoteBuffer({ readNote, writeNote }, browserTimer, () => vault)
+  const onFailure = vi.fn()
+  const views = createPhoneNoteBuffer({ readNote, writeNote }, browserTimer, () => vault, onFailure)
   return {
     ...views,
+    onFailure,
     readNote,
     writeNote,
     switchVault: () => {
@@ -20,6 +22,51 @@ function createViews() {
 }
 
 describe('mounted note views on the phone', () => {
+  it('retries the last write when the embedded editor closes', async () => {
+    const { buffer, writeNote, onFailure } = createViews()
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    writeNote.mockResolvedValueOnce({ ok: false, error: 'Cannot write' })
+    expect(await buffer.close('embed')).toBe(true)
+    expect(writeNote).toHaveBeenCalledTimes(2)
+    expect(writeNote).toHaveBeenLastCalledWith('Water.md', 'Draft', { prose: 'First', stamp: null })
+    expect(onFailure).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed close and keeps the draft available to the next view', async () => {
+    const { buffer, writeNote, onFailure } = createViews()
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    writeNote.mockResolvedValue({ ok: false, error: 'Cannot write' })
+    expect(await buffer.close('embed')).toBe(false)
+    expect(onFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'Water.md — Cannot write' }),
+    )
+    buffer.open('next', 'Water.md')
+    expect(buffer.getOpenNote('next').body).toBe('Draft')
+    buffer.discard('embed')
+    buffer.discard('next')
+  })
+
+  it('recreates a deleted note only when asked to keep the draft', async () => {
+    const { buffer, writeNote } = createViews()
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    writeNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
+    await buffer.flushPending('embed')
+    expect(buffer.getOpenNote('embed').state).toBe('gone')
+    expect(writeNote).toHaveBeenCalledOnce()
+    writeNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
+    buffer.keep('embed')
+    await flushPromises()
+    expect(writeNote).toHaveBeenLastCalledWith('Water.md', 'Draft', null)
+    expect(buffer.hasUnsavedText('embed')).toBe(false)
+    await buffer.close('embed')
+  })
+
   it('retries a failed write with the same draft and the baseline shared by the embeds', async () => {
     const { buffer, writeNote } = createViews()
     writeNote.mockResolvedValueOnce({ ok: false, error: 'Cannot write' })

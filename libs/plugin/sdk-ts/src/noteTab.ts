@@ -20,6 +20,7 @@ export interface NoteText {
   readonly body: Readonly<Ref<string>>
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
+  readonly canRetry?: Readonly<Ref<boolean>>
   readonly isReadOnly?: Readonly<Ref<boolean>>
   // False means the observed text has changed or the view cannot accept the edit.
   updateBody(text: string, observed?: string): false | void

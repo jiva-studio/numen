@@ -45,7 +45,13 @@ export function createPluginExtensions(host: EditorExtensionHost | undefined): P
     }
   }
 
-  const selected = computed(() => selectSyntax(entries.value.filter(canBuild), fail))
+  function reportConflict(entry: EditorExtensionEntry, error: Error) {
+    queueMicrotask(() => host?.reportConflict?.(entry, error))
+  }
+
+  const selected = computed(() =>
+    selectSyntax(entries.value.filter(canBuild), fail, reportConflict),
+  )
   const syntax = computed<readonly MarkdownExtension[]>((previous) => {
     const next = selected.value.syntax
     if (previous?.length === next.length && previous.every((rule, i) => rule === next[i]))
