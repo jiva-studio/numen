@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/helpfiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/collectionbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
@@ -26,6 +27,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhelp"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginprocess"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
@@ -254,8 +256,17 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Keep: management.Settings, Details: processes.RunningProcesses},
 		Manifests:  plugin.NewCallerManifests(management.ContentTypes, management.Registry),
 		Lent:       services, CallCancels: searchcancel.NewSearches(processes.clock),
+		Help:     newHelpUseCases(management),
 		GetTools: func() hostendpoint.PluginTools { return tools },
 		Health:   hostendpoint.HealthUseCases{Report: pluginhealth.NewReport(processes.Health, management.Registry), Clear: pluginhealth.NewClear(processes.Health)},
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
+}
+
+func newHelpUseCases(management *PluginManagement) hostendpoint.HelpUseCases {
+	files := helpfiles.New(management.linkedFiles)
+	return hostendpoint.HelpUseCases{
+		List: pluginhelp.NewListTopics(management.Registry, files, management.target),
+		Read: pluginhelp.NewReadTopic(management.Registry, files, management.target),
+	}
 }

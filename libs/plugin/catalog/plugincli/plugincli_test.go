@@ -124,7 +124,7 @@ func TestPluginPackage_Success(t *testing.T) {
 	}
 }
 
-// An archive holds manifest.json, README.md, screenshots, bin and dist, a plugin with a frontend alone included, and no source file or older archive.
+// An archive holds manifest.json, README.md, screenshots, help, bin and dist, a plugin with a frontend alone included, and no source file or older archive.
 func TestPluginPackage_ContainsOnlyShippedFiles(t *testing.T) {
 	pluginDir := filepath.Join(t.TempDir(), "view-sample")
 	files := map[string]string{
@@ -133,6 +133,7 @@ func TestPluginPackage_ContainsOnlyShippedFiles(t *testing.T) {
 		"README.md":                   "readme",
 		"screenshots/main-light.webp": "picture",
 		"screenshots/main-dark.webp":  "picture",
+		"help/desktop/views.md":       "help",
 		"dist/view.js":                "built",
 		"dist/assets/view.css":        "built",
 		"dist/assets/nested.zip":      "nested zip in subdir",
@@ -169,7 +170,7 @@ func TestPluginPackage_ContainsOnlyShippedFiles(t *testing.T) {
 		zipped = append(zipped, f.Name)
 	}
 	slices.Sort(zipped)
-	want := []string{"README.md", "bin/view-sample", "dist/assets/nested.zip", "dist/assets/view.css", "dist/view.js", "manifest.json", "screenshots/main-dark.webp", "screenshots/main-light.webp"}
+	want := []string{"README.md", "bin/view-sample", "dist/assets/nested.zip", "dist/assets/view.css", "dist/view.js", "help/desktop/views.md", "manifest.json", "screenshots/main-dark.webp", "screenshots/main-light.webp"}
 	if !slices.Equal(zipped, want) {
 		t.Errorf("archive holds %v, want %v", zipped, want)
 	}

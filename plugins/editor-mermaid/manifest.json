@@ -17,7 +17,15 @@
       ]
     },
     "feature": "plugin.feature",
-    "category": "editor"
+    "category": "editor",
+    "help": [
+      {
+        "id": "diagrams",
+        "title": "Mermaid diagrams",
+        "description": "Draw a flowchart or graph, a sequence, class, state or entity relationship diagram, a Gantt chart or a pie chart in a note.",
+        "file": "help/diagrams.md"
+      }
+    ]
   },
   "permissions": ["vault:read"],
   "frontend": {}

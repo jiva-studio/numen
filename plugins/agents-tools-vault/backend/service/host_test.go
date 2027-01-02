@@ -84,7 +84,21 @@ func (h toolHost) newTools(t *testing.T) *service.Tools {
 		}
 		return service.Library{Versions: library, Texts: library, Search: library, Queries: library}
 	}
-	return service.New(getVault).WithLibrary(getLibrary, host.SearchFunctions{})
+	topics := &testsupport.Help{
+		Topics: []host.HelpTopic{{
+			PluginID: "org.example.math", PluginName: "Math", ID: "math", Title: "Math",
+			Description: "Write a formula or an equation.", IsEnabled: false,
+		}, {
+			PluginID: "org.example.birds", PluginName: "Birds", ID: "nests", Title: "Nests", Description: "Nests.", IsEnabled: true,
+		}, {
+			PluginID: "org.example.birds", PluginName: "Birds", ID: "songs", Title: "Songs", Description: "Songs.", IsEnabled: true,
+		}, {
+			PluginID: "org.example.birds", PluginName: "Birds", ID: "eggs", Title: "Eggs", Description: "Eggs.", IsEnabled: true,
+		}},
+		Texts: map[string]string{"org.example.math/math": "Write $x$."},
+		Err:   nil,
+	}
+	return service.New(getVault).WithLibrary(getLibrary, host.SearchFunctions{}).WithHelp(topics)
 }
 
 func buildRegistry(t *testing.T, svc *service.Tools) *tools.Registry {

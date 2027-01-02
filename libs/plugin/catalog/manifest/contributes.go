@@ -58,6 +58,7 @@ type Contributes struct {
 	SearchFunctions  searchfunction.Set
 	Licenses         Licenses
 	Editor           Editor
+	Help             HelpTopics
 }
 
 // IsValidCategory reports whether the category is empty or lowercase words joined by hyphens.

@@ -24,7 +24,7 @@ import (
 func getMountedServices() []string {
 	return []string{
 		numenv1connect.HostDependencyServiceName, numenv1connect.ConnectionCallServiceName,
-		numenv1connect.HostAccountServiceName, numenv1connect.HostStoreServiceName,
+		numenv1connect.HostAccountServiceName, numenv1connect.HostHelpServiceName, numenv1connect.HostStoreServiceName,
 		numenv1connect.HostTextServiceName, numenv1connect.HostQueueServiceName,
 		numenv1connect.HostSearchServiceName, numenv1connect.HostSearchRunServiceName, numenv1connect.SearchServiceName,
 		numenv1connect.PluginToolServiceName,

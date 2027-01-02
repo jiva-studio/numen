@@ -67,6 +67,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(newConnectionCalls(endpoint, callers.CallCancels), gate))
 	vault.Mount(mux, endpoint, callers.Lent, gate)
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: accounts}, gate))
+	mux.Handle(numenv1connect.NewHostHelpServiceHandler(&helpEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewHostStoreServiceHandler(&storeEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewHostTextServiceHandler(&textEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewHostCollectionServiceHandler(&collectionEndpoint{endpoint: endpoint}, gate))

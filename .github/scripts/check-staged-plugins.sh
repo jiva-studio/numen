@@ -2,7 +2,7 @@
 # Usage: check-staged-plugins.sh <plugins-dir> <staged-dir>
 # Fails unless the plugins in <staged-dir> are exactly the plugins of <plugins-dir> that have a
 # manifest.json, and fails when <plugins-dir> has none. It also fails when a staged plugin lacks the
-# README.md, the screenshots or the locales folder its source holds.
+# README.md, the screenshots, the locales or the help folder its source holds.
 set -euo pipefail
 shopt -s nullglob
 
@@ -32,7 +32,7 @@ fi
 
 lacking=0
 for name in $declared; do
-  for entry in README.md screenshots locales; do
+  for entry in README.md screenshots locales help; do
     if [[ -e $plugins/$name/$entry && ! -e $staged/$name/$entry ]]; then
       echo "::error::$name: $entry is in the plugin and not staged"
       lacking=1

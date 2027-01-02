@@ -34,6 +34,7 @@ func newContributes(wire *v1.ManifestContributes) (manifest.Contributes, error) 
 		return manifest.Contributes{}, err
 	}
 	return manifest.Contributes{
+		Help:         newHelpTopics(wire.GetHelp()),
 		TabKinds:     kinds,
 		Feature:      wire.GetFeature(),
 		Category:     wire.GetCategory(),

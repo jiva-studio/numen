@@ -162,6 +162,7 @@ const withAbout = {
   'with-dist/README.md': '# Frontend',
   'with-dist/screenshots/main-light.webp': 'x',
   'with-dist/screenshots/main-dark.webp': 'x',
+  'with-dist/help/view.md': 'x',
 }
 
 const bundledWithout = (skipped) => ({
@@ -169,7 +170,7 @@ const bundledWithout = (skipped) => ({
   'with-bin/manifest.json': '{}',
   'with-dist/manifest.json': '{}',
   ...Object.fromEntries(
-    ['README.md', 'screenshots/main-light.webp', 'screenshots/main-dark.webp']
+    ['README.md', 'screenshots/main-light.webp', 'screenshots/main-dark.webp', 'help/view.md']
       .filter((path) => !path.startsWith(skipped))
       .map((path) => [`with-dist/${path}`, 'x']),
   ),
@@ -202,6 +203,16 @@ test('the check fails and names the screenshots a plugin holds when the applicat
       assert.notEqual(result.status, 0)
       assert.match(result.stderr, /with-dist\/screenshots/)
       assert.doesNotMatch(result.stderr, /README/)
+    })
+  })
+})
+
+test('the check fails and names the help a plugin holds when the application lacks it', () => {
+  withTree(withAbout, (root) => {
+    withApp(bundledWithout('help'), (app) => {
+      const result = runSelect(['--target', EDITOR, '--plugins', root, '--verify', app])
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /with-dist\/help/)
     })
   })
 })

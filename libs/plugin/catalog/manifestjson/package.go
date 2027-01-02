@@ -14,14 +14,16 @@ func listPackageIssues(m manifest.Manifest, dir string) []string {
 	issues = append(issues, listBackendFileIssues(m.Backend, dir)...)
 	issues = append(issues, listFrontendFileIssues(m.Frontend.IsDeclared(), dir)...)
 	issues = append(issues, listThemeFileIssues(m.Contributes.Themes, dir)...)
+	issues = append(issues, listHelpFileIssues(m.Contributes.Help, dir)...)
 	return issues
 }
 
 // ListShippedPaths lists the files and folders of a plugin folder a package of the plugin holds, besides
 // the stylesheets of its themes. The README.md and the screenshots are there because the About page of an
-// installed plugin shows them, and the locales because they hold its texts in other languages.
+// installed plugin shows them, the locales because they hold its texts in other languages, and the help
+// because the host reads it from the folder.
 func ListShippedPaths() []string {
-	return []string{manifest.FileName, "README.md", "screenshots", "locales", "bin", "library", "dist"}
+	return []string{manifest.FileName, "README.md", "screenshots", "locales", "help", "bin", "library", "dist"}
 }
 
 func listThemeFileIssues(themes []manifest.Theme, dir string) []string {
@@ -29,6 +31,19 @@ func listThemeFileIssues(themes []manifest.Theme, dir string) []string {
 	for _, theme := range themes {
 		if _, err := ReadThemeFile(dir, theme.File); err != nil {
 			issues = append(issues, fmt.Sprintf("theme %q: %v", theme.ID, err))
+		}
+	}
+	return issues
+}
+
+func listHelpFileIssues(topics manifest.HelpTopics, dir string) []string {
+	var issues []string
+	for _, topic := range topics {
+		if manifest.CheckHelpFile(topic.File) != nil {
+			continue
+		}
+		if _, err := ReadHelpFile(dir, topic.File); err != nil {
+			issues = append(issues, fmt.Sprintf("help topic %q: %v", topic.ID, err))
 		}
 	}
 	return issues

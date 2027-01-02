@@ -135,6 +135,22 @@ message ManifestContributes {
   repeated ManifestLicense licenses = 25;
   // editor is what the plugin adds to the note editor.
   ManifestEditor editor = 27;
+  // help are the topics of the help of the plugin, read without starting it.
+  repeated ManifestHelpTopic help = 29;
+}
+
+// ManifestHelpTopic is one topic of the help of a plugin, written in English and not translated.
+message ManifestHelpTopic {
+  // id names the topic in the plugin, in lowercase words joined by hyphens, unique for each target.
+  string id = 1;
+  // title is the name of the subject, at most 80 characters.
+  string title = 2;
+  // description is what the topic covers, at most 200 characters.
+  string description = 3;
+  // file is the path of a Markdown file inside the help folder of the plugin, of at most 16 KiB.
+  string file = 4;
+  // targets are the targets of the plugin the topic is for; none is every target of the plugin.
+  repeated string targets = 5;
 }
 
 message ManifestEditor {
