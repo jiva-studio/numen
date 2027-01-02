@@ -184,7 +184,7 @@ func TestAStoreWithoutAFolderIgnoresALocalDailyLog(t *testing.T) {
 	}
 }
 
-func TestPruningKeepsTheEntireCutoffDayAndSkipsUnavailableDirectories(t *testing.T) {
+func TestPruningPreservesTheFirstDayAndSkipsUnavailableDirectories(t *testing.T) {
 	dir := t.TempDir()
 	store := NewFiles(dir)
 	cutoff := time.Date(2026, 11, 20, 23, 59, 59, 999999999, time.UTC)
