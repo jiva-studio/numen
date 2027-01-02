@@ -8,7 +8,6 @@ import { createPauseSaver } from './createPauseSaver'
 
 type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
-/** A failed save can precede the rename notification. Check the last known version at its new path. */
 async function isOriginalAt(
   notes: NoteFiles,
   text: ReturnType<typeof createEditedText>,
