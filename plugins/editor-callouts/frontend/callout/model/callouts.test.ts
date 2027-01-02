@@ -23,6 +23,18 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).marks.size).toBe(2)
   })
 
+  it('reveals the folded text before deleting the separator after it', () => {
+    const text = '> [!note]- Title\n> Body\n\nNext paragraph'
+    const state = openNote(text)
+    const from = text.indexOf('\n\n')
+    const next = state.update({ selection: { anchor: from } }).state.update({
+      changes: { from, to: from + 1 },
+      userEvent: 'delete.forward',
+    }).state
+    expect(next.doc.toString()).toBe(text)
+    expect(next.field(calloutState).hidden.size).toBe(0)
+  })
+
   it('leaves a normal quote alone', () => {
     expect(openNote('> Text').field(calloutState).marks.size).toBe(0)
   })

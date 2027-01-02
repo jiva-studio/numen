@@ -218,7 +218,12 @@ export const EditsFoldedTitle: Story = {
     if (!line) throw new Error('The callout is missing')
     const original = loaded.host.readBody()
     await browser.click(line)
-    await browser.keyboard('{End}x{Delete}')
+    await browser.keyboard('{End}x')
+    await waitFor(() =>
+      expect(loaded.host.readBody()).toBe(original.replace('Field notes', 'Field notesx')),
+    )
+    await expect(line.querySelector('.cm-callout-title')).toHaveAttribute('aria-expanded', 'false')
+    await browser.keyboard('{Delete}')
     await waitFor(() => expect(editor).toHaveTextContent('The water was still'))
     await expect(loaded.host.readBody()).toBe(original.replace('Field notes', 'Field notesx'))
     await expect(editor.querySelector('svg[id^="numen-mermaid-"]')).toBeInTheDocument()

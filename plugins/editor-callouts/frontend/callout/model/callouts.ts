@@ -95,7 +95,6 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
   return { marks: Decoration.set([...marks, ...hidden], true), hidden: folded, toggled: active }
 }
 
-/** A deletion at a folded boundary reveals the body before the user can edit it. */
 function revealBeforeDelete(tr: Transaction) {
   if (!tr.isUserEvent('delete') || tr.startState.selection.ranges.some((range) => !range.empty)) {
     return tr
@@ -105,7 +104,7 @@ function revealBeforeDelete(tr: Transaction) {
   const effects: StateEffect<number>[] = []
   tr.changes.iterChangedRanges((start, end) => {
     hidden.between(start, end, (from, to) => {
-      if (start < to && end > from) {
+      if (start <= to && end > from) {
         effects.push(toggle.of(tr.startState.doc.lineAt(from).from))
       }
     })
