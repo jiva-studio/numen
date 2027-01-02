@@ -25,9 +25,10 @@ export function createEditorHost(
     hasCopies,
     hasTasks,
     isCalloutOpen,
-  }: { hasCopies: boolean; hasTasks: boolean; isCalloutOpen: boolean },
+    sample,
+  }: { hasCopies?: boolean; hasTasks?: boolean; isCalloutOpen?: boolean; sample?: string },
 ) {
-  let body = survey
+  let body = sample ?? survey
   if (isCalloutOpen) body = body.replace('[!note]-', '[!note]+')
   if (hasCopies) body += '\n![[Survey log]]\n'
   if (hasTasks)
