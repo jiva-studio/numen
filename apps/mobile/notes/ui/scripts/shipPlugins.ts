@@ -35,7 +35,6 @@ interface PluginManifest {
 const readManifest = (root: string, folder: string): PluginManifest =>
   JSON.parse(readFileSync(join(root, 'plugins', folder, 'manifest.json'), 'utf8')) as PluginManifest
 
-// Only shipped manifests can name frame origins.
 function getFrameSources(root: string, plugins: readonly ShippedPlugin[]): string {
   const origins = new Set<string>()
   for (const { folder } of plugins) {
