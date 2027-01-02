@@ -8,6 +8,14 @@
   "targets": ["desktop.notes"],
   "activationEvents": [{ "event": "onFilesChanged:application/pdf" }],
   "contributes": {
+    "help": [
+      {
+        "id": "pdf",
+        "title": "Read PDF documents",
+        "description": "Open, page through and zoom a PDF, link search results to a page, extract the text layer, default zoom.",
+        "file": "help/pdf.md"
+      }
+    ],
     "textKinds": [{ "kind": "page-text", "title": "text.pageText" }],
     "tabKinds": [
       {

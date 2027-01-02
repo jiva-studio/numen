@@ -6,6 +6,22 @@
   "description": "plugin.description",
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "history",
+        "title": "History of changes and undo",
+        "description": "See what you, agents or plugins changed in files and undo a change or a whole agent run on the computer.",
+        "targets": ["desktop.notes"],
+        "file": "help/desktop/history.md"
+      },
+      {
+        "id": "history",
+        "title": "History of changes and undo",
+        "description": "See recent changes of the vault on the phone.",
+        "targets": ["mobile.notes"],
+        "file": "help/mobile/history.md"
+      }
+    ],
     "category": "tools",
     "feature": "plugin.feature",
     "tabKinds": [

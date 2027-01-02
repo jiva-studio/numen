@@ -8,6 +8,14 @@
   "targets": ["desktop.notes"],
   "activationEvents": [{ "event": "onFilesChanged:application/epub+zip" }],
   "contributes": {
+    "help": [
+      {
+        "id": "epub",
+        "title": "Read EPUB books",
+        "description": "Open an EPUB book, turn pages, use the table of contents, extract text for search.",
+        "file": "help/epub.md"
+      }
+    ],
     "textKinds": [{ "kind": "book-text", "title": "text.bookText" }],
     "tabKinds": [
       {
