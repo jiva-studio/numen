@@ -5,8 +5,38 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 )
+
+func TestParseChainDistinguishesCountAndEntryErrors(t *testing.T) {
+	t.Parallel()
+	for _, data := range [][]byte{nil, {0x80}, {0xff, 0xff, 0xff}} {
+		if _, err := ParseChain(data); !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "entry count") {
+			t.Errorf("ParseChain(%x) = %v, want an entry count error", data, err)
+		}
+	}
+	if _, err := ParseChain([]byte{1, 2, entryVersion + 1}); !errors.Is(err, ErrMalformed) {
+		t.Errorf("truncated entry = %v, want ErrMalformed", err)
+	}
+}
+
+func TestReadBoundariesRetainsTheIncompleteEntry(t *testing.T) {
+	t.Parallel()
+	r := reader{b: []byte{1, 0}}
+	got := readBoundaries(&r)
+	if !errors.Is(r.err, ErrMalformed) || len(got) != 1 {
+		t.Errorf("boundaries = %d, error = %v, want one incomplete entry", len(got), r.err)
+	}
+}
+
+func TestReadWordsPreservesTheFirstError(t *testing.T) {
+	t.Parallel()
+	r := reader{b: make([]byte, entropySize), err: ErrUnsupportedVersion}
+	if got := readKeptWords(&r); got != nil || !errors.Is(r.err, ErrUnsupportedVersion) || len(r.b) != entropySize {
+		t.Error("readKeptWords must stop at the earlier error")
+	}
+}
 
 func TestReaderReadsEmptyAndSizedFieldsInOrder(t *testing.T) {
 	t.Parallel()

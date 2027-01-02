@@ -29,6 +29,9 @@ func (m team) secondRecord(tb testing.TB) identity.Record {
 
 func TestNewState_JoinsTheRecordToItsChain(t *testing.T) {
 	t.Parallel()
+	if identity.StatusActive != 1 || identity.StatusRevoked != 2 {
+		t.Errorf("status values = %d, %d, want 1, 2", identity.StatusActive, identity.StatusRevoked)
+	}
 	m := newTeam(t)
 	state, err := identity.NewState(m.firstRecord(t), m.chain)
 	if err != nil {
@@ -49,6 +52,16 @@ func TestNewStateReportsTheErrorOfAnEmptyChain(t *testing.T) {
 	}
 	if state.Status == identity.StatusActive || state.Status == identity.StatusRevoked || state.Chain.Len() != 0 {
 		t.Error("a failed join returned a device state")
+	}
+}
+
+func TestAdoptDistinguishesUnknownDeviceFromFork(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	state := identity.State{Chain: m.chain, Record: identity.Record{Device: newDevice(t)}}
+	_, err := state.Adopt(m.chain)
+	if !errors.Is(err, identity.ErrMalformed) || errors.Is(err, identity.ErrDeviceVoided) {
+		t.Errorf("Adopt() = %v, want an unknown device error on the same chain", err)
 	}
 }
 

@@ -130,6 +130,10 @@ func TestRestoreSecretRejectsShortShares(t *testing.T) {
 	if !errors.Is(err, identity.ErrSheetInvalid) || secret != (identity.RecoverySecret{}) {
 		t.Errorf("short shares: error = %v, want ErrSheetInvalid and an empty secret", err)
 	}
+	var sheetErr *identity.SheetError
+	if !errors.As(err, &sheetErr) || sheetErr.Position != 2 {
+		t.Errorf("short shares: error = %v, want the position of the second sheet", err)
+	}
 }
 
 func TestRestoreSecret_RefusesTheSameSheetTwice(t *testing.T) {

@@ -434,6 +434,8 @@ func TestHasSameGenesis(t *testing.T) {
 		chain, other identity.Chain
 		want         bool
 	}{
+		{"the same genesis alone", a.chain, a.chain, true},
+		{"a shorter chain", a.chain, laptop, true},
 		{"a longer chain", laptop, a.chain, true},
 		{"a fork after the genesis", laptop, phone, true},
 		{"another chain of the same recovery words", a.chain, restored.chain, false},

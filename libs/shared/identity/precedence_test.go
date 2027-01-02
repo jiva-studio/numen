@@ -111,6 +111,26 @@ func TestIsPreferredOverRequiresTheSameGenesis(t *testing.T) {
 	}
 }
 
+func TestPreferenceAtTheFirstDeviceAddition(t *testing.T) {
+	t.Parallel()
+	a := newChain(t)
+	one := mustAppend(t, a.chain, a.recovery, newDevice(t).Public(), "Laptop", epoch())
+	two := mustAppend(t, a.chain, a.recovery, newDevice(t).Public(), "Phone", epoch())
+	if one.IsPreferredOver(two) == two.IsPreferredOver(one) {
+		t.Error("exactly one branch must have priority at the first device addition")
+	}
+}
+
+func TestDeviceBranchesHaveNoPriorityOverEachOther(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	one := mustAppend(t, m.chain, m.first, newDevice(t).Public(), "Laptop", epoch())
+	two := mustAppend(t, m.chain, m.second, newDevice(t).Public(), "Phone", epoch())
+	if one.IsPreferredOver(two) || two.IsPreferredOver(one) {
+		t.Error("neither device branch has priority")
+	}
+}
+
 func TestAdoptPreservesTheCurrentStateWhenThePreferredChainLacksTheNewEpoch(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
