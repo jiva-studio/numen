@@ -20,6 +20,19 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
+func TestDependencyServiceWithoutUseCases(t *testing.T) {
+	callers := newCallers().asCallers()
+	endpoint := &dependencyEndpoint{endpoint: &Endpoint{callers: callers}}
+	model := authorizeAsA(connect.NewRequest(&v1.FetchModelFileRequest{}))
+	declared := authorizeAsA(connect.NewRequest(&v1.FetchDependencyRequest{}))
+	for _, services := range []DependencyCalls{nil, DependencyUseCases{}} {
+		endpoint.endpoint.callers.Dependencies = services
+		_, fetchErr := endpoint.FetchModelFile(t.Context(), model)
+		_, declaredErr := endpoint.FetchDependency(t.Context(), declared)
+		checkHostCodes(t, connect.CodeUnavailable, map[string]error{"model": fetchErr, "declared": declaredErr})
+	}
+}
+
 func TestDependencyClientRequiresAnAuthenticatedRequest(t *testing.T) {
 	registry := provision.NewObservedRegistry(nil, provision.NewPlaceholderProvisioner(t.TempDir()))
 	callers := newCallers().asCallers()

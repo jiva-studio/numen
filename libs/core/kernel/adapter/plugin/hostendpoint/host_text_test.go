@@ -16,6 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -79,6 +80,91 @@ func newTextClient(t *testing.T, fakeCallers *callers, token string) numenv1conn
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return numenv1connect.NewHostTextServiceClient(server.Client(), server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token)))
+}
+
+type textFailure struct{ err error }
+
+func (f textFailure) PutVersion(context.Context, domain.Vault, string, plugin.TextPut) (domain.TextVersion, error) {
+	return domain.TextVersion{}, f.err
+}
+func (f textFailure) ListVersions(context.Context, domain.Vault, string) (plugin.TextVersionList, error) {
+	return plugin.TextVersionList{}, f.err
+}
+func (f textFailure) ReadText(context.Context, domain.Vault, string, domain.TextVersionID, string) (plugin.TextPage, error) {
+	return plugin.TextPage{}, f.err
+}
+func (f textFailure) ReadTextRange(context.Context, domain.Vault, string, domain.TextVersionID, int, int) (plugin.TextRange, error) {
+	return plugin.TextRange{}, f.err
+}
+
+func TestTextServiceErrorsAndCancellation(t *testing.T) {
+	fake := newCallers()
+	fake.vault = vaultOf(newMemoryVault(nil))
+	fake.texts = textFailure{err: errors.New("read failure")}
+	endpoint := &textEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	for _, code := range []connect.Code{connect.CodeInternal, connect.CodeCanceled} {
+		if code == connect.CodeCanceled {
+			cancel()
+		}
+		_, put := endpoint.PutTextVersion(ctx, authorizeAsA(connect.NewRequest(&v1.PutTextVersionRequest{KeptSegmentCount: new(int64)})))
+		_, list := endpoint.ListTextVersions(ctx, authorizeAsA(connect.NewRequest(&v1.ListTextVersionsRequest{})))
+		_, page := endpoint.ReadText(ctx, authorizeAsA(connect.NewRequest(&v1.ReadTextRequest{})))
+		_, span := endpoint.ReadText(ctx, authorizeAsA(connect.NewRequest(&v1.ReadTextRequest{Length: new(int64)})))
+		checkHostCodes(t, code, map[string]error{"put": put, "list": list, "page": page, "range": span})
+	}
+}
+
+func TestTextWritesRequireSegmentsOrExplicitCount(t *testing.T) {
+	fake := newCallers()
+	fake.vault = vaultOf(newMemoryVault(nil))
+	fake.texts = newMemoryTexts()
+	endpoint := &textEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	request := authorizeAsA(connect.NewRequest(&v1.PutTextVersionRequest{Path: "file.pdf", Key: "ocr", Kind: "recognition", InputHash: "f"}))
+	result, err := endpoint.PutTextVersion(t.Context(), request)
+	if err != nil || result.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || result.Msg.GetVersion() != nil {
+		t.Fatalf("missing segments = %v, %v, want invalid", result, err)
+	}
+	request.Msg.KeptSegmentCount = new(int64)
+	result, err = endpoint.PutTextVersion(t.Context(), request)
+	if err != nil || result.Msg.GetError() != 0 || result.Msg.GetVersion() == nil {
+		t.Errorf("explicit count = %v, %v, want a version", result, err)
+	}
+}
+
+func TestTextServiceAuthenticationAndVaultSelection(t *testing.T) {
+	fake := newCallers()
+	fake.texts = newMemoryTexts()
+	fake.vault = vaultOf(newMemoryVault(nil))
+	endpoint := &textEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	ctx := t.Context()
+	_, put := endpoint.PutTextVersion(ctx, connect.NewRequest(&v1.PutTextVersionRequest{}))
+	_, list := endpoint.ListTextVersions(ctx, connect.NewRequest(&v1.ListTextVersionsRequest{}))
+	_, read := endpoint.ReadText(ctx, connect.NewRequest(&v1.ReadTextRequest{}))
+	checkHostCodes(t, connect.CodeUnauthenticated, map[string]error{"put": put, "list": list, "read": read})
+	req := authorizeAsA(connect.NewRequest(&v1.ReadTextRequest{}))
+	req.Header().Set(vaultapi.Header, "missing")
+	_, err := endpoint.ReadText(ctx, req)
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("missing vault: %v, want not found", err)
+	}
+}
+
+func TestTextServiceWithoutTextOrOpenVault(t *testing.T) {
+	fake := newCallers()
+	endpoint := &textEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	header := authorizeAsA(connect.NewRequest(&v1.ReadTextRequest{})).Header()
+	call, err := endpoint.begin(header)
+	if err != nil || call.pluginID != "md.numen.a" || call.texts != nil {
+		t.Fatalf("no texts: %v, %v", call, err)
+	}
+	fake.texts = newMemoryTexts()
+	fake.vault = vaultOf(&memoryVault{})
+	reply, err := endpoint.ReadText(t.Context(), authorizeAsA(connect.NewRequest(&v1.ReadTextRequest{})))
+	if err != nil || reply.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
+		t.Errorf("closed vault: %v, %v, want NO_VAULT", reply, err)
+	}
 }
 
 func TestHostEndpointSavesListsAndReadsVersions(t *testing.T) {

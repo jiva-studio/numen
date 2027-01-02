@@ -71,6 +71,26 @@ func TestAnItemTheCoreRefusesIsAnInvalidArgument(t *testing.T) {
 	}
 }
 
+func TestHealthServiceWithoutStorage(t *testing.T) {
+	endpoint := &healthEndpoint{endpoint: &Endpoint{callers: newCallers().asCallers()}}
+	_, report := endpoint.ReportHealth(t.Context(), authorizeAsA(connect.NewRequest(&v1.ReportHealthRequest{})))
+	_, clearErr := endpoint.ClearHealth(t.Context(), authorizeAsA(connect.NewRequest(&v1.ClearHealthRequest{})))
+	checkHostCodes(t, connect.CodeUnavailable, map[string]error{"report": report, "clear": clearErr})
+}
+
+func TestClearHealthRequiresTokenAndValidKey(t *testing.T) {
+	client := newHealthClient(t, supervision.NewHealthList(), "token-unknown")
+	_, auth := client.ClearHealth(t.Context(), connect.NewRequest(&v1.ClearHealthRequest{Key: "connection"}))
+	if connect.CodeOf(auth) != connect.CodeUnauthenticated {
+		t.Errorf("unknown token: %v, want unauthenticated", auth)
+	}
+	client = newHealthClient(t, supervision.NewHealthList(), "token-a")
+	_, invalid := client.ClearHealth(t.Context(), connect.NewRequest(&v1.ClearHealthRequest{}))
+	if connect.CodeOf(invalid) != connect.CodeInvalidArgument {
+		t.Errorf("empty key: %v, want invalid argument", invalid)
+	}
+}
+
 func TestAnUnknownTokenReportsNothing(t *testing.T) {
 	items := supervision.NewHealthList()
 	client := newHealthClient(t, items, "token-of-nobody")

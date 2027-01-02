@@ -60,6 +60,21 @@ func newRangingTexts(t *testing.T) (*rangingTexts, *callers) {
 	return texts, fakeCallers
 }
 
+func TestTextRangeRejectsNegativeStartOrLength(t *testing.T) {
+	texts, fake := newRangingTexts(t)
+	endpoint := &textEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	for _, span := range [][2]int64{{-1, 0}, {0, -1}, {-1, 10}, {10, -1}} {
+		request := authorizeAsA(connect.NewRequest(&v1.ReadTextRequest{Path: "herons.pdf", Start: span[0], Length: &span[1]}))
+		_, err := endpoint.ReadText(t.Context(), request)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("range %v: error = %v, want invalid argument", span, err)
+		}
+	}
+	if len(texts.ranges) != 0 {
+		t.Errorf("ranged reads = %v, want none", texts.ranges)
+	}
+}
+
 func TestRangedReadTextReturnsSegmentsOffsetsAndTextSize(t *testing.T) {
 	texts, fakeCallers := newRangingTexts(t)
 	client := newTextClient(t, fakeCallers, "token-a")
