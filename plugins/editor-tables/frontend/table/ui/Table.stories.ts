@@ -31,6 +31,23 @@ export const TableTypedInto: Story = {
   },
 }
 
+export const TableCaret: Story = {
+  tags: ['behavior'],
+  play: async ({ canvasElement }) => {
+    if (!('__vitest_browser__' in window)) return
+    const { userEvent: browser } = await import('vitest/browser')
+    const cell = canvasElement.querySelector<HTMLElement>('.cm-table tbody .cm-cell')
+    if (!cell) throw new Error('The table has no cells')
+    cell.focus()
+    await browser.keyboard('{End}{ArrowLeft}{ArrowLeft}abc')
+    await expect(cell.textContent).toBe('Entroabcpy')
+    await expect(canvasElement.querySelector('[data-source]')).toHaveTextContent('| Entroabcpy |')
+    await browser.keyboard('{Backspace}d')
+    await expect(cell.textContent).toBe('Entroabdpy')
+    await expect(canvasElement.querySelector('[data-source]')).toHaveTextContent('| Entroabdpy |')
+  },
+}
+
 export const TableGrown: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
