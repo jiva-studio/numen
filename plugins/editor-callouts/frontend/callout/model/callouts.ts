@@ -74,7 +74,7 @@ function getBodyEnd(state: EditorState, first: number, end: number) {
 }
 
 function getHeader(text: string) {
-  const prefix = /^\s*>\s*/u.exec(text)?.[0].length ?? 0
+  const prefix = /^(?:\s*>)+\s*/u.exec(text)?.[0].length ?? 0
   const header = readHeader(text.slice(prefix))
   return header && { header, prefix }
 }
@@ -138,7 +138,7 @@ function getBreakStart(tr: Transaction, at: number): number | undefined {
   if (!selection.main.empty || selection.ranges.length !== 1) return
   let start: number | undefined
   tr.changes.iterChangedRanges((from, to, newFrom, newTo) => {
-    if (to !== at || !/^\n(?:> ?)?$/u.test(tr.newDoc.sliceString(newFrom, newTo))) return
+    if (to !== at || !/^\n(?:[ \t]*>)*[ \t]*$/u.test(tr.newDoc.sliceString(newFrom, newTo))) return
     if (/^\s*$/u.test(tr.startState.sliceDoc(from, to))) start = from
   })
   return start

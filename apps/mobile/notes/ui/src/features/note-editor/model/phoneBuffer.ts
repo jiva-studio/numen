@@ -1,10 +1,9 @@
 import { shallowReactive } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
-import type { NoteBuffer, VaultChangeEvent } from '@numen/plugin-host'
+import { getRenamedPath, type NoteBuffer, type VaultChangeEvent } from '@numen/plugin-host'
 import { asFailure } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { NoteApi } from '@/entities/note'
-import { followRenames } from '@/entities/vault'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import { createEntry, getEntryState, shouldSaveOnClose, type Entry } from './phoneEntry'
@@ -17,9 +16,24 @@ function refreshEntry(entry: Entry): void {
   else entry.reader.retryRead()
 }
 
-function canFollowChanges(entry: Entry, members: Map<string, Entry>, key: string): boolean {
-  // A detached draft belongs to the deleted note. Renames at this path apply to its replacement.
-  return !entry.status.isMissing.value || members.get(key) === entry
+function moveEntry(entry: Entry, members: Map<string, Entry>, key: string, target: string) {
+  entry.target.path.value = target
+  if (members.get(key) === entry) {
+    members.delete(key)
+    members.set(`${entry.target.vault}/${target}`, entry)
+  }
+  refreshEntry(entry)
+}
+
+async function checkMissingRename(
+  entry: Entry,
+  members: Map<string, Entry>,
+  key: string,
+  target: string,
+) {
+  if (members.get(key) !== entry || !(await entry.note.isOriginalAt(target))) return
+  if (members.get(key) === entry && entry.status.isMissing.value)
+    moveEntry(entry, members, key, target)
 }
 
 function refreshNotes(
@@ -31,16 +45,14 @@ function refreshNotes(
   const paths = event.paths ?? []
   for (const entry of new Set(entries.values())) {
     if (entry.target.vault !== vault) continue
-    const path = entry.target.path
-    const previous = path.value
-    const key = `${vault}/${previous}`
-    if (!canFollowChanges(entry, members, key)) continue
-    followRenames({ paths, renamed: event.renamed }, [path])
-    if (previous !== path.value && members.get(key) === entry) {
-      members.delete(key)
-      members.set(`${vault}/${path.value}`, entry)
-    }
-    if (paths.length === 0 || paths.includes(path.value) || previous !== path.value) {
+    const path = entry.target.path.value
+    const target = getRenamedPath(event.renamed ?? [], path)
+    const key = `${vault}/${path}`
+    if (entry.status.isMissing.value) {
+      if (target) runInBackground(checkMissingRename(entry, members, key, target), reportFailure)
+    } else if (target) {
+      moveEntry(entry, members, key, target)
+    } else if (paths.length === 0 || paths.includes(path)) {
       refreshEntry(entry)
     }
   }

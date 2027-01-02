@@ -145,6 +145,32 @@ describe('mounted note views on the phone', () => {
     },
   )
 
+  it('keeps a missing draft when an unopened replacement moves to another path', async () => {
+    const { buffer, readNote, writeNote, onChange, flush } = createViews()
+    const stamp = { path: 'Water.md', hash: 'original', size: 5n, mtime: 1n }
+    readNote.mockResolvedValueOnce({ ok: true, value: { prose: 'First', stamp } })
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    readNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
+    onChange({ paths: ['Water.md'] })
+    await flushPromises()
+    readNote.mockResolvedValue({
+      ok: true,
+      value: { prose: 'Replacement', stamp: { ...stamp, path: 'Lake.md', hash: 'replacement' } },
+    })
+    onChange({ paths: ['Lake.md'], renamed: [{ from: 'Water.md', to: 'Lake.md' }] })
+    await flushPromises()
+    await flush()
+    expect(buffer.getOpenNote('embed')).toMatchObject({
+      path: 'Water.md',
+      body: 'Draft',
+      state: 'gone',
+    })
+    expect(writeNote).not.toHaveBeenCalled()
+    buffer.discard('embed')
+  })
+
   it('follows a rename in both views after the original file is recreated', async () => {
     const { buffer, readNote, writeNote, onChange } = createViews()
     buffer.open('embed', 'Water.md')

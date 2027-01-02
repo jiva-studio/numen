@@ -50,6 +50,19 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).hidden.size).toBe(1)
   })
 
+  it.each(['Field notes', 'notes', ''])(
+    'keeps a nested callout folded when splitting before %s',
+    (tail) => {
+      const text = '> > [!note]- Field notes\n> > Body\n\nNext'
+      const at = text.indexOf('\n') - tail.length
+      const next = pressEnter(text, at)
+      const expected = text.slice(0, at).trimEnd() + '\n> > Body\n' + tail + '\n\nNext'
+      expect(next.doc.toString()).toBe(expected)
+      expect(next.selection.main.head).toBe(expected.indexOf('\n> > Body') + '\n> > Body\n'.length)
+      expect(next.field(calloutState).hidden.size).toBe(1)
+    },
+  )
+
   it('keeps the marker intact when Enter is pressed inside the type', () => {
     const text = '> [!note]- Field notes\n> Body'
     const next = pressEnter(text, text.indexOf('note'))
