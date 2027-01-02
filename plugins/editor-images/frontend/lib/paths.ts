@@ -21,6 +21,8 @@ export function getImageType(path: string): string | undefined {
   return dot < 0 ? undefined : imageTypes.get(path.slice(dot + 1).toLowerCase())
 }
 
+export const imageExtensions = [...imageTypes.keys()].join(',')
+
 function getImageExtension(type: string): string | undefined {
   return [...imageTypes].find(([, mime]) => mime === type)?.[0]
 }

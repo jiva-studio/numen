@@ -60,7 +60,7 @@ describe('mounted note views on the phone', () => {
     await buffer.close('embed')
   })
 
-  it('reads a failed target again when it opens as a page beside the embed', async () => {
+  it('retries a failed read when the same note opens as a page beside the embed', async () => {
     const { buffer, openNote, readNote } = createViews()
     readNote.mockRejectedValueOnce(new Error('Unavailable'))
     buffer.open('embed', 'Water.md')

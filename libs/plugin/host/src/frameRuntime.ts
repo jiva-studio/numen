@@ -1,5 +1,8 @@
 /** The part of the runtime of the desktop shell the pages use, under the names the shell gives it. */
 interface FrameRuntime {
+  readonly Events?: {
+    readonly On: (name: string, handler: (event: { data: unknown }) => void) => () => void
+  }
   readonly Window?: {
     readonly Focus?: () => Promise<void>
     readonly Minimise?: () => Promise<void>
@@ -19,6 +22,37 @@ interface FrameRuntime {
 
 /** Loads the runtime module; resolves to undefined where the page is not served by the desktop shell. */
 export type FrameRuntimeLoader = () => Promise<FrameRuntime | undefined>
+
+interface FileDrop {
+  readonly target: string
+  readonly x: number
+  readonly y: number
+  readonly paths: readonly string[]
+}
+
+function isFileDrop(value: unknown): value is FileDrop {
+  if (!value || typeof value !== 'object') return false
+  const drop = value as Partial<FileDrop>
+  return (
+    typeof drop.target === 'string' &&
+    Number.isFinite(drop.x) &&
+    Number.isFinite(drop.y) &&
+    Array.isArray(drop.paths) &&
+    drop.paths.every((path) => typeof path === 'string')
+  )
+}
+
+export async function watchFileDrops(load: FrameRuntimeLoader): Promise<void> {
+  const runtime = await load()
+  runtime?.Events?.On('numen:files-dropped', ({ data }) => {
+    if (!isFileDrop(data)) return
+    const targets = document.querySelectorAll('[data-file-drop-id]')
+    const target = Array.from(targets).find(
+      (item) => item.getAttribute('data-file-drop-id') === data.target,
+    )
+    target?.dispatchEvent(new CustomEvent('numen:files-dropped', { detail: data }))
+  })
+}
 
 const RUNTIME_PATH = '/wails/runtime.js'
 

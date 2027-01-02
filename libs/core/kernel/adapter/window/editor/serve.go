@@ -55,7 +55,7 @@ type Closer interface {
 
 // Importer copies files dropped onto the window into a folder of the vault.
 type Importer interface {
-	Execute(ctx context.Context, v domain.Vault, into string, paths []string)
+	Execute(ctx context.Context, v domain.Vault, into string, paths []string) []string
 }
 
 // Lifecycle switches, flushes and closes an open window.
@@ -219,10 +219,10 @@ func (o *Installation) Report(index int, notice settings.Notice) {
 // ImportFiles copies files dropped onto the window into a folder of the vault; the
 // root is the empty path.
 // It runs where the drop reached the application, off the page's thread, and
-// returns no value: results go to all listeners.
+// returns the paths that landed directly in the folder.
 // The watcher does not report images or archives, so ImportFiles names what arrived itself.
-func (o *Installation) ImportFiles(ctx context.Context, into string, paths []string) {
-	o.imports.Execute(ctx, o.GetCurrentVault(), into, paths)
+func (o *Installation) ImportFiles(ctx context.Context, into string, paths []string) []string {
+	return o.imports.Execute(ctx, o.GetCurrentVault(), into, paths)
 }
 
 // GetCurrentVault returns the vault displayed in the window.

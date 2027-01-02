@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -22,6 +23,14 @@ import (
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/platform"
 )
+
+func TestEditorDropAcceptsOnlyDeclaredExtensions(t *testing.T) {
+	files := []string{"/tmp/photo.PNG", "/tmp/note.md", "/tmp/other.jpg", "/tmp/dir"}
+	want := []string{"/tmp/photo.PNG", "/tmp/other.jpg"}
+	if got := selectDroppedFiles(files, "png,jpg"); !slices.Equal(got, want) {
+		t.Errorf("the editor drop accepted %v, want %v", got, want)
+	}
+}
 
 func makeTestServices() platform.Installation {
 	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, false)

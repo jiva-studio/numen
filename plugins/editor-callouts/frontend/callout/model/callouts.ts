@@ -117,7 +117,7 @@ function hasFoldedEnd(state: EditorState) {
   return isFoldedEnd
 }
 
-function separateAfterCallout(tr: Transaction) {
+function insertLineAfterCallout(tr: Transaction) {
   if (!tr.docChanged || !tr.isUserEvent('input')) return tr
   const { doc, selection } = tr.startState
   const end = doc.length
@@ -165,6 +165,6 @@ export const calloutState = StateField.define<Callouts>({
     Prec.high(EditorView.decorations.from(field, (state) => state.marks)),
     EditorView.atomicRanges.of((view) => view.state.field(field).hidden),
     EditorState.transactionFilter.of(revealBeforeDelete),
-    EditorState.transactionFilter.of(separateAfterCallout),
+    EditorState.transactionFilter.of(insertLineAfterCallout),
   ],
 })

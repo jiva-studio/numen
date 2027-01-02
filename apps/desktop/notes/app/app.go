@@ -11,8 +11,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
+	"strings"
 
 	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/shell/filedialog"
@@ -355,7 +358,7 @@ func detachTab(
 	})
 	frame.TrackWindow(secWindow)
 	secWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
-		importDroppedFiles(ctx, opened, event)
+		importDroppedFiles(ctx, opened, secWindow, event)
 	})
 	return nil
 }
@@ -367,11 +370,11 @@ func connectWindow(
 	frame.Connect(window, opened, func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, frame, hooks, tab) })
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
-		importDroppedFiles(ctx, opened, event)
+		importDroppedFiles(ctx, opened, window, event)
 	})
 }
 
-func importDroppedFiles(ctx context.Context, opened *editor.Installation, event *application.WindowEvent) {
+func importDroppedFiles(ctx context.Context, opened *editor.Installation, window *application.WebviewWindow, event *application.WindowEvent) {
 	landed := event.Context().DropTargetDetails()
 	if landed == nil {
 		return
@@ -380,7 +383,33 @@ func importDroppedFiles(ctx context.Context, opened *editor.Installation, event 
 	if !marked {
 		return
 	}
-	opened.ImportFiles(ctx, into, event.Context().DroppedFiles())
+	files := event.Context().DroppedFiles()
+	target := landed.Attributes["data-file-drop-id"]
+	if target == "" {
+		opened.ImportFiles(ctx, into, files)
+		return
+	}
+	accepted := selectDroppedFiles(files, landed.Attributes["data-file-drop-extensions"])
+	paths := opened.ImportFiles(ctx, into, accepted)
+	if len(paths) == 0 {
+		return
+	}
+	window.DispatchWailsEvent(&application.CustomEvent{
+		Name: "numen:files-dropped",
+		Data: map[string]any{"target": target, "x": landed.X, "y": landed.Y, "paths": paths},
+	})
+}
+
+func selectDroppedFiles(files []string, extensions string) []string {
+	allowed := strings.Split(extensions, ",")
+	var accepted []string
+	for _, file := range files {
+		ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(file)), ".")
+		if ext != "" && slices.Contains(allowed, ext) {
+			accepted = append(accepted, file)
+		}
+	}
+	return accepted
 }
 
 const droppedInto = "data-file-drop-target"

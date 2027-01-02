@@ -15,18 +15,19 @@ const files: VaultAttachments = {
 }
 
 function createEditor(createBytes: VaultAttachments['createBytes']) {
-  const plugin = createMockPluginContext()
+  const plugin = createMockPluginContext({ target: 'desktop.notes' })
   const host = createMockHostServices({ attachments: { ...files, createBytes } })
   activate(plugin, host)
+  const path = new Compartment()
   const view = new EditorView({
     parent: document.body,
     extensions: [
-      editorNotePath.of('Survey/Day.md'),
+      path.of(editorNotePath.of('Survey/Day.md')),
       plugin.getRegisteredEditorExtensions()[0]?.extension ?? [],
     ],
   })
   onTestFinished(() => view.destroy())
-  return { view, host }
+  return { view, host, path }
 }
 
 function createImage(name: string) {
@@ -78,6 +79,27 @@ it.each([
   paste()
   await vi.waitFor(() => expect(view.state.doc.toString()).toBe(expected))
   expect(createBytes).toHaveBeenCalledWith('Survey/lake.png', new Uint8Array(3))
+})
+
+it('links only the files imported for the current desktop editor', () => {
+  const createBytes = vi.fn()
+  const { view, path } = createEditor(createBytes)
+  const target = view.dom.getAttribute('data-file-drop-id')
+  expect(target).toBeTruthy()
+  expect(view.dom.getAttribute('data-file-drop-target')).toBe('Survey')
+  vi.spyOn(view, 'posAtCoords').mockReturnValue(0)
+  const drop = () =>
+    view.dom.dispatchEvent(
+      new CustomEvent('numen:files-dropped', {
+        detail: { target, x: 10, y: 12, paths: ['Survey/lake view.png', 'Other/file.png'] },
+      }),
+    )
+  drop()
+  expect(view.state.doc.toString()).toBe('![lake view.png](lake%20view.png)')
+  view.dispatch({ effects: path.reconfigure(editorNotePath.of('Other/Day.md')) })
+  drop()
+  expect(view.state.doc.toString()).toBe('![lake view.png](lake%20view.png)')
+  expect(createBytes).not.toHaveBeenCalled()
 })
 
 it('accepts a file drop in the editor before the desktop window handles it', async () => {

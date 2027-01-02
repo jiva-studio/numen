@@ -131,7 +131,7 @@ describe('useMarkdownDocument', () => {
     expect(doc.displayErrorMessage.value).toContain('not been saved')
     doc.onSave()
     expect(state.save).not.toHaveBeenCalled()
-    doc.restoreBody()
+    doc.rejected.restoreBody()
     expect(doc.docContent.value).toBe('Other editor')
     expect(doc.displayErrorMessage.value).toBe('')
     wrapper.unmount()

@@ -64,7 +64,6 @@ function getQuoteDepth(line: Line): number {
   return line.text.slice(0, line.basePos).match(/>/gu)?.length ?? 0
 }
 
-// A display block owns its continuation lines, including list and heading markers.
 function parseDisplayBlock(context: BlockContext, line: Line): boolean {
   const opening = findOpening(context, line)
   if (opening < 0) return false

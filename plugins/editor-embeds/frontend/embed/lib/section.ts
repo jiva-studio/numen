@@ -1,6 +1,6 @@
 import { parser } from '@lezer/markdown'
 
-export interface Section {
+interface Section {
   readonly from: number
   readonly to: number
 }
@@ -19,7 +19,7 @@ function getHeading(source: string, name: string): string {
 }
 
 /** The text below a heading, up to the next heading at its level or above. */
-export function findSection(text: string, title: string): Section | undefined {
+function findSection(text: string, title: string): Section | undefined {
   const root = parser.parse(text).topNode
   let start: number | undefined
   let level = 0
@@ -40,7 +40,7 @@ export function findSection(text: string, title: string): Section | undefined {
   return start === undefined ? undefined : { from: start, to: text.length }
 }
 
-export function replaceSection(text: string, section: Section, body: string): string {
+function replaceSection(text: string, section: Section, body: string): string {
   const before = text.slice(0, section.from)
   const after = text.slice(section.to)
   const opening = before && body && !before.endsWith('\n') ? '\n' : ''

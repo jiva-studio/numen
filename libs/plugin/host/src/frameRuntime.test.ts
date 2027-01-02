@@ -3,10 +3,33 @@ import {
   createFrameRuntimeLoader,
   createWindowFrameControls,
   openExternalUrl,
+  watchFileDrops,
 } from './frameRuntime'
 
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+it('sends imported paths only to the marked drop target', async () => {
+  const first = document.createElement('div')
+  const second = document.createElement('div')
+  first.dataset['fileDropId'] = 'first'
+  second.dataset['fileDropId'] = 'second'
+  document.body.append(first, second)
+  const received = vi.fn()
+  second.addEventListener('numen:files-dropped', received)
+  const on = vi.fn()
+  await watchFileDrops(async () => ({ Events: { On: on } }))
+  try {
+    const handler = on.mock.calls[0]?.[1]
+    handler({ data: { target: 'first', x: 4, y: 8, paths: ['other.png'] } })
+    handler({ data: { target: 'second', x: 4, y: 8, paths: ['lake.png'] } })
+    expect(received).toHaveBeenCalledOnce()
+    expect(received.mock.calls[0]?.[0].detail.paths).toEqual(['lake.png'])
+  } finally {
+    first.remove()
+    second.remove()
+  }
 })
 
 describe('opening an address in the system browser', () => {

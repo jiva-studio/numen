@@ -63,7 +63,7 @@ func TestADropShowsItsTaskWhileItRunsAndPublishesWhatArrivedInTheFolder(t *testi
 	v := vaulttest.NewVault(t, nil)
 	scene := newWritableDropScene()
 
-	scene.importFiles.Execute(t.Context(), v, "", []string{"content://held/2", "content://held/1"})
+	direct := scene.importFiles.Execute(t.Context(), v, "", []string{"content://held/2", "content://held/1"})
 
 	added := scene.tasks.added
 	if len(added) != 1 || added[0].ID != "import-files " || added[0].Title != "task.importFiles" || added[0].Error != "" {
@@ -73,6 +73,9 @@ func TestADropShowsItsTaskWhileItRunsAndPublishesWhatArrivedInTheFolder(t *testi
 		t.Errorf("the tasks removed are %v, want the import taken away", scene.tasks.removed)
 	}
 	want := []string{"Cover.png", "scans"}
+	if !slices.Equal(direct, want) {
+		t.Errorf("the drop returned %v, want %v", direct, want)
+	}
 	if len(scene.changes.published) != 1 || !slices.Equal(scene.changes.published[0].Paths, want) {
 		t.Errorf("the changes published are %+v, want one naming %v", scene.changes.published, want)
 	}

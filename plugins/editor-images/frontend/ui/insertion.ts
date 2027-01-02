@@ -11,6 +11,7 @@ import { saveImage } from '../api/store'
 import { createLink } from '../lib/paths'
 import { t } from '../lib/t'
 import { pickImages, readTransfer } from './transfer'
+import { createNativeDrop } from './nativeDrop'
 
 interface Target {
   readonly note: string
@@ -20,6 +21,7 @@ interface Target {
 }
 
 interface Services {
+  readonly isDesktop: boolean
   readonly files: VaultAttachments
   readonly vaults?: VaultsHost | undefined
   readonly notices: NoticeHost
@@ -34,10 +36,17 @@ class Insertion {
   private readonly pending = new Set<Target>()
   private readonly view: EditorView
   private readonly services: Services
+  private readonly nativeDrop?: ReturnType<typeof createNativeDrop>
 
   constructor(view: EditorView, services: Services) {
     this.view = view
     this.services = services
+    if (services.isDesktop) {
+      this.nativeDrop = createNativeDrop(view, (names, position) => {
+        if (this.canInsert()) this.insertLinks(names.map(createLink), position, position)
+      })
+      this.nativeDrop.update(this.canInsert() ? this.path : '', this.getVault())
+    }
   }
 
   get path(): string {
@@ -62,6 +71,7 @@ class Insertion {
   }
 
   update(update: ViewUpdate): void {
+    this.nativeDrop?.update(this.canInsert() ? this.path : '', this.getVault())
     for (const target of this.pending) {
       if (!this.isCurrent(target)) {
         this.pending.delete(target)
@@ -74,6 +84,7 @@ class Insertion {
 
   destroy(): void {
     this.pending.clear()
+    this.nativeDrop?.dispose()
   }
 
   private async saveFile(source: File, target: Target): Promise<string> {
@@ -103,13 +114,17 @@ class Insertion {
     }
     if (!this.isCurrent(target)) return
     if (hasFailure) this.services.notices.show(t('error.write'), 'error')
+    this.insertLinks(links, target.from, target.to)
+  }
+
+  private insertLinks(links: readonly string[], from: number, to: number) {
     if (!links.length) return
-    const line = this.view.state.doc.lineAt(target.from)
-    const needsBreak = target.from === line.from && target.to < line.to
+    const line = this.view.state.doc.lineAt(from)
+    const needsBreak = from === line.from && to < line.to
     const insert = links.join('\n') + (needsBreak ? '\n' : '')
     this.view.dispatch({
-      changes: { from: target.from, to: target.to, insert },
-      selection: { anchor: target.from + insert.length },
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
       annotations: isolateHistory.of('full'),
       userEvent: 'input.paste',
       scrollIntoView: true,
@@ -186,7 +201,7 @@ export function createInsertion(services: Services) {
         paste(event) {
           return this.editor.transfer(event, event.clipboardData)
         },
-        dragover(event) {
+        dragover: function onDragOver(event) {
           return this.editor.onDragOver(event)
         },
         drop(event) {

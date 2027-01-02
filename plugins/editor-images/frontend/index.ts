@@ -46,6 +46,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
           files: attachments,
           vaults,
           notices: host.ui.notices,
+          isDesktop: plugin.identity.target === 'desktop.notes',
         })
       : undefined
   plugin.register.addEditorExtension?.({

@@ -1,5 +1,6 @@
 export {
   createFrameRuntimeLoader,
+  watchFileDrops,
   createWindowFrameControls,
   openExternalUrl,
   type FrameRuntimeLoader,

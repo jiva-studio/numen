@@ -41,13 +41,13 @@ func NewImportFiles(imports Import, gate WriteGate, tasks windowport.Tasks, chan
 }
 
 // Execute copies the paths into the folder into of the vault, the root being the empty path. It runs where
-// the drop reached the application and returns no value: the outcome is the task, which keeps the failures
-// it names, and the change of the files that landed in the folder. A window showing no vault, a drop of no
+// the drop reached the application and returns the paths that landed in the folder. The task keeps the failures
+// it names. A window showing no vault, a drop of no
 // path and a window that is closing import nothing.
 // The watcher does not report images or archives, so the change names what arrived itself.
-func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, paths []string) {
+func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, paths []string) []string {
 	if len(paths) == 0 || v.ID == "" || !u.gate.BeginWrite() {
-		return
+		return nil
 	}
 	defer u.gate.FinishWrite()
 
@@ -55,18 +55,20 @@ func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, p
 	u.tasks.AddTask(task)
 
 	imported, err := u.imports.Execute(ctx, v, into, paths)
-	if direct := imported.ListDirectChildren(into); len(direct) > 0 {
+	direct := imported.ListDirectChildren(into)
+	if len(direct) > 0 {
 		u.changes.Publish(window.Change{Paths: direct})
 	}
 	if err != nil {
 		task.Error, task.Cause = "task.importFiles.failed", err
 		u.tasks.AddTask(task)
-		return
+		return direct
 	}
 	if text, params := imported.DescribeFailures(); text != "" {
 		task.Error, task.Params, task.Cause = text, params, imported.JoinFailures()
 		u.tasks.AddTask(task)
-		return
+		return direct
 	}
 	u.tasks.RemoveTask(task.ID)
+	return direct
 }
