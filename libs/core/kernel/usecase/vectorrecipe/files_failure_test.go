@@ -30,7 +30,7 @@ func (f *fileFailures) Claim(context.Context, domain.Vault, string) (func() erro
 }
 
 func (f *fileFailures) List(context.Context, domain.Vault, string) ([]domain.FileStat, error) {
-	return []domain.FileStat{{Path: "embeddings/atlas.db"}, {Path: "embeddings/notes.txt"}}, f.listErr
+	return []domain.FileStat{{Path: "embeddings/atlas.db", Size: 1}, {Path: "embeddings/notes.txt"}}, f.listErr
 }
 
 func (f *fileFailures) ListFiles(context.Context, domain.VaultID) ([]vector.FileState, error) {
@@ -78,7 +78,7 @@ func TestFileOperationsHandleStorageFailures(t *testing.T) {
 				t.Errorf("skipped = %v, want none", skipped)
 			}
 			var want error
-			if f.claimErr == errVectorStorage || f.openErr != nil {
+			if errors.Is(f.claimErr, errVectorStorage) || f.openErr != nil {
 				want = errVectorStorage
 			}
 			for operation, err := range map[string]error{
