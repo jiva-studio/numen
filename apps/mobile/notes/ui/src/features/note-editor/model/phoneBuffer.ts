@@ -11,6 +11,12 @@ import { createEntry, getEntryState, shouldSaveOnClose, type Entry } from './pho
 
 type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
+function refreshEntry(entry: Entry): void {
+  if (entry.reader.hasRead.value || entry.note.isReading.value)
+    runInBackground(entry.note.refresh(), reportFailure)
+  else entry.reader.retryRead()
+}
+
 function refreshNotes(
   entries: Map<string, Entry>,
   members: Map<string, Entry>,
@@ -29,9 +35,7 @@ function refreshNotes(
       members.set(`${vault}/${path.value}`, entry)
     }
     if (paths.length === 0 || paths.includes(path.value) || previous !== path.value) {
-      if (entry.reader.hasRead.value || entry.note.isReading.value)
-        runInBackground(entry.note.refresh(), reportFailure)
-      else entry.reader.retryRead()
+      refreshEntry(entry)
     }
   }
 }
