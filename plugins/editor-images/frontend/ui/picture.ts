@@ -1,21 +1,33 @@
 import {
+  getFileName,
   getImageType,
+  isNotePath,
   isWebAddress,
   type EditorRenderer,
   type VaultAttachments,
 } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
 import { resolvePath } from '../lib/paths'
-import { resolveWikiImage } from '../api/wikiImage'
-import { readImage } from '../lib/image'
+import { createImageIndex } from '../api/wikiImage'
+import { readImage, type Image } from '../lib/image'
 import { t } from '../lib/t'
 
 type Refresh = () => void
 
+function getSource(image: Image, note: string, index: ReturnType<typeof createImageIndex>) {
+  const { address, isWiki } = image
+  const path = resolvePath(isWiki && !address.startsWith('.') ? '' : note, address)
+  if (!path.ok) throw new Error(t('error.read'))
+  if (isWiki && !address.includes('/')) {
+    return { key: address, path: () => index.find(note, address) }
+  }
+  return { key: path.value, path: path.value }
+}
+
 function showLocalImage(
   files: VaultAttachments,
-  path: string,
-  target: { picture: HTMLImageElement; signal: AbortSignal },
+  source: { key: string; path: string | (() => Promise<string | undefined>) },
+  target: { picture: HTMLImageElement; signal: AbortSignal; source: string },
   refreshes: Map<string, Set<Refresh>>,
 ) {
   const { picture, signal } = target
@@ -28,6 +40,9 @@ function showLocalImage(
     url = undefined
   }
   const load = async () => {
+    const path = typeof source.path === 'string' ? source.path : await source.path()
+    if (isDisposed || signal.aborted || needsRefresh) return
+    if (!path) throw new Error(t('error.read'))
     const result = await files.readBytes(path)
     if (isDisposed || signal.aborted || needsRefresh) return
     if (!result.ok) throw new Error(t('error.read'))
@@ -57,31 +72,33 @@ function showLocalImage(
         isReading = false
         release()
         picture.removeAttribute('src')
+        picture.alt = target.source
         picture.classList.add('cm-picture-lost')
       },
     )
   }
-  const listeners = refreshes.get(path) ?? new Set<Refresh>()
+  const listeners = refreshes.get(source.key) ?? new Set<Refresh>()
   listeners.add(refresh)
-  refreshes.set(path, listeners)
+  refreshes.set(source.key, listeners)
   refresh()
   return {
     dispose: () => {
       isDisposed = true
       release()
       listeners.delete(refresh)
-      if (!listeners.size) refreshes.delete(path)
+      if (!listeners.size) refreshes.delete(source.key)
     },
   }
 }
 
 export function createPictures(files: VaultAttachments | undefined) {
   const refreshes = new Map<string, Set<Refresh>>()
+  const index = files && createImageIndex(files)
   const renderer: EditorRenderer = {
     node: 'Image',
     display: 'inline',
     canRender: (input) => readImage(input.source).ok,
-    render: async (input, element, signal) => {
+    render: (input, element, signal) => {
       const image = readImage(input.source)
       if (!image.ok) return
       const { address, alt, width } = image.value
@@ -108,18 +125,19 @@ export function createPictures(files: VaultAttachments | undefined) {
         picture.src = address
         return
       }
-      if (!files) throw new Error(t('error.read'))
-      const path = image.value.isWiki
-        ? await resolveWikiImage(files, input.path, address, signal)
-        : resolvePath(input.path, address)
-      if (signal.aborted) return
-      if (!path.ok) throw new Error(t('error.read'))
-      return showLocalImage(files, path.value, { picture, signal }, refreshes)
+      if (!files || !index) throw new Error(t('error.read'))
+      const source = getSource(image.value, input.path, index)
+      return showLocalImage(files, source, { picture, signal, source: input.source }, refreshes)
     },
   }
   const refresh = (paths?: readonly string[]) => {
-    for (const [path, listeners] of refreshes) {
-      if (!paths?.length || paths.includes(path)) {
+    const changed = paths?.filter((path) => !isNotePath(path))
+    if (paths?.length && !changed?.length) return
+    index?.invalidate(changed)
+    const keys = new Set(changed?.flatMap((path) => [path, getFileName(path)]))
+    const refreshAll = !changed?.length || changed.some((path) => !getImageType(path))
+    for (const [key, listeners] of refreshes) {
+      if (refreshAll || keys.has(key)) {
         for (const listener of listeners) listener()
       }
     }

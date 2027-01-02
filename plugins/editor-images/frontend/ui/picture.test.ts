@@ -38,8 +38,38 @@ it('resolves a wiki image in another folder without reading unrelated files', as
   }
   const { element, result } = drawImage(files, '![[lake.png|300]]')
   const handle = await result
-  expect(files.readBytes).toHaveBeenCalledExactlyOnceWith('Images/lake.png')
+  await vi.waitFor(() => expect(files.readBytes).toHaveBeenCalledExactlyOnceWith('Images/lake.png'))
   expect(element.querySelector('img')?.width).toBe(300)
+  handle?.dispose()
+})
+
+it('draws a missing wiki image when it arrives without replacing the widget', async () => {
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => 'blob:ready',
+      revokeObjectURL: vi.fn(),
+    }),
+  )
+  const entries = [
+    { name: 'lake.png', path: 'lake.png', isFolder: false, isNote: false, type: 'file' },
+  ]
+  const list = vi.fn(async () => entries)
+  list.mockResolvedValueOnce([])
+  const files = {
+    list,
+    readBytes: vi.fn(async () => asValue(new Uint8Array([1]))),
+    createBytes: vi.fn(),
+  }
+  const { element, refresh, result } = drawImage(files, '![[lake.png]]')
+  const handle = await result
+  await vi.waitFor(() => expect(element.querySelector('img')?.className).toBe('cm-picture-lost'))
+  refresh(['Survey/Day.md'])
+  expect(list).toHaveBeenCalledTimes(1)
+  refresh(['lake.png'])
+  await vi.waitFor(() => expect(element.querySelector('img')?.src).toBe('blob:ready'))
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(files.readBytes).toHaveBeenCalledExactlyOnceWith('lake.png')
   handle?.dispose()
 })
 

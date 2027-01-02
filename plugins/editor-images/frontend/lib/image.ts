@@ -1,6 +1,6 @@
 import { parser, Table } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
-import { asFailure, asValue, getWikiImagePath, type Result } from '@numen/plugin-sdk'
+import { asFailure, asValue, getImageType, type Result } from '@numen/plugin-sdk'
 import { resolvePath } from './paths'
 
 const markdown = parser.configure(Table)
@@ -18,6 +18,12 @@ export interface Image {
   readonly alt: string
   readonly width?: number
   readonly isWiki?: boolean
+}
+
+function getWikiImagePath(source: string): string | undefined {
+  const match = /^!?\[\[([^\][\n]+)\]\]$/u.exec(source)
+  const path = match?.[1]?.split(/[|#]/u)[0]?.trim()
+  return path && getImageType(path) ? path : undefined
 }
 
 function readWikiImage(source: string): Result<Image, 'invalid'> {

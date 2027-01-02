@@ -22,9 +22,3 @@ export function getImageType(path: string): string | undefined {
 export function getImageExtension(type: string): string | undefined {
   return [...imageTypes].find(([, mime]) => mime === type)?.[0]
 }
-
-export function getWikiImagePath(source: string): string | undefined {
-  const match = /^!?\[\[([^\][\n]+)\]\]$/u.exec(source)
-  const path = match?.[1]?.split(/[|#]/u)[0]?.trim()
-  return path && getImageType(path) ? path : undefined
-}

@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view'
 import {
   editorNotePath,
-  getWikiImagePath,
+  getImageType,
   type EditorWidget,
   type HostServices,
 } from '@numen/plugin-sdk'
@@ -10,20 +10,25 @@ import { EmbeddedNote } from './model/widget'
 
 const syntax = /^!\[\[([^\][\n]+)\]\]$/u
 
+function readTarget(source: string) {
+  const text = source.slice(3, -2)
+  const alias = text.indexOf('|')
+  const target = alias < 0 ? text : text.slice(0, alias)
+  const separator = target.indexOf('#')
+  const name = separator < 0 ? target : target.slice(0, separator)
+  const section = separator < 0 ? '' : target.slice(separator + 1).trim()
+  return { name: name.trim(), section }
+}
+
 export function createEmbed(host: HostServices): EditorWidget {
   return {
     node: 'Image',
     display: 'block',
-    canRender: (input) => syntax.test(input.source) && !getWikiImagePath(input.source),
+    canRender: (input) => syntax.test(input.source) && !getImageType(readTarget(input.source).name),
     create: (state, node) => {
-      const text = state.sliceDoc(node.from + 3, node.to - 2)
-      const alias = text.indexOf('|')
-      const target = alias < 0 ? text : text.slice(0, alias)
-      const separator = target.indexOf('#')
-      const name = separator < 0 ? target : target.slice(0, separator)
-      const section = separator < 0 ? '' : target.slice(separator + 1).trim()
+      const target = readTarget(state.sliceDoc(node.from, node.to))
       const chain = [...state.facet(ancestors), state.facet(editorNotePath)]
-      return new EmbeddedNote(host, { name: name.trim(), section, chain }, state.readOnly)
+      return new EmbeddedNote(host, { ...target, chain }, state.readOnly)
     },
   }
 }
