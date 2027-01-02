@@ -115,7 +115,10 @@ func TestContentOperationsRespectCancellation(t *testing.T) {
 	_, putErr := objects.PutContent(ctx, []byte("new"))
 	_, readErr := objects.ReadContent(ctx, hash)
 	_, listErr := objects.ListContents(ctx)
-	_, sizeErr := objects.GetContentSize(ctx, hash)
+	size, sizeErr := objects.GetContentSize(ctx, hash)
+	if size != 0 {
+		t.Errorf("size after cancellation = %d, want zero", size)
+	}
 	removeErr := objects.RemoveContent(ctx, hash)
 	lockErr := objects.RunLocked(ctx, func() error {
 		t.Error("ran under a canceled context")
@@ -151,9 +154,25 @@ func TestEqualContentIsStoredOnce(t *testing.T) {
 	dir := t.TempDir()
 	objects := historyobjects.New(dir, testsupport.NewClock())
 
-	for range 3 {
-		if _, err := objects.PutContent(t.Context(), []byte(heat)); err != nil {
+	hash, err := objects.PutContent(t.Context(), []byte(heat))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := getObjectPath(dir, hash)
+	first, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got, err := objects.PutContent(t.Context(), []byte(heat)); err != nil || got != hash {
+			t.Fatalf("repeat write = %q, %v, want %q", got, err, hash)
+		}
+		last, err := os.Stat(path)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if !os.SameFile(first, last) {
+			t.Error("writing identical content replaced the original file")
 		}
 	}
 	if _, err := objects.PutContent(t.Context(), []byte("# Cold\n")); err != nil {
@@ -180,10 +199,11 @@ func TestShortContentNamesDoNotSelectAnObjectFolder(t *testing.T) {
 	objects := historyobjects.New(dir, testsupport.NewClock())
 	ctx := t.Context()
 	folder := filepath.Join(dir, "objects", "ab")
-	if err := os.MkdirAll(folder, 0o755); err != nil {
+	path := filepath.Join(folder, "c")
+	if err := os.MkdirAll(filepath.Join(path, "child"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"", "a", "ab", "abc"} {
+	for _, name := range []string{"", "a", "ab"} {
 		if _, err := objects.ReadContent(ctx, name); !errors.Is(err, historydomain.ErrContentNotKept) {
 			t.Errorf("read %q: %v, want missing content", name, err)
 		}
@@ -194,8 +214,20 @@ func TestShortContentNamesDoNotSelectAnObjectFolder(t *testing.T) {
 			t.Errorf("remove %q: %v", name, err)
 		}
 	}
-	if _, err := os.Stat(folder); err != nil {
-		t.Errorf("object folder after removals: %v", err)
+	_, readErr := objects.ReadContent(ctx, "abc")
+	for name, err := range map[string]error{"read": readErr, "remove": objects.RemoveContent(ctx, "abc")} {
+		if cause, ok := errors.AsType[*fs.PathError](err); !ok || cause.Path != path {
+			t.Errorf("%s abc = %v, want a filesystem error for %s", name, err, path)
+		}
+	}
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if size, err := objects.GetContentSize(ctx, "abc"); err != nil || size != 3 {
+		t.Errorf("size of abc = %d, %v, want 3", size, err)
 	}
 }
 
@@ -208,12 +240,8 @@ func TestContentOperationsPropagateFilesystemErrors(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(path, "child"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := objects.ReadContent(ctx, hash); err == nil || errors.Is(err, historydomain.ErrContentNotKept) {
-		t.Errorf("read a directory: %v, want a filesystem error", err)
-	}
-	if err := objects.RemoveContent(ctx, hash); err == nil {
-		t.Error("removed a nonempty directory")
-	}
+	_, readErr := objects.ReadContent(ctx, hash)
+	removeErr := objects.RemoveContent(ctx, hash)
 	blocked := filepath.Join(dir, "blocked")
 	if err := os.WriteFile(blocked, []byte("file"), 0o600); err != nil {
 		t.Fatal(err)
@@ -221,11 +249,16 @@ func TestContentOperationsPropagateFilesystemErrors(t *testing.T) {
 	objects = historyobjects.New(blocked, testsupport.NewClock())
 	_, putErr := objects.PutContent(ctx, []byte(heat))
 	_, listErr := objects.ListContents(ctx)
-	_, sizeErr := objects.GetContentSize(ctx, hash)
+	size, sizeErr := objects.GetContentSize(ctx, hash)
+	if size != 0 {
+		t.Errorf("size on filesystem error = %d, want zero", size)
+	}
 	lockErr := objects.RunLocked(ctx, func() error { return nil })
-	for name, err := range map[string]error{"put": putErr, "list": listErr, "size": sizeErr, "lock": lockErr} {
-		if err == nil {
-			t.Errorf("%s: expected a failure with a regular file at the history folder", name)
+	for name, err := range map[string]error{
+		"read": readErr, "remove": removeErr, "put": putErr, "list": listErr, "size": sizeErr, "lock": lockErr,
+	} {
+		if _, ok := errors.AsType[*fs.PathError](err); !ok {
+			t.Errorf("%s = %v, want a filesystem error", name, err)
 		}
 	}
 }
@@ -242,14 +275,17 @@ func TestTornContentReadsAsNotStored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, whole[:len(whole)/2], 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = objects.ReadContent(t.Context(), hash)
-
-	if !errors.Is(err, historydomain.ErrContentNotKept) {
-		t.Errorf("reading a torn content file returned %v", err)
+	badChecksum := bytes.Clone(whole)
+	badChecksum[len(badChecksum)-8] ^= 1
+	for name, raw := range map[string][]byte{
+		"truncated": whole[:len(whole)/2], "invalid header": []byte("invalid header"), "invalid checksum": badChecksum,
+	} {
+		if err := os.WriteFile(path, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := objects.ReadContent(t.Context(), hash); !errors.Is(err, historydomain.ErrContentNotKept) {
+			t.Errorf("read %s content = %v, want ErrContentNotKept", name, err)
+		}
 	}
 }
 
