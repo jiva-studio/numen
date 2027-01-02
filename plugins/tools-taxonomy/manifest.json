@@ -8,6 +8,14 @@
   "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [{ "event": "onFilesChanged:text/markdown" }],
   "contributes": {
+    "help": [
+      {
+        "id": "tags",
+        "title": "Tags",
+        "description": "Tags in the frontmatter, nested tags, setting and deleting them, finding notes by tag",
+        "file": "help/tags.md"
+      }
+    ],
     "category": "tools",
     "commands": [
       { "id": "tags.set", "title": "command.tags.set", "icon": "tag", "when": "target.isNote" },

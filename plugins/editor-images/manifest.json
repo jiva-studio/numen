@@ -7,6 +7,14 @@
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "images",
+        "title": "Images and pictures in notes",
+        "description": "Image syntax, width, where the file is found, file types, adding and finding unused images",
+        "file": "help/images.md"
+      }
+    ],
     "commands": [
       {
         "id": "image.insert",

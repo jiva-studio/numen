@@ -6,6 +6,14 @@
   "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "templates",
+        "title": "Templates for new notes",
+        "description": "Where templates are, the {{ }} language, questions, dates, text functions and limits",
+        "file": "help/templates.md"
+      }
+    ],
     "category": "tools",
     "feature": "plugin.feature",
     "commands": [

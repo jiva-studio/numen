@@ -7,6 +7,14 @@
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "tasks",
+        "title": "Tasks and todos: checkboxes, due dates, priority",
+        "description": "Task line format with due:, pri:, +project and @context; ticking, search functions and limits",
+        "file": "help/tasks.md"
+      }
+    ],
     "category": "views",
     "icon": "list-todo",
     "feature": "plugin.feature",
