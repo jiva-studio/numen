@@ -1,6 +1,7 @@
 package vaultwriter_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -128,6 +129,38 @@ func TestImport_KeepsAPathCreatedDuringTheImportAndRefuses(t *testing.T) {
 	}
 	if got := readFile(t, path); got != "made by the person" {
 		t.Errorf("file = %q, want the file of the person", got)
+	}
+}
+
+func TestImportAndReplaceRejectCancellationAndInvalidTargets(t *testing.T) {
+	writer, root := openWriter(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := writer.Import(ctx, "new.pdf", strings.NewReader("new")); !errors.Is(err, context.Canceled) {
+		t.Errorf("import: %v, want cancellation", err)
+	}
+	if err := writer.Replace(ctx, "new.pdf", strings.NewReader("new"), domain.FileStat{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("replace: %v, want cancellation", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "new.pdf")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("file after cancellation: %v, want no file", err)
+	}
+	for _, path := range []string{"../outside", "folder"} {
+		if err := writer.Replace(t.Context(), path, strings.NewReader("new"), domain.FileStat{}); err == nil {
+			t.Errorf("replaced %q", path)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(root, "folder"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Replace(t.Context(), "folder", strings.NewReader("new"), domain.FileStat{}); err == nil {
+		t.Error("replaced a directory")
+	}
+	if err := writer.Import(t.Context(), "folder", strings.NewReader("new")); !errors.Is(err, vault.ErrAlreadyExists) {
+		t.Errorf("import over a directory: %v, want ErrAlreadyExists", err)
+	}
+	if err := writer.Import(t.Context(), "../outside", strings.NewReader("new")); !errors.Is(err, vault.ErrOutside) {
+		t.Errorf("import outside the vault: %v, want ErrOutside", err)
 	}
 }
 
