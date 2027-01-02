@@ -17,6 +17,11 @@ function refreshEntry(entry: Entry): void {
   else entry.reader.retryRead()
 }
 
+function canFollowChanges(entry: Entry, members: Map<string, Entry>, key: string): boolean {
+  // A detached draft belongs to the deleted note. Renames at this path apply to its replacement.
+  return !entry.status.isMissing.value || members.get(key) === entry
+}
+
 function refreshNotes(
   entries: Map<string, Entry>,
   members: Map<string, Entry>,
@@ -29,8 +34,7 @@ function refreshNotes(
     const path = entry.target.path
     const previous = path.value
     const key = `${vault}/${previous}`
-    // A detached draft belongs to the deleted note. Renames at this path apply to its replacement.
-    if (entry.status.isMissing.value && members.get(key) !== entry) continue
+    if (!canFollowChanges(entry, members, key)) continue
     followRenames({ paths, renamed: event.renamed }, [path])
     if (previous !== path.value && members.get(key) === entry) {
       members.delete(key)
