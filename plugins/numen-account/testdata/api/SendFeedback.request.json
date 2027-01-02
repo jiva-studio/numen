@@ -1,0 +1,12 @@
+{
+  "id": "4f1c2a90-7d53-4e0b-9a37-52c6b8e1d704",
+  "topic": "chat",
+  "rating": "down",
+  "comment": "The date is wrong.",
+  "question": "When is the beta due?",
+  "reply": "On 3 March.",
+  "model": "example/heron",
+  "platform": "android",
+  "appVersion": "1.4.0",
+  "conversation": "User:\nWhen is the beta due?\n\nNumen:\nOn 3 March."
+}

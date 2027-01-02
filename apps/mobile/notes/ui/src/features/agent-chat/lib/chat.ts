@@ -76,8 +76,12 @@ export type ReadRunReplies = (
   since: number,
 ) => Promise<RunReplies>
 
-/** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
+/**
+ * One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for, and
+ * `replyText`, the words of the agent without the line of a failure, once it is finished, saved and has words.
+ */
 export interface ChatTurn extends Reply {
+  readonly replyText?: string
   readonly isMine: boolean
   readonly hasSaveError?: true
   readonly messageId?: string

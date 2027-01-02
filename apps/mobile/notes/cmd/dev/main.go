@@ -26,6 +26,12 @@ import (
 
 const defaultOrigin = "http://localhost:5173"
 
+// The feedback of the dev core goes to a local server, never to the production one.
+const (
+	feedbackVariable = "NUMEN_FEEDBACK_SERVER"
+	devFeedback      = "http://127.0.0.1:8788"
+)
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
@@ -51,6 +57,7 @@ type servingLine struct {
 	PrivacyURL         string `json:"privacyUrl"`
 	ComputePrivacyURL  string `json:"computePrivacyUrl"`
 	SubscriptionsURL   string `json:"subscriptionsUrl"`
+	AppVersion         string `json:"appVersion"`
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -62,6 +69,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if _, err := os.Stat(opts.settings); err != nil {
 		writeMissingSettings(stderr, opts.settings, err)
 		return 2
+	}
+	if os.Getenv(feedbackVariable) == "" {
+		if err := os.Setenv(feedbackVariable, devFeedback); err != nil {
+			writeLine(stderr, "dev:", err)
+			return 1
+		}
 	}
 	hostname, err := os.Hostname()
 	if err != nil {
@@ -94,7 +107,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		SyncService: core.GetServiceName("sync"), AccountService: core.GetServiceName("account"), ComputeService: core.GetServiceName("compute"),
 		ChatHistoryService: core.GetServiceName("chatHistory"),
 		TermsURL:           core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"), ComputePrivacyURL: core.GetLegalURL("computePrivacy"),
-		SubscriptionsURL: core.GetSubscriptionsURL(),
+		SubscriptionsURL: core.GetSubscriptionsURL(), AppVersion: "dev",
 	})
 	if err == nil {
 		_, err = fmt.Fprintf(stdout, "%s\n", line)

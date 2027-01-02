@@ -3,12 +3,14 @@
  * A chat with the agent, opened over the views: its title at the top, and its turns, which scroll under the title, the
  * latest last. While the agent answers in this chat, its reply grows under the turns, with the step it runs now under the reply. A tap
  * on Undo is emitted as `undo` with the run of the reply. The turns end above the foot of the screen, which is
- * `footHeight` pixels high.
+ * `footHeight` pixels high. A tap on an icon under a reply is emitted as `reply-icon` with the turn.
  * Scrolled near an end of the turns with more of the chat past it, the page emits `earlier` or `later`.
  */
 import { shallowRef, useTemplateRef, watch } from 'vue'
 import { Spinner, useWholeViewport } from '@numen/ui'
 import { t } from '@/shared/lib/t'
+import type { ChatTurn as Turn } from '../../lib/chat'
+import type { ReplyIcon } from '../../lib/replyIcons'
 import type { ChatPageProps } from './ChatPage.types'
 import { useEdgeLoading } from '../../model/useEdgeLoading'
 import { useEndScroll } from '../../model/useEndScroll'
@@ -19,6 +21,7 @@ const props = withDefaults(defineProps<ChatPageProps>(), {
   live: null,
   footHeight: 0,
   notePaths: () => new Map(),
+  marks: () => new Map(),
 })
 
 /* --------------------------------- Events --------------------------------- */
@@ -28,6 +31,7 @@ const emit = defineEmits<{
   earlier: []
   later: []
   undo: [run: string]
+  'reply-icon': [icon: ReplyIcon, turn: Turn]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -99,8 +103,10 @@ function onUndo(run: string | undefined): void {
         :turn="turn"
         :files="files"
         :note-paths="notePaths"
+        :marks="marks.get(turn.messageId ?? '')"
         @open="onOpen"
         @follow-chat="emit('follow-chat', $event)"
+        @reply-icon="emit('reply-icon', $event, turn)"
         @undo="onUndo(turn.run)"
       />
       <ChatTurn

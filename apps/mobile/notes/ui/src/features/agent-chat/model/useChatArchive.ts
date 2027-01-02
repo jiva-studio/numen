@@ -14,6 +14,11 @@ type MessageWindow = Pick<OpenPage, 'hasEarlier' | 'hasLater'> & { readonly chat
 const PAGE_SIZE = 20
 const MAX_MESSAGES = PAGE_SIZE * 3
 
+/** What the agent wrote in a finished reply, nothing for a message of the person. */
+function getReplyWords({ role, status, text }: chathistory.SavedMessage): Pick<ChatTurn, 'replyText'> {
+  return role === 'assistant' && status !== 'pending' && text ? { replyText: text } : {}
+}
+
 function readTurn(message: chathistory.SavedMessage, previous: readonly ChatTurn[]): ChatTurn {
   const local = previous.find((turn) => turn.messageId === message.messageId)
   const text =
@@ -26,6 +31,7 @@ function readTurn(message: chathistory.SavedMessage, previous: readonly ChatTurn
     messageId: message.messageId,
     text,
     ...(interruption ? { interruption } : {}),
+    ...getReplyWords(message),
   }
 }
 

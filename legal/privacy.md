@@ -1,12 +1,13 @@
 ---
 title: Privacy Policy
-updated: 30 December 2026
+updated: 2 January 2027
 ---
 
 ## Summary
 
 - The Numen application stores your notes on your device and sends no telemetry to us. It sends nothing to a service until you use a feature of that service, with the exceptions of clauses 2.3 and 2.3.1: on a phone with an Identity, it asks Numen Compute how much of your allowance is used, and on Android the Play Billing library sends diagnostics to Google.
 - The first use of Numen Sync or Numen Compute creates an Identity on your device, which replaces an account with a name and a password. Our account server holds its public key and the list of its devices. It deletes an Identity that holds nothing but its sign-ins 30 days after its last use, and any other Identity 12 months after its last use or after the end of its last paid period, whichever is later.
+- On a phone, you can send us feedback on a reply of the Numen agent. Nothing is sent before you tap Send. We delete it after 90 days.
 - This website uses no analytics, no advertising and no cookies.
 
 ## 1. Controller
@@ -15,7 +16,7 @@ updated: 30 December 2026
 
 ## 2. The Numen application
 
-**2.1** The application keeps your notes and settings on your device and does not send them to us.
+**2.1** The application keeps your notes and settings on your device and does not send them to us, except the text you choose to send as feedback (clause 2.6).
 
 **2.2** A feature that connects to a service sends data to that service when you use it, as described in the documents of that service. For Numen Sync, see the [Privacy Policy of Numen Sync](/sync/privacy). For Numen Compute, see the [Privacy Policy of Numen Compute](/compute/privacy).
 
@@ -34,8 +35,17 @@ updated: 30 December 2026
 - **Numen Compute**: the sound of dictation and the recordings you transcribe, in the cases of clause 2.3.2, the messages to the Numen agent with the text of the notes it reads, and, once you turn on search by meaning, the text of your notes to index and your search queries. Numen Compute returns the result and keeps none of them. See the [Privacy Policy of Numen Compute](/compute/privacy).
 - **Numen Sync**: the files of the vaults you choose to sync, encrypted on your device so that we cannot read them. See the [Privacy Policy of Numen Sync](/sync/privacy).
 - **The account server**: the public key of your Identity and the keys of your devices, as clause 3 describes.
+- **Feedback**: what clause 2.6 lists, each time you tap Send.
 
 Search by meaning is off on the phone until you turn it on. The Numen agent uses Numen Compute unless you choose another connection. Dictation and Transcribe use it in the cases of clause 2.3.2.
+
+**2.6** On a phone, you can rate a reply of the Numen agent and send the rating to us as feedback. The application shows what it will send and sends nothing before you tap Send.
+
+**2.6.1** Feedback holds your rating, your comment if you write one, your question, the reply, the name of the model, the platform (Android or iOS) and the version of the application. If you tick “Add the whole conversation”, it also holds the messages of that conversation. Replies and conversations can contain text of your notes. The box is not ticked until you tick it.
+
+**2.6.2** Feedback holds no name, no email address and no Identity, unless you write one in the text. Purpose: finding and fixing bad replies of the agent, and acting on reports of harmful ones. Basis: our legitimate interest in improving the application and keeping it safe. Amazon Web Services stores feedback for us, as our processor, in the United States. The safeguards for this transfer are those of clause 6.2 of the [Privacy Policy of Numen Sync](/sync/privacy).
+
+**2.6.3** We delete each item of feedback automatically 90 days after we receive it, and keep no backup of it.
 
 ## 3. The Identity and the account server
 
@@ -61,7 +71,7 @@ Search by meaning is off on the phone until you turn it on. The Numen agent uses
 
 **5.1** You have the right to ask us whether we process personal data about you, and the right of access, rectification, erasure, restriction, objection and data portability. You may also lodge a complaint with a supervisory authority, in particular the one in the country where you live or the Commissioner for Information of Public Importance and Personal Data Protection of the Republic of Serbia. Write to [{{seller.email}}](mailto:{{seller.email}}).
 
-**5.2** We hold no name or email address of an Identity, so we can act on a request about the data of an Identity only if you show that you control its key.
+**5.2** We hold no name or email address of an Identity, so we can act on a request about the data of an Identity only if you show that you control its key. We cannot tell which feedback came from you, so we cannot find or delete a single item on request; it is deleted after 90 days (clause 2.6.3).
 
 ## 6. Changes
 

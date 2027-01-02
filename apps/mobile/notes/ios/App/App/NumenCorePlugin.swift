@@ -15,6 +15,7 @@ final class NumenCorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "closeAudio", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkScreenLock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareText", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copyText", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copySensitiveText", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openFile", returnType: CAPPluginReturnPromise),
     ]
@@ -127,6 +128,15 @@ final class NumenCorePlugin: CAPPlugin, CAPBridgedPlugin {
             sheet.popoverPresentationController?.sourceView = view
             sheet.popoverPresentationController?.sourceRect = Self.getMenuAnchor(in: view)
             controller.present(sheet, animated: true)
+            call.resolve()
+        }
+    }
+
+    /// Copies the text to the clipboard.
+    @objc func copyText(_ call: CAPPluginCall) {
+        let text = call.getString("text", "")
+        DispatchQueue.main.async {
+            UIPasteboard.general.string = text
             call.resolve()
         }
     }

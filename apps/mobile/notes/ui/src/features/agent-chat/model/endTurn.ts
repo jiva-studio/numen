@@ -42,7 +42,7 @@ export function createTurnEnd(
     const reply = shown.ok ? shown.value : { text: shown.error, failure: shown.error }
     const result = withSaveError(reply, saved)
     if (isAtEnd(chatId)) {
-      saveTurn(chatId, text, getReplyTurn(result, writer.answerId, saved))
+      saveTurn(chatId, text, getReplyTurn(result, writer.answerId, saved, getAgentWords(answered, writer.getText())))
     }
     answer.settle(chatId, run, result)
     tasks.release(chatId, run)
@@ -57,4 +57,9 @@ export function createTurnEnd(
   }
 
   return { saveTurn, finish, reject }
+}
+
+/** Returns what the agent wrote: the whole answer, or the part that came before it failed. */
+function getAgentWords(answered: Result<Reply, string>, partial: string): string {
+  return answered.ok && !answered.value.failure ? answered.value.text : partial
 }

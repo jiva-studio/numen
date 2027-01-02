@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/feedback"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/relay"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/subscription"
@@ -76,6 +77,11 @@ type StorePurchases interface {
 	ReportStorePurchase(ctx context.Context, store subscription.Store, purchaseToken string) (subscription.State, error)
 	// RestoreStorePurchase moves the subscription of the purchase to the account, also from another one.
 	RestoreStorePurchase(ctx context.Context, store subscription.Store, purchaseToken string) (subscription.State, error)
+}
+
+// FeedbackServer takes what a person sends about the app.
+type FeedbackServer interface {
+	SendFeedback(ctx context.Context, item feedback.Item) error
 }
 
 // Choices are the accounts whose person chose on this device to use the account server: they opened the plans, paid,

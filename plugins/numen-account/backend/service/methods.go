@@ -1,10 +1,14 @@
 package service
 
 import (
+	"context"
+
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/backupwire"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/errorwire"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/feedbackwire"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/subscriptionwire"
 )
 
@@ -31,4 +35,15 @@ func mountMethods(service *server.API, r *runtime) {
 	backup := func(b *Backend) *backupwire.Backup { return b.Backup }
 	mountCall(service, r, api.MethodGetBackup, backup, (*backupwire.Backup).GetBackup)
 	mountCall(service, r, api.MethodMarkBackedUp, backup, (*backupwire.Backup).MarkBackedUp)
+}
+
+// mountFeedback registers the method that needs neither the account server nor an identity.
+func mountFeedback(service *server.API, failures *errorwire.Failures, feedback *feedbackwire.Feedback) {
+	server.Handle(service, api.MethodSendFeedback, func(ctx context.Context, request api.SendFeedbackRequest) (api.SendFeedbackResponse, error) {
+		answer, err := feedback.SendFeedback(ctx, request)
+		if err != nil {
+			return api.SendFeedbackResponse{}, failures.DescribeAs(ctx, api.MethodSendFeedback, err, "error.feedbackFailed")
+		}
+		return answer, nil
+	})
 }

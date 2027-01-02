@@ -7,9 +7,11 @@ export { createChatSettingsApi, type ChatSettingsApi, type VaultChats } from './
 export type ChatHistoryApi = chathistory.ChatHistoryApi
 export { getChatMatches, type ChatDay, type ChatListRow } from './lib/chatList'
 export type ChatArchive = ReturnType<typeof useChatArchive>
-export type { Agent, AgentScreenContext, Chat } from './lib/chat'
+export type { Agent, AgentScreenContext, Chat, ChatTurn } from './lib/chat'
+export type { ReplyIcon, ReplyMarks } from './lib/replyIcons'
 export { readReplyDestination, type ChatTarget } from './lib/replyLinks'
 export { createAgentModel } from './model/createAgentModel'
+export { readConversation, readReply } from './model/readConversation'
 export { useChatDays } from './model/useChatDays'
 export { useChatSubscription } from './model/useChatSubscription'
 export { useChats } from './model/useChats'

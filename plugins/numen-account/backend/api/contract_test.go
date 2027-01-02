@@ -52,6 +52,9 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodGetOrCreateIdentity: {
 			CreateRequest: func() any { return &api.GetOrCreateIdentityRequest{} }, CreateResponse: func() any { return &api.GetOrCreateIdentityResponse{} },
 		},
+		api.MethodSendFeedback: {
+			CreateRequest: func() any { return &api.SendFeedbackRequest{} }, CreateResponse: func() any { return &api.SendFeedbackResponse{} },
+		},
 	}
 }
 

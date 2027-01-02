@@ -4,11 +4,12 @@ import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import type { Vault } from '@/entities/vault'
 import { useAiPermission } from '@/features/ai-permission'
 import { ChatActions, ChatPage, useNotePaths } from '@/features/agent-chat'
+import { FeedbackSheet } from '@/features/feedback'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
 import { t } from '@/shared/lib/t'
-import { findPageFile, getAgentScreen, getFootPage, getPlace } from '../../lib/home'
+import { findPageFile, getAgentScreen, getFootPage, getPageChatId, getPlace } from '../../lib/home'
 import { useChatPage } from '../../model/useChatPage'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
@@ -17,6 +18,7 @@ import { useHomePlugins } from '../../model/useHomePlugins'
 import { useNavigationStack, useSettingsStack } from '../../model/useNavigationStack'
 import { useNotice } from '../../model/useNotice'
 import { useRecordingPage } from '../../model/useRecordingPage'
+import { useReplyFeedback } from '../../model/useReplyFeedback'
 import { useVaultListProblems } from '../../model/useVaultListProblems'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
@@ -88,6 +90,7 @@ const { goBack } = items.note.leaving
 const settingsStack = useSettingsStack(pages.stack, goBack)
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = useChatPage(talk, pages.shown)
+const { marks, feedback, onReplyIcon } = useReplyFeedback(props, () => getPageChatId(pages.stack.top.value), notice.show)
 const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.isEditing.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -156,10 +159,11 @@ function onOpenSettings(page = 'root'): void {
       <ChatPage
         v-else-if="chat"
         :key="chat.chat.id"
-        v-bind="chat"
+        v-bind="{ ...chat, marks }"
         :files="items.files.value"
         :note-paths="notePaths"
         :foot-height="footHeight"
+        @reply-icon="onReplyIcon"
         @open="openItem"
         @follow-chat="agentTalk.follow($event, items.files.value)"
         @target="agentTalk.openTarget"
@@ -233,6 +237,7 @@ function onOpenSettings(page = 'root'): void {
     @close="agentTalk.list.value.sheets.row = undefined"
     @failure="notice.show"
   />
+  <FeedbackSheet v-if="feedback.form.value" :form="feedback.form.value" @close="feedback.close" />
   <AlertToast
     :title="notice.failure.value?.title ?? ''"
     :text="notice.failure.value?.reason"

@@ -62,6 +62,7 @@ async function openChat(archive: chathistorytest.MemoryArchive, chatAgent: Agent
       identity: phone.identity,
       watchVault: phone.watch,
       agent: {
+        ...agent,
         ...chatAgent,
         createChatHistory: () => archive,
         permission: phone.aiPermission,

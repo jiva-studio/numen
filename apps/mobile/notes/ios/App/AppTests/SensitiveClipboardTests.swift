@@ -16,6 +16,15 @@ final class SensitiveClipboardTests: XCTestCase {
         XCTAssertEqual(UIPasteboard.general.string, "anemone birch clover")
     }
 
+    func testAnOrdinaryTextIsOnTheClipboardOfThePhone() async throws {
+        defer { UIPasteboard.general.items = [] }
+
+        let answer = try await NumenCorePlugin().answer(to: "copyText", ["text": "Peas go out in March."])
+
+        XCTAssertEqual(answer, .resolved)
+        XCTAssertEqual(UIPasteboard.general.string, "Peas go out in March.")
+    }
+
     func testTheTextStaysOnThisDeviceAndExpiresAfterAMinute() async throws {
         var copies: [(items: [[String: Any]], options: [UIPasteboard.OptionsKey: Any])] = []
         let plugin = NumenCorePlugin()

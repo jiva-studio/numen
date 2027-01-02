@@ -18,6 +18,7 @@ interface DevCore {
   readonly privacyUrl: string
   readonly computePrivacyUrl: string
   readonly subscriptionsUrl: string
+  readonly appVersion: string
 }
 
 function createNotRunningError(cause?: unknown): Error {
@@ -37,6 +38,7 @@ const TEXTS = [
   'privacyUrl',
   'computePrivacyUrl',
   'subscriptionsUrl',
+  'appVersion',
 ] as const satisfies readonly (keyof DevCore)[]
 
 function isDevCore(value: unknown): value is DevCore {
@@ -81,6 +83,7 @@ export function createDevNumenCore(
     start: () => answer(() => readDevCore(coreLine)),
     checkScreenLock: () => answer(() => undefined),
     shareText: ({ text }) => clipboard.writeText(text),
+    copyText: ({ text }) => clipboard.writeText(text),
     copySensitiveText: ({ text }) => clipboard.writeText(text),
     moveToBackground: () => answer(() => undefined),
     setDarkMode: () => answer(() => undefined),

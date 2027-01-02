@@ -2,15 +2,16 @@
 /**
  * One turn of a chat: the person's message in a bubble, or the agent's reply as Markdown. A reply that did
  * something lists the notes it changed. Undo is under a reply while its changes can be undone, after the line that
- * says how an undo of it went.
+ * says how an undo of it went. A finished reply with words ends with the icons that copy and rate it.
  */
 import { computed } from 'vue'
 import { Prose } from '@numen/ui'
-import { MessageBubble, ReplyText } from '@numen/mobile-ui'
+import { IconActions, MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import { t } from '@/shared/lib/t'
 import { getActionButtons } from '../../lib/actionButtons'
 import { getNoteName, getReplyActions, getReplyChanges, type ChatTurn } from '../../lib/chat'
+import { getReplyIcons, type ReplyIcon, type ReplyMarks } from '../../lib/replyIcons'
 import {
   getReplyLinkPieces,
   getUnresolvedReplyLinks,
@@ -24,14 +25,21 @@ const props = defineProps<{
   files: readonly VaultFile[]
   notePaths?: ReadonlyMap<string, string>
   isArriving?: boolean
+  marks?: ReplyMarks | undefined
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; 'follow-chat': [href: string]; undo: [] }>()
+const emit = defineEmits<{
+  open: [path: string]
+  'follow-chat': [href: string]
+  undo: []
+  'reply-icon': [icon: ReplyIcon]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const links = computed(() => getReplyLinkPieces(props.turn.text, props.files, props.notePaths))
 const unresolved = computed(() => getUnresolvedReplyLinks(links.value))
+const icons = computed(() => (props.turn.replyText ? getReplyIcons(props.marks) : []))
 const buttons = computed(() => getActionButtons(getReplyActions(props.turn)))
 const changes = computed(() =>
   getReplyChanges(props.turn).map(({ path, isDeleted = false }) => ({
@@ -62,6 +70,11 @@ function onAct(id: string): void {
   if (id === 'undo') emit('undo')
 }
 
+function onIcon(id: string): void {
+  const icon = icons.value.find((one) => one.id === id)
+  if (icon) emit('reply-icon', icon.id)
+}
+
 /* -------------------------------- Helpers --------------------------------- */
 function getTitle(path: string): string {
   return props.files.find((item) => item.path === path)?.title ?? ''
@@ -88,6 +101,9 @@ function getTitle(path: string): string {
       :unresolved="unresolved"
       @follow="onFollow"
     />
+    <template v-if="icons.length > 0" #foot>
+      <IconActions :actions="icons" @act="onIcon" />
+    </template>
   </ReplyText>
 </template>
 
