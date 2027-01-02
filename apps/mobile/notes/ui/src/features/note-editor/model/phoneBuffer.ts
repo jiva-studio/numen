@@ -29,6 +29,8 @@ function refreshNotes(
     const path = entry.target.path
     const previous = path.value
     const key = `${vault}/${previous}`
+    // A detached draft belongs to the deleted note. Renames at this path apply to its replacement.
+    if (entry.status.isMissing.value && members.get(key) !== entry) continue
     followRenames({ paths, renamed: event.renamed }, [path])
     if (previous !== path.value && members.get(key) === entry) {
       members.delete(key)

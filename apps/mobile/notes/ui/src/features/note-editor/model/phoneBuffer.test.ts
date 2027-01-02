@@ -88,7 +88,25 @@ describe('mounted note views on the phone', () => {
     await flushPromises()
     expect(writeNote).not.toHaveBeenCalled()
     expect(buffer.hasUnsavedText('embed')).toBe(true)
-    buffer.discard('embed')
+    const missing = { ok: false, error: 'Missing', isMissing: true }
+    readNote.mockResolvedValue(missing)
+    readNote.mockResolvedValueOnce({ ok: true, value: { prose: 'Replacement', stamp: null } })
+    onChange({ paths: ['Lake.md'], renamed: [{ from: 'Water.md', to: 'Lake.md' }] })
+    await flushPromises()
+    await flush()
+    expect(buffer.getOpenNote('new').path).toBe('Lake.md')
+    expect(buffer.getOpenNote('embed')).toMatchObject({
+      path: 'Water.md',
+      body: 'Draft',
+      state: 'gone',
+    })
+    expect(writeNote).not.toHaveBeenCalled()
+    writeNote.mockResolvedValueOnce(missing)
+    buffer.keep('embed')
+    await flushPromises()
+    expect(writeNote).toHaveBeenLastCalledWith('Water.md', 'Draft', null)
+    expect(buffer.hasUnsavedText('embed')).toBe(false)
+    await buffer.close('embed')
     await buffer.close('new')
   })
 
