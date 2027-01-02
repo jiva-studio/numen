@@ -1,6 +1,7 @@
 package hostendpoint
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -42,6 +44,58 @@ func TestCollectionServiceRequiresAnAvailableVaultAndCollectionIndex(t *testing.
 	})
 	if _, err := endpoint.SetCollectionEnabled(t.Context(), req); connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Errorf("without a vault: %v", err)
+	}
+}
+
+type collectionSwitch struct {
+	vault.Switch
+	current domain.Vault
+}
+
+func (s collectionSwitch) With(domain.VaultID) (*vault.Access, error) {
+	return &vault.Access{Switch: s}, nil
+}
+
+func (s collectionSwitch) GetVault() (domain.Vault, bool) {
+	return s.current, s.current.ID != ""
+}
+
+func TestCollectionServiceChecksProviderAndSelectedVault(t *testing.T) {
+	sources := pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes { return chunking.NewCutNotes(0) }, nil)
+	host := &Endpoint{callers: newCallers().asCallers()}
+	endpoint := &collectionEndpoint{endpoint: host}
+	request := authorizeAsA(connect.NewRequest(&v1.PublishCollectionSourceRequest{}))
+	request.Header().Set(vault.Header, "v1")
+	if _, err := endpoint.PublishCollectionSource(t.Context(), request); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("no manifests: %v, want permission denied", err)
+	}
+	host.callers.Manifests = collectionManifests{}
+	for _, id := range []domain.VaultID{"", "v2"} {
+		host.callers.Lent = NewServices(func() Lent {
+			return Lent{Vault: &vault.Access{Switch: collectionSwitch{current: domain.Vault{ID: id}}}, Collections: sources}
+		})
+		if _, err := endpoint.PublishCollectionSource(t.Context(), request); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("vault %q: %v, want not found", id, err)
+		}
+	}
+}
+
+func TestCollectionServiceCancellation(t *testing.T) {
+	host := newCallers()
+	host.vault = vaultOf(newMemoryVault(nil))
+	callers := host.asCallers()
+	callers.Manifests = collectionManifests{}
+	callers.Lent = NewServices(func() Lent {
+		return Lent{Vault: host.vault, Collections: pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes { return chunking.NewCutNotes(0) }, nil)}
+	})
+	endpoint := &collectionEndpoint{endpoint: &Endpoint{callers: callers}}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	req := authorizeAsA(connect.NewRequest(&v1.SetCollectionEnabledRequest{Collection: "texts", Enabled: true}))
+	req.Header().Set(vault.Header, "v1")
+	reply, err := endpoint.SetCollectionEnabled(ctx, req)
+	if connect.CodeOf(err) != connect.CodeCanceled || reply.Msg.GetGeneration() != 0 {
+		t.Errorf("canceled collection: %v, %v, want canceled with no generation", reply, err)
 	}
 }
 

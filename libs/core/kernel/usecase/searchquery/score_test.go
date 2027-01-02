@@ -102,6 +102,16 @@ func TestScoreReportsInvalidWordsAsAProblemOfTheQuery(t *testing.T) {
 	}
 }
 
+func TestScoringRejectsUnrelatedAndDuplicateSmallChunks(t *testing.T) {
+	s := scorer{places: &stubChunkPlaces{smalls: []source.SmallChunk{
+		{Chunk: "c", Small: "c"}, {Chunk: "c", Small: "s"}, {Chunk: "other", Small: "x"},
+	}}, req: newMeaningAndWordsEvaluation()}
+	got, err := s.listSmalls(t.Context(), []domain.SearchResult{{ChunkID: "c"}})
+	if err != nil || len(got) != 1 || len(got[0]) != 2 || got[0][0] != "c" || got[0][1] != "s" {
+		t.Errorf("small chunks = %v, %v, want [c s]", got, err)
+	}
+}
+
 func TestScoreOfAChunkIsTheBestOfItsSmallChunks(t *testing.T) {
 	t.Parallel()
 	s := scorer{
@@ -129,7 +139,7 @@ func TestScoreOfAChunkIsTheBestOfItsSmallChunks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if scores[0][0].Similarity == nil || *scores[0][0].Similarity < 0.99 {
+	if scores[0][0].IsMatch || scores[0][0].WordScore != nil || scores[0][0].Similarity == nil || *scores[0][0].Similarity < 0.99 {
 		t.Errorf("similarity of c1 = %v, want about 1", scores[0][0].Similarity)
 	}
 	if !scores[0][1].IsMatch || scores[0][1].WordScore == nil || *scores[0][1].WordScore != 4.5 {

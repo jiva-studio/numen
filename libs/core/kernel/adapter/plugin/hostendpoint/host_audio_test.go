@@ -2,6 +2,7 @@ package hostendpoint
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/audio"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	audiousecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/audio"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -59,6 +61,35 @@ func readAudio(t *testing.T, client numenv1connect.HostAudioServiceClient, id st
 		chunks = append(chunks, string(stream.Msg().GetChunk()))
 	}
 	return chunks, stream.Err()
+}
+
+type audioReadError struct{ err error }
+
+func (a audioReadError) ExecuteRead(context.Context, string, string, func(audio.Chunk) error) error {
+	return a.err
+}
+
+func TestAudioAuthenticationAvailabilityAndCancellation(t *testing.T) {
+	fake := newCallers()
+	endpoint := &audioEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	req := connect.NewRequest(&v1.ReadAudioRequest{})
+	if err := endpoint.ReadAudio(t.Context(), req, nil); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("no token: %v, want unauthenticated", err)
+	}
+	authorizeAsA(req)
+	if err := endpoint.ReadAudio(t.Context(), req, nil); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("no audio service: %v, want unavailable", err)
+	}
+	failure := errors.New("read failure")
+	fake.audio = audioReadError{err: failure}
+	if err := endpoint.ReadAudio(t.Context(), req, nil); !errors.Is(err, failure) {
+		t.Errorf("audio: %v, want read failure", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := endpoint.ReadAudio(ctx, req, nil); connect.CodeOf(err) != connect.CodeCanceled {
+		t.Errorf("canceled read: %v, want canceled", err)
+	}
 }
 
 func TestThePluginASessionIsRoutedToReadsItsChunksUntilItCloses(t *testing.T) {

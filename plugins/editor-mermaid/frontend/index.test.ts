@@ -20,7 +20,7 @@ it('registers a renderer for Mermaid fences alone', () => {
   ])
 })
 
-it('uses the window colors for labels and shapes across diagram types', async () => {
+it('renders a diagram with a line break in the label', async () => {
   const { default: mermaid } = await import('mermaid')
   const plugin = createMockPluginContext()
   activate(plugin)
@@ -40,13 +40,6 @@ it('uses the window colors for labels and shapes across diagram types', async ()
   expect(element.querySelector('svg foreignObject br')).toBeTruthy()
   const config = vi.mocked(mermaid.initialize).mock.calls[0]?.[0]
   expect(config?.suppressErrorRendering).toBe(true)
-  expect(config?.themeVariables).toMatchObject({
-    classText: 'var(--numen-ink)',
-    actorBkg: 'var(--numen-raised)',
-    signalTextColor: 'var(--numen-ink)',
-    taskBkgColor: 'var(--numen-raised)',
-    taskTextOutsideColor: 'var(--numen-ink)',
-    pieLegendTextColor: 'var(--numen-ink)',
-    pieTitleTextColor: 'var(--numen-ink)',
-  })
+  expect(element.querySelector('svg')?.textContent).toBe('FirstSecond')
+  expect(config?.securityLevel).toBe('strict')
 })

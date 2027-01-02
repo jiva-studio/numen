@@ -34,7 +34,7 @@ func TestDeletePluginDataRemovesTheFolderAndTheRecords(t *testing.T) {
 	s.listener.take()
 	data := textversion.NewPluginData(s.versions.Versions, s.stores.Folders)
 	size, err := data.GetPluginData(t.Context(), s.vault, ocr)
-	if err != nil || size.FileCount != 1 || size.ByteCount == 0 {
+	if err != nil || size.FileCount != 1 || size.ByteCount != 2 {
 		t.Fatalf("the recognizer's folder holds %+v (%v), want one file", size, err)
 	}
 
@@ -57,6 +57,38 @@ func TestDeletePluginDataRemovesTheFolderAndTheRecords(t *testing.T) {
 	}
 	if got := s.listener.take(); !slices.Equal(got, []string{scanPath}) {
 		t.Fatalf("deleting the data reported %v, want one change of %s", got, scanPath)
+	}
+}
+
+type sourceRemoval struct {
+	owner string
+	err   error
+}
+
+func (s *sourceRemoval) RemoveOwner(_ context.Context, _ domain.Vault, owner string) error {
+	s.owner = owner
+	return s.err
+}
+
+func TestPluginDeletionStopsOnSourceRemovalFailure(t *testing.T) {
+	s := newScene(t)
+	s.runEntry(t, ocr)
+	removal := &sourceRemoval{err: errBroken}
+	data := textversion.NewPluginData(s.versions.Versions, s.stores.Folders).WithSourceRemoval(func() textversion.SourceRemoval {
+		return removal
+	})
+	if err := data.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, errBroken) || removal.owner != ocr {
+		t.Fatalf("source removal for %q returned %v", removal.owner, err)
+	}
+	if records := s.stores.ListRecords(t, ""); len(records) != 1 {
+		t.Errorf("records after the failure = %v", records)
+	}
+	removal.err = nil
+	if err := data.DeletePluginData(t.Context(), s.vault, ocr); err != nil {
+		t.Fatal(err)
+	}
+	if records := s.stores.ListRecords(t, ""); len(records) != 0 {
+		t.Errorf("records after retry = %v", records)
 	}
 }
 
@@ -109,12 +141,13 @@ type pluginFileList struct {
 	t         *testing.T
 	scene     *scene
 	isListing bool
+	listErr   error
 	stopErr   error
 	steps     []string
 }
 
 func (l *pluginFileList) IsListing(context.Context, domain.Vault, string) (bool, error) {
-	return l.isListing, nil
+	return l.isListing, l.listErr
 }
 
 func (l *pluginFileList) RunStopped(ctx context.Context, pluginID string, run func() error) error {
@@ -151,6 +184,7 @@ func TestDeletePluginDataRemovesTheFileListAfterTheRecords(t *testing.T) {
 	removed := []string{stopped, "remove the list with 0 files", "start with 0 files", fmt.Sprintf("report %q", []string{scanPath})}
 	for name, one := range map[string]struct {
 		isListing bool
+		listErr   error
 		stopErr   error
 		operation string
 		want      []string
@@ -158,13 +192,14 @@ func TestDeletePluginDataRemovesTheFileListAfterTheRecords(t *testing.T) {
 	}{
 		"a plugin that lists files":               {isListing: true, want: removed},
 		"a plugin that lists none":                {},
+		"a failed list lookup":                    {listErr: errBroken, wantErr: errBroken},
 		"a plugin that does not stop":             {isListing: true, stopErr: errBroken, want: []string{stopped}, wantErr: errBroken},
 		"a plugin whose folder cannot be deleted": {isListing: true, operation: "delete", want: []string{stopped, "start with 1 files"}, wantErr: errBroken},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newScene(t)
 			s.writePluginFile(t, ocr)
-			list := &pluginFileList{t: t, scene: s, isListing: one.isListing, stopErr: one.stopErr}
+			list := &pluginFileList{t: t, scene: s, isListing: one.isListing, listErr: one.listErr, stopErr: one.stopErr}
 			folders := failingFolders{PluginStores: s.stores.Folders, operation: one.operation}
 			data := textversion.NewPluginData(s.versions.Versions, folders).WithFileLists(list, list)
 

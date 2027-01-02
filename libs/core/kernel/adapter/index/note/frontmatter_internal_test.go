@@ -3,16 +3,17 @@ package note
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
 func TestReadValues_DecodesNumbersAndFiltersKeys(t *testing.T) {
 	vals, err := readValues(sql.NullString{Valid: false}, nil)
-	if err != nil || len(vals) != 0 {
+	if err != nil || vals == nil || len(vals) != 0 {
 		t.Fatalf("null readValues = (%v, %v)", vals, err)
 	}
-	if _, err := readValues(sql.NullString{String: `{bad`, Valid: true}, nil); err == nil {
-		t.Fatalf("expected invalid JSON error")
+	if _, err := readValues(sql.NullString{String: `{bad`, Valid: true}, nil); !errors.As(err, new(*json.SyntaxError)) {
+		t.Fatalf("invalid JSON returned %v, want a syntax error", err)
 	}
 	vals, err = readValues(sql.NullString{String: `{"a":1,"b":"two"}`, Valid: true}, nil)
 	if err != nil || len(vals) != 2 {
@@ -38,6 +39,11 @@ func TestFrontmatterChanges_NotifyWatchersOfTheVault(t *testing.T) {
 		gotV1 = append(gotV1, paths)
 		paths[0] = "mutated"
 	})
+	stopSecond := fc.Watch("v1", func(paths []string) {
+		if paths[0] != "a.md" {
+			t.Errorf("second watcher received %v, want a.md", paths)
+		}
+	})
 	_ = fc.Watch("v2", func(paths []string) {
 		gotV2 = append(gotV2, paths)
 	})
@@ -48,8 +54,13 @@ func TestFrontmatterChanges_NotifyWatchersOfTheVault(t *testing.T) {
 		t.Fatalf("publish v1: gotV1=%v gotV2=%v src=%v", gotV1, gotV2, srcPaths)
 	}
 	stopV1()
+	stopSecond()
 	fc.publish("v1", []string{"b.md"})
 	if len(gotV1) != 1 {
 		t.Fatalf("unsubscribed watcher must not fire: %v", gotV1)
+	}
+	fc.publish("v2", []string{"c.md"})
+	if len(gotV2) != 1 || gotV2[0][0] != "c.md" {
+		t.Errorf("other vault received %v, want c.md", gotV2)
 	}
 }

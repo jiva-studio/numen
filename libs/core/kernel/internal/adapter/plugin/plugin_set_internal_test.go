@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
@@ -106,5 +108,114 @@ func TestPluginLaunchUsesTheDiskBackendUntilItDisappears(t *testing.T) {
 	}
 	if set.getLaunch(restored).BuiltIn == nil || len(set.getRequirementIDs("reader")) != 0 {
 		t.Fatal("the built-in backend did not replace the disk launch")
+	}
+}
+
+func TestPluginDefaultsAndBackendAvailability(t *testing.T) {
+	p := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{
+		ID: "reader", Name: "Reader", Settings: manifest.Settings{{Key: settingEnabled, Default: false}},
+	}}
+	set := newTestPluginSet(p)
+	if set.getName("reader") != "Reader" || set.isRegistered("missing") {
+		t.Fatal("incorrect plugin registration")
+	}
+	if got := set.getPluginSettings("missing"); got == nil || len(got) != 0 {
+		t.Errorf("missing plugin settings = %v, want an empty map", got)
+	}
+	if got := set.getRequirementIDs("missing"); got != nil {
+		t.Errorf("missing requirements = %v, want nil", got)
+	}
+	v, release := set.getView()
+	defer release()
+	if v.isEnabled("reader") || v.isKept("reader") || v.hasBackend(p) {
+		t.Error("the reader should be disabled, without a persistent lease or backend")
+	}
+	p.Manifest.Backend.Entrypoint = "reader"
+	if !v.hasBackend(p) {
+		t.Error("the disk backend was ignored")
+	}
+	set.values.replace("reader", settingKept, true)
+	if !v.isKept("reader") {
+		t.Error("the persistent setting was ignored")
+	}
+}
+
+func TestSafeModeDisablesThePluginSet(t *testing.T) {
+	set := newTestPluginSet(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "reader"}})
+	mode := NewMode()
+	set.mode = mode
+	mode.setSafe(true)
+	if got := set.listEnabledPlugins(); got != nil {
+		t.Errorf("plugins in safe mode = %v, want nil", got)
+	}
+}
+
+func TestRegistryReportsCollectionCapabilityAndTools(t *testing.T) {
+	p := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "reader", Capabilities: []string{bridge.CapabilitySearchCollection}}}
+	set := newTestPluginSet(p)
+	reg := NewRegistry(RegistryDeps{Set: set, Mode: NewMode(), Supervisors: set.sups})
+	callers := NewCallerManifests(nil, reg)
+	if !callers.IsCollectionProvider("reader") || callers.IsCollectionProvider("missing") {
+		t.Error("collection capability did not match the manifest")
+	}
+	if _, ok := reg.GetPluginStatus("missing"); ok || reg.IsEnabled("missing") {
+		t.Error("an unknown plugin was listed as enabled")
+	}
+	if _, ok := reg.GetPluginSettingDeclarations("missing"); ok {
+		t.Error("unknown plugin returned declarations")
+	}
+	if _, ok := reg.FindModelDependency("missing", "model"); ok {
+		t.Error("unknown plugin returned a model")
+	}
+	if got := reg.listContributions(p.Manifest); len(got) != 1 || got[0].Kind != plugindomain.ContributionCapabilities {
+		t.Errorf("contributions = %v, want one capability", got)
+	}
+	reg.getTools = func(string) []plugindomain.ContributionItem { return nil }
+	if got := reg.listContributions(p.Manifest); len(got) != 1 || got[0].Kind != plugindomain.ContributionCapabilities {
+		t.Errorf("empty tool list = %v, want only the capability", got)
+	}
+	reg.getTools = func(string) []plugindomain.ContributionItem { return []plugindomain.ContributionItem{{}} }
+	if got := reg.listContributions(p.Manifest); len(got) != 2 || got[1].Kind != plugindomain.ContributionTools || len(got[1].Items) != 1 {
+		t.Errorf("tool contributions = %v, want the capability and one tool", got)
+	}
+}
+
+func TestRegistrySearchContinuesPastTheFirstPlugin(t *testing.T) {
+	first := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "first"}}
+	second := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "second", Capabilities: []string{bridge.CapabilitySearchCollection}}}
+	second.Manifest.Contributes.NoteTypes = manifest.NoteTypes{{Type: "article", Chunks: new(false)}}
+	set := newTestPluginSet(first, second)
+	reg := NewRegistry(RegistryDeps{Set: set, Mode: NewMode(), Supervisors: set.sups})
+	if p, err := reg.ResolveCapability(bridge.CapabilitySearchCollection); err != nil || p.Manifest.ID != "second" {
+		t.Errorf("capability = %q, %v", p.Manifest.ID, err)
+	}
+	if profile, ok := reg.ResolveNoteProfile("article"); !ok || profile.HasChunks {
+		t.Errorf("article profile = %+v, %t", profile, ok)
+	}
+}
+
+func TestBuiltInRegistrationRejectsConflictingTabKinds(t *testing.T) {
+	claim := manifest.Contributes{TabKinds: manifest.TabKinds{{Kind: "reader"}}}
+	first := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "a", Contributes: claim}}
+	second := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "b", Contributes: claim}}
+	set := newTestPluginSet(first)
+	if err := set.addBuiltIn(second, nil); err == nil {
+		t.Fatal("the built-in plugin duplicated a tab kind")
+	}
+	if set.isRegistered("b") {
+		t.Error("registered a conflicting plugin")
+	}
+}
+
+func TestDiscoveryPreservesTheOriginalProblemList(t *testing.T) {
+	claim := manifest.Contributes{TabKinds: manifest.TabKinds{{Kind: "reader"}}}
+	first := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "a", Contributes: claim}}
+	second := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "b", Contributes: claim}}
+	set := newTestPluginSet()
+	problems := make([]manifestjson.DiscoveryProblem, 1, 2)
+	problems[0].Err = errors.New("unreadable manifest")
+	_, got := set.refuseConflicts([]manifest.DiscoveredPlugin{first, second}, problems)
+	if len(got) != 2 || problems[:2][1].Err != nil {
+		t.Errorf("problems = %v, original backing array = %v", got, problems[:2])
 	}
 }

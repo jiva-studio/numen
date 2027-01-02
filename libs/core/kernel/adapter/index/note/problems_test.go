@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func openSeededProblems(t *testing.T) *note.Problems {
@@ -50,7 +51,29 @@ func TestGetAmbiguousLinks_ReturnsEveryCandidate(t *testing.T) {
 		t.Fatalf("GetAmbiguousLinks(unknown) = %v, %v", a, err)
 	}
 	ambig, err := problems.GetAmbiguousLinks(t.Context(), vaultOne)
-	if err != nil || len(ambig) != 1 || ambig[0].Target.Value != "dup" || len(ambig[0].Candidates) != 2 {
+	if err != nil || len(ambig) != 1 || ambig[0].ToVault != vaultOne || ambig[0].Target.Value != "dup" || len(ambig[0].Candidates) != 2 {
 		t.Fatalf("GetAmbiguousLinks = %+v, %v", ambig, err)
+	}
+}
+
+func TestProblemsKeepMarkersAndSkipUnambiguousLinks(t *testing.T) {
+	t.Parallel()
+	db := openNoteDB(t)
+	source := newNote("a/source.md")
+	source.Links = []domain.Link{
+		{Target: domain.Address{Scheme: domain.SchemeName, Value: "dup"}, Role: domain.RoleChild},
+		{Target: domain.Address{Scheme: domain.SchemeName, Value: "missing"}, Role: domain.RoleParent, Marker: domain.MarkerArrow},
+	}
+	other := newNote("other.md")
+	other.Links = []domain.Link{source.Links[0]}
+	saveNotes(t, note.NewRepository(db), vaultOne, source, other, newNote("a/dup.md"), newNote("b/dup.md"))
+	problems := note.NewProblems(db)
+	ambiguous, err := problems.GetAmbiguousLinks(t.Context(), vaultOne)
+	if err != nil || len(ambiguous) != 1 || ambiguous[0].From != "other.md" || ambiguous[0].ToVault != vaultOne {
+		t.Errorf("ambiguous = %v, %v, want only the link from other.md", ambiguous, err)
+	}
+	dangling, err := problems.GetDanglingLinks(t.Context(), vaultOne)
+	if err != nil || len(dangling) != 1 || dangling[0].Link != source.Links[1] {
+		t.Errorf("dangling = %v, %v, want %+v", dangling, err, source.Links[1])
 	}
 }

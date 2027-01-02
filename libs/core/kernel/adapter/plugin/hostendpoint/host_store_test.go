@@ -206,6 +206,40 @@ func TestStoreOperationsSurfaceFolderFailures(t *testing.T) {
 	if _, err := client.WriteStoreFile(ctx, connect.NewRequest(&v1.WriteStoreFileRequest{Name: "a"})); connect.CodeOf(err) != connect.CodeInternal {
 		t.Errorf("write: error = %v", err)
 	}
+	_, readErr := client.ReadStoreFile(ctx, connect.NewRequest(&v1.ReadStoreFileRequest{Name: "a"}))
+	_, appendErr := client.AppendStoreFile(ctx, connect.NewRequest(&v1.AppendStoreFileRequest{Name: "a"}))
+	_, deleteErr := client.DeleteStoreFile(ctx, connect.NewRequest(&v1.DeleteStoreFileRequest{Name: "a"}))
+	_, renameErr := client.RenameStoreFile(ctx, connect.NewRequest(&v1.RenameStoreFileRequest{From: "a", To: "b"}))
+	for name, err := range map[string]error{"read": readErr, "append": appendErr, "delete": deleteErr, "rename": renameErr} {
+		if connect.CodeOf(err) != connect.CodeInternal {
+			t.Errorf("%s: error = %v, want internal", name, err)
+		}
+	}
+}
+
+func TestStoreReportsFileErrorsAfterOpeningTheFolder(t *testing.T) {
+	h := newStoreHost(t)
+	client := h.newClient("token-a")
+	ctx := t.Context()
+	folder := filepath.Join(h.vault.storeRoot, ".numen", "md.numen.a")
+	if err := os.MkdirAll(filepath.Join(folder, "directory", "child"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, readErr := client.ReadStoreFile(ctx, connect.NewRequest(&v1.ReadStoreFileRequest{Name: "directory"}))
+	_, appendErr := client.AppendStoreFile(ctx, connect.NewRequest(&v1.AppendStoreFileRequest{Name: "directory"}))
+	_, writeErr := client.WriteStoreFile(ctx, connect.NewRequest(&v1.WriteStoreFileRequest{Name: "directory"}))
+	_, deleteErr := client.DeleteStoreFile(ctx, connect.NewRequest(&v1.DeleteStoreFileRequest{Name: "directory"}))
+	for name, err := range map[string]error{"read": readErr, "append": appendErr, "write": writeErr, "delete": deleteErr} {
+		if connect.CodeOf(err) != connect.CodeInternal {
+			t.Errorf("%s: error = %v, want internal", name, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(folder, "file"), []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.RenameStoreFile(ctx, connect.NewRequest(&v1.RenameStoreFileRequest{From: "file", To: "directory"})); connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("rename over a directory: error = %v, want internal", err)
+	}
 }
 
 func TestStoreWriteReplacesAndDeleteRemovesFile(t *testing.T) {

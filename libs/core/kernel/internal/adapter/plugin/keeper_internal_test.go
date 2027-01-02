@@ -21,6 +21,7 @@ type keeperProbe struct {
 	onStart  func()
 	onStop   func()
 	stopErr  error
+	startErr error
 }
 
 func (p *keeperProbe) ensureActiveDuringDiscovery(ctx context.Context, id string, lease lifecycle.Lease) (transport.Endpoint, error) {
@@ -32,7 +33,7 @@ func (p *keeperProbe) ensureActiveDuringDiscovery(ctx context.Context, id string
 	if p.onStart != nil {
 		p.onStart()
 	}
-	return transport.Endpoint{}, nil
+	return transport.Endpoint{}, p.startErr
 }
 
 func (p *keeperProbe) ReleaseOwn(id, token string, holder plugindomain.Holder) {
@@ -148,4 +149,90 @@ func TestKeeperReleaseReturnsOnlyItsOwnLease(t *testing.T) {
 	if !slices.Equal(probe.releases, []string{"reader/current"}) {
 		t.Fatalf("released: %v", probe.releases)
 	}
+}
+
+func TestKeeperSkipsDisabledAndNonpersistentPlugins(t *testing.T) {
+	reader := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "reader", Backend: manifest.Backend{Lifecycle: manifest.LifecyclePersistent}}}
+	other := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "other"}}
+	set := newTestPluginSet(reader, other)
+	set.values.merge(map[string]map[string]any{"reader": {settingKept: true}, "other": {settingKept: true}})
+	probe := &keeperProbe{}
+	k, _ := newTestKeeper(t, set, probe, nil)
+	k.KeepAll(t.Context())
+	k.starts.Wait()
+	if !slices.Equal(probe.starts, []string{"reader"}) || k.isKept("other") {
+		t.Errorf("starts = %v, want only the persistent reader", probe.starts)
+	}
+	k.Drop(t.Context(), "reader")
+	k.start(t.Context(), "reader")
+	set.values.replace("reader", settingEnabled, false)
+	k.Keep(t.Context(), "reader")
+	k.starts.Wait()
+	if len(probe.starts) != 1 || k.isKept("reader") {
+		t.Errorf("starts = %v, want no additional start", probe.starts)
+	}
+}
+
+func TestKeeperSkipsStartsInSafeModeAndAfterShutdown(t *testing.T) {
+	reader := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "reader", Backend: manifest.Backend{Lifecycle: manifest.LifecyclePersistent}}}
+	set := newTestPluginSet(reader)
+	set.values.replace("reader", settingKept, true)
+	probe := &keeperProbe{}
+	k, _ := newTestKeeper(t, set, probe, nil)
+	mode := NewMode()
+	k.mode = mode
+	mode.setSafe(true)
+	k.Keep(t.Context(), "reader")
+	k.starts.Wait()
+	mode.setSafe(false)
+	mode.close()
+	k.Keep(t.Context(), "reader")
+	k.Refresh(t.Context())
+	k.starts.Wait()
+	if len(probe.starts) != 0 || k.isKept("reader") {
+		t.Errorf("starts = %v, want no starts", probe.starts)
+	}
+}
+
+func TestKeeperDoesNotRestartAfterAnActivationError(t *testing.T) {
+	reader := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "reader", Backend: manifest.Backend{Lifecycle: manifest.LifecyclePersistent}}}
+	set := newTestPluginSet(reader)
+	set.values.replace("reader", settingKept, true)
+	probe := &keeperProbe{startErr: errors.New("start failed"), onStart: func() {
+		set.values.replace("reader", settingEnabled, false)
+	}}
+	k, _ := newTestKeeper(t, set, probe, nil)
+	k.Keep(t.Context(), "reader")
+	k.starts.Wait()
+	if len(probe.starts) != 1 || len(probe.stops) != 0 {
+		t.Errorf("starts = %v, stops = %v, want one failed start", probe.starts, probe.stops)
+	}
+	k.closeStarts()
+	if k.isKept("reader") {
+		t.Error("shutdown retained the plugin")
+	}
+}
+
+func TestKeeperRestartsOnlyRequestedPluginsAfterExit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		reader := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "reader", Backend: manifest.Backend{Lifecycle: manifest.LifecyclePersistent}}}
+		set := newTestPluginSet(reader)
+		set.values.replace("reader", settingKept, true)
+		probe := &keeperProbe{}
+		k, _ := newTestKeeper(t, set, probe, nil)
+		exited := make(chan struct{})
+		k.restartAfterExit("reader", exited)
+		k.Keep(t.Context(), "reader")
+		k.starts.Wait()
+		k.restartAfterExit("reader", exited)
+		synctest.Wait()
+		if len(probe.starts) != 1 {
+			t.Errorf("before exit = %v, want one start", probe.starts)
+		}
+		close(exited)
+		synctest.Wait()
+		if len(probe.starts) != 2 {
+			t.Errorf("after exit = %v, want two starts", probe.starts)
+		}
+	})
 }

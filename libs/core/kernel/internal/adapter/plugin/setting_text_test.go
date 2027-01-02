@@ -61,6 +61,15 @@ func TestASettingWithoutOptionsByKeepsItsDeclaredOptions(t *testing.T) {
 	}
 }
 
+func TestMissingDependentOptionsUseTheDeclaredFallback(t *testing.T) {
+	declared := newScanner()
+	declared.Settings[1].Options = manifest.SettingOptions{{Value: "default"}}
+	settings := plugin.ListSettings(declared, map[string]any{"provider": "unknown"})
+	if got := listValues(settings[1].ActiveOptions); !slices.Equal(got, []string{"default"}) {
+		t.Errorf("options = %v, want the declared fallback", got)
+	}
+}
+
 func TestSettingVisibilityFollowsItsCondition(t *testing.T) {
 	declared := newScanner()
 
@@ -146,5 +155,10 @@ func TestASettingThatDeclaresDiscoverDiscoversUntilThePersonTurnsItOff(t *testin
 	}
 	if got := getDiscoveryByKey(map[string]any{"discover": map[string]any{"models": true}}); got["models"] {
 		t.Errorf("a setting that does not declare discover discovers: %v", got)
+	}
+	for _, choices := range []any{map[string]any{"agents": true}, map[string]any{"models": true}, map[string]any{"agents": "invalid"}} {
+		if got := getDiscoveryByKey(map[string]any{"discover": choices}); !got["agents"] || got["models"] {
+			t.Errorf("choices %v: %v, want discovery for agents only", choices, got)
+		}
 	}
 }

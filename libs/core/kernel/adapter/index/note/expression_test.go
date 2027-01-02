@@ -15,6 +15,8 @@ func TestAMarkedNameIsReadBackAsTheNameAndTheRunsInIt(t *testing.T) {
 		targetPath []domain.UnitRange
 	}{
 		{"Entropy", "Entropy", nil},
+		{"\x02\uffff\x03", "\uffff", []domain.UnitRange{{Start: 0, End: 1}}},
+		{"\x02\U00010000\x03", "\U00010000", []domain.UnitRange{{Start: 0, End: 2}}},
 		{"\x02Entropy\x03", "Entropy", []domain.UnitRange{{Start: 0, End: 7}}},
 		{"The \x02Carnot\x03 cycle", "The Carnot cycle", []domain.UnitRange{{Start: 4, End: 10}}},
 		{
@@ -30,6 +32,9 @@ func TestAMarkedNameIsReadBackAsTheNameAndTheRunsInIt(t *testing.T) {
 		{"\x02👋\x03 Entropy", "👋 Entropy", []domain.UnitRange{{Start: 0, End: 2}}},
 	} {
 		name, pos := parseMarkedName(c.marked)
+		if !strings.Contains(c.marked, opening) && pos != nil {
+			t.Errorf("an unmarked name has ranges %v, want nil", pos)
+		}
 		if name != c.name {
 			t.Errorf("split(%q) read %q, want %q", c.marked, name, c.name)
 		}

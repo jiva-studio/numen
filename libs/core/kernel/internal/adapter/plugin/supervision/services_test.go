@@ -3,11 +3,15 @@ package supervision
 import (
 	"context"
 	"errors"
+	"net/http"
+	"os"
 	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -160,5 +164,59 @@ func TestLaunchReportsEndpointFailureAndOmitsThePort(t *testing.T) {
 	if err != nil || !errors.Is(reported, failure) || slices.Contains(vars, "NUMEN_HOST_PORT=4100") ||
 		!slices.Contains(vars, "NUMEN_RUN_MODE=test") || !slices.Contains(vars, "NUMEN_STORE=store") {
 		t.Errorf("variables = %v, error = %v, reported = %v", vars, err, reported)
+	}
+}
+
+func TestBuiltInLaunchPropagatesPreparationAndHandlerErrors(t *testing.T) {
+	host := &hostState{}
+	catalog := &runtimeCatalog{}
+	services := NewServices(host, func() HostEndpoint { return host }, func() Dependencies { return catalog })
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	files := storage.New(func(error) {}, func(string) string { return "1.0.0" })
+	processes := NewProcesses(sups, testsupport.NewClock(), func(error) {}, services, files, nil)
+	plug := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: mapsID}}
+	sup := sups.Register(plug)
+	failure := errors.New("handler failed")
+	launch := Launch{Plugin: plug, BuiltIn: &BuiltIn{Serve: func(map[string]string) (http.Handler, error) {
+		return nil, failure
+	}}}
+	if endpoint, err := processes.startBuiltIn(t.Context(), launch, sup, mapsToken); !errors.Is(err, failure) || !IsNoEndpoint(endpoint) {
+		t.Errorf("handler error = %+v, %v", endpoint, err)
+	}
+	launch.Requirements = []manifest.DependencyRequirement{{ID: "missing"}}
+	if _, err := processes.startBuiltIn(t.Context(), launch, sup, mapsToken); !errors.Is(err, ErrRuntimeUnavailable) {
+		t.Errorf("missing runtime = %v", err)
+	}
+	launch.Requirements = nil
+	launch.Plugin.Manifest.ID = "../invalid"
+	if _, err := processes.startBuiltIn(t.Context(), launch, sup, mapsToken); err == nil || errors.Is(err, failure) {
+		t.Errorf("invalid storage = %v", err)
+	}
+}
+
+func TestRuntimeExportRejectsInvalidEnvironmentValues(t *testing.T) {
+	const key = "NUMEN_TEST_RUNTIME"
+	t.Setenv(key, "initial")
+	catalog := &runtimeCatalog{vars: map[string]string{key: "value"}}
+	services := NewServices(nil, nil, func() Dependencies { return catalog })
+	processes := &Processes{services: services}
+	reqs := []manifest.DependencyRequirement{{ID: "runtime"}}
+	if _, err := exportRuntimeVars(t.Context(), processes, reqs); err != nil || os.Getenv(key) != "value" {
+		t.Errorf("export = %v, variable = %q", err, os.Getenv(key))
+	}
+	catalog.vars[key] = "invalid\x00value"
+	if _, err := exportRuntimeVars(t.Context(), processes, reqs); err == nil {
+		t.Error("export accepted a variable with an embedded NUL")
+	}
+}
+
+func TestBuiltInShutdownReportsFailureAndRemovesTheClient(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	sups.Clients().Add(mapsToken, transport.NewInProcessTransport(http.NotFoundHandler()))
+	var reported error
+	processes := &Processes{sups: sups, report: func(err error) { reported = err }}
+	shutdownBuiltIn(t.Context(), processes, transport.Endpoint{Host: "inprocess", Token: mapsToken})
+	if reported == nil || sups.Clients().Has(mapsToken) {
+		t.Errorf("reported = %v, registered = %t", reported, sups.Clients().Has(mapsToken))
 	}
 }

@@ -7,6 +7,17 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+func TestPluginPlacesIgnoreFileAndInvalidPluginPaths(t *testing.T) {
+	places := getPassagePlaces("v", []ParticipantResults{{Results: []domain.SearchResult{
+		{ChunkID: "ordinary", Kind: domain.KindNote, Path: "/plugin/example/chats/group/item"},
+		{ChunkID: "invalid", Kind: domain.KindPlugin, Path: "not-a-plugin"},
+		{ChunkID: "valid", Kind: domain.KindPlugin, Path: "/plugin/example/chats/group/item"},
+	}}})
+	if len(places) != 1 || places["valid"].source.owner != "example" {
+		t.Errorf("places = %+v, want only the valid plugin path", places)
+	}
+}
+
 func TestEqualPassagesRemainDistinctAcrossSources(t *testing.T) {
 	first := passageSource{vault: "v", owner: "org.example", collection: "current", id: "one"}
 	second := first

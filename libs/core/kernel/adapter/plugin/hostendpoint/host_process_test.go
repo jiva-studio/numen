@@ -100,6 +100,40 @@ func TestTheTokenOfAProcessTheHostStopsMakesNoOtherCall(t *testing.T) {
 	}
 }
 
+func TestProcessServiceWithoutOperations(t *testing.T) {
+	endpoint := &processEndpoint{endpoint: &Endpoint{callers: newCallers().asCallers()}}
+	ctx := t.Context()
+	_, release := endpoint.ReleaseProcess(ctx, authorizeAsA(connect.NewRequest(&v1.ReleaseProcessRequest{})))
+	_, keep := endpoint.KeepProcess(ctx, authorizeAsA(connect.NewRequest(&v1.KeepProcessRequest{})))
+	_, details := endpoint.ReportDetails(ctx, authorizeAsA(connect.NewRequest(&v1.ReportDetailsRequest{Revision: 1})))
+	checkHostCodes(t, connect.CodeUnavailable, map[string]error{"release": release, "keep": keep, "details": details})
+	_, keep = endpoint.KeepProcess(ctx, connect.NewRequest(&v1.KeepProcessRequest{}))
+	_, details = endpoint.ReportDetails(ctx, connect.NewRequest(&v1.ReportDetailsRequest{Revision: 1}))
+	checkHostCodes(t, connect.CodeUnauthenticated, map[string]error{"keep": keep, "details": details})
+	endpoint.endpoint.callers.Processes = ProcessUseCases{}
+	_, keep = endpoint.KeepProcess(ctx, authorizeAsA(connect.NewRequest(&v1.KeepProcessRequest{})))
+	_, details = endpoint.ReportDetails(ctx, authorizeAsA(connect.NewRequest(&v1.ReportDetailsRequest{Revision: 1})))
+	if connect.CodeOf(keep) != connect.CodeUnavailable || connect.CodeOf(details) != connect.CodeUnauthenticated {
+		t.Errorf("keep = %v, details = %v, want unavailable and unauthenticated", keep, details)
+	}
+}
+
+func TestProcessReleaseRequiresBearerForStoppingProcess(t *testing.T) {
+	endpoint := &Endpoint{callers: newCallers().asCallers()}
+	endpoint.callers.Processes = ProcessUseCases{Release: &releasedProcesses{stopping: "token-old"}}
+	if endpoint.isStoppingCaller("token-old") || endpoint.isStoppingCaller("Bearer token-a") || !endpoint.isStoppingCaller("Bearer token-old") {
+		t.Error("expected only the bearer token of the stopping process to qualify")
+	}
+	endpoint.callers.Processes = ProcessUseCases{}
+	if endpoint.isStoppingCaller("Bearer token-old") {
+		t.Error("process without release support qualified")
+	}
+	endpoint.callers.Processes = nil
+	if endpoint.isStoppingCaller("Bearer token-old") {
+		t.Error("host without processes accepted a stopping token")
+	}
+}
+
 type detailReportFunc func(id, token string, revision uint64, rows []plugin.ProcessDetail) bool
 
 func (f detailReportFunc) SetDetails(id, token string, revision uint64, rows []plugin.ProcessDetail) bool {
@@ -117,13 +151,17 @@ func TestProcessDetailsEnforceTheByteAndRowLimitsBeforePublishing(t *testing.T) 
 	report := func(revision uint64, rows []*v1.ProcessDetail) error {
 		req := connect.NewRequest(&v1.ReportDetailsRequest{Details: rows, Revision: revision})
 		req.Header().Set("Authorization", "Bearer token-a")
-		_, err := endpoint.ReportDetails(t.Context(), req)
+		reply, err := endpoint.ReportDetails(t.Context(), req)
+		if err == nil && reply == nil {
+			t.Fatal("missing response for report")
+		}
 		return err
 	}
 	rows := make([]*v1.ProcessDetail, 0, 16)
 	for i := range 16 {
 		rows = append(rows, &v1.ProcessDetail{Label: strconv.Itoa(i), Value: strings.Repeat("é", 48)})
 	}
+	rows[0].Label = strings.Repeat("é", 48)
 	if err := report(1, rows); err != nil || published != len(rows) {
 		t.Fatalf("valid report: error = %v, published = %d", err, published)
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func TestFindTargetProblemReadsOnlyTheErrorsOfATarget(t *testing.T) {
@@ -20,6 +21,26 @@ func TestFindTargetProblemReadsOnlyTheErrorsOfATarget(t *testing.T) {
 	}
 	if _, ok := findTargetProblem(errors.New("other")); ok {
 		t.Error("findTargetProblem read an error of no target")
+	}
+}
+
+func TestLinkFinderReusesFilePathsAcrossTargets(t *testing.T) {
+	finder := linkFinder{links: failingLinkReader{step: "files", err: errors.New("unexpected read")}, req: &searchquery.Evaluation{}, files: map[string][]string{"book.pdf": {"book.pdf"}}}
+	got, err := finder.resolveFile(t.Context(), "book.pdf", "book.pdf")
+	if err != nil || got.path != "book.pdf" {
+		t.Errorf("file = %v, %v, want cached book.pdf", got, err)
+	}
+}
+
+func TestLinkTargetRequiresExactAddressOrFile(t *testing.T) {
+	files := map[string][]string{"book.pdf": {"library/book.pdf"}}
+	link := domain.ResolvedLink{From: "a.md", Link: domain.Link{Target: domain.ParseAddress("asset://book.pdf")}}
+	if !isLinkToFile(link, target{path: "library/book.pdf"}, files) || isLinkToFile(link, target{path: "other/book.pdf"}, files) {
+		t.Errorf("wrong file match for %v", link)
+	}
+	link.Target = domain.ParseAddress("https://example.org/page")
+	if !isLinkToFile(link, target{address: "https://example.org/page"}, files) || isLinkToFile(link, target{address: "https://other.org/page"}, files) {
+		t.Errorf("wrong address match for %v", link)
 	}
 }
 

@@ -254,6 +254,48 @@ func TestHostSearchWithholdsFailedIndexAndEmbeddingResults(t *testing.T) {
 	}
 }
 
+func TestHostSearchReturnsTransportErrorsForFailedReads(t *testing.T) {
+	host := newSearchCallers(&recordingSearch{err: errors.New("disk")})
+	client := newSearchClient(t, host, "token-a")
+	text := newTextSearchClient(t, host, "token-a")
+	ctx := t.Context()
+	_, stateErr := client.GetEmbeddingState(ctx, connect.NewRequest(&v1.GetEmbeddingStateRequest{}))
+	_, statsErr := text.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
+	_, embedErr := client.EmbedTexts(ctx, connect.NewRequest(&v1.EmbedTextsRequest{}))
+	_, sampleErr := client.SampleSimilarities(ctx, connect.NewRequest(&v1.SampleSimilaritiesRequest{}))
+	_, bestErr := client.GetBestSimilarity(ctx, connect.NewRequest(&v1.GetBestSimilarityRequest{}))
+	_, nearestErr := client.FindNearestChunks(ctx, connect.NewRequest(&v1.FindNearestChunksRequest{}))
+	_, textErr := text.SearchText(ctx, connect.NewRequest(&v1.SearchTextRequest{Query: "sea"}))
+	for name, err := range map[string]error{
+		"state": stateErr, "stats": statsErr, "embed": embedErr, "sample": sampleErr,
+		"best": bestErr, "nearest": nearestErr, "text": textErr,
+	} {
+		if connect.CodeOf(err) != connect.CodeInternal {
+			t.Errorf("%s: error = %v, want internal", name, err)
+		}
+	}
+}
+
+func TestHostSearchReportsCancellationBeforeAnIndexFailure(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	code, err := answerSearch(ctx, plugin.ErrNoSearchSource)
+	if code != 0 || connect.CodeOf(err) != connect.CodeCanceled || !errors.Is(err, context.Canceled) {
+		t.Errorf("answer = %v, %v, want canceled", code, err)
+	}
+}
+
+func TestHostSearchChecksTheTokenBeforeSelectingAVault(t *testing.T) {
+	for _, host := range []*callers{newCallers(), newSearchCallers(&recordingSearch{})} {
+		endpoint := searchEndpoint{endpoint: &Endpoint{callers: host.asCallers()}}
+		header := http.Header{"Authorization": {"Bearer unknown"}, "Numen-Vault": {"unknown"}}
+		call, err := endpoint.begin(header)
+		if connect.CodeOf(err) != connect.CodeUnauthenticated || call.hasVault || call.search != nil {
+			t.Errorf("begin = %+v, %v, want unauthenticated", call, err)
+		}
+	}
+}
+
 func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 	ctx := t.Context()
 
@@ -269,6 +311,15 @@ func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 	embedded, err := newSearchClient(t, noSearch, "token-a").EmbedTexts(ctx, connect.NewRequest(&v1.EmbedTextsRequest{Texts: []string{"a"}}))
 	if err != nil || embedded.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
 		t.Errorf("a host with no search answered %v (%v)", embedded.Msg, err)
+	}
+	noSearchClient := newSearchClient(t, noSearch, "token-a")
+	noSearchState, err := noSearchClient.GetEmbeddingState(ctx, connect.NewRequest(&v1.GetEmbeddingStateRequest{}))
+	if err != nil || noSearchState.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("state without an index = %v (%v)", noSearchState, err)
+	}
+	noSearchFloor, err := noSearchClient.GetSearchFloor(ctx, connect.NewRequest(&v1.GetSearchFloorRequest{}))
+	if err != nil || noSearchFloor.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("floor without an index = %v (%v)", noSearchFloor, err)
 	}
 
 	for _, tc := range []struct {

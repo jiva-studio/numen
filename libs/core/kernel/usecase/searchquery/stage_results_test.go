@@ -12,6 +12,22 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+func TestPartialResultsHaveIndependentSlice(t *testing.T) {
+	input := searchquery.SearchResults{Results: []searchquery.SearchResult{{Document: searchquery.Document{Path: "a.md"}}}}
+	reportPartial(input, func(partial searchquery.SearchResults) { partial.Results[0].Document.Path = "b.md" })
+	if input.Results[0].Document.Path != "a.md" {
+		t.Errorf("source changed to %q", input.Results[0].Document.Path)
+	}
+}
+
+func TestRerankWithoutUnitsSkipsReaders(t *testing.T) {
+	stage := NewApplyStages(ApplyStagesDeps{})
+	result, err := stage.rerank(t.Context(), domain.Vault{}, searchquery.SearchResults{}, searchquery.RerankStage{}, searchquery.Request{})
+	if err != nil || len(result.Results) != 0 || len(result.Reranks) != 0 {
+		t.Errorf("empty stage = %+v, %v", result, err)
+	}
+}
+
 func TestSortStageRunsBeforeTop(t *testing.T) {
 	t.Parallel()
 	stages := NewApplyStages(ApplyStagesDeps{})
@@ -43,6 +59,9 @@ func TestRerankReadsEachFileOnceAndUsesWholeDocumentTitles(t *testing.T) {
 		if err != nil || got.prose != "heading\nbody" {
 			t.Errorf("read = %+v, %v", got, err)
 		}
+	}
+	if file, err := files.read(t.Context(), searchquery.SearchResult{Document: searchquery.Document{Path: "book.pdf", SourceKind: domain.KindFile}}); err != nil || file.isRead {
+		t.Errorf("whole file = %v, %v, want no read", file, err)
 	}
 	if reads != 1 {
 		t.Errorf("file reads = %d, want 1", reads)
@@ -124,9 +143,17 @@ func TestRerankFailuresPreserveTheConnectionAndReason(t *testing.T) {
 		{errors.New("timeout"), messageRerankFailed, "timeout"},
 	} {
 		got := newRerankFailure("test", test.err)
-		if got.ConnectionName != "test" || got.Message != test.message || got.Reason != test.reason || got.Params["name"] != "test" {
+		if got.ConnectionName != "test" || got.Message != test.message || got.Reason != test.reason ||
+			got.Params["name"] != "test" || (got.Message == messageRerankFailed && got.Params["reason"] != test.reason) {
 			t.Errorf("failure = %+v, want %s, %s", got, test.message, test.reason)
 		}
+	}
+}
+
+func TestRerankFailureWithoutRows(t *testing.T) {
+	failure := newRerankFailure("test", &connection.AllFailedError{})
+	if failure.Message != messageRerankFailed || failure.Params["reason"] != failure.Reason {
+		t.Errorf("failure = %+v, want generic rerank failure", failure)
 	}
 }
 

@@ -77,6 +77,24 @@ func TestSearchPropagatesErrorsFromEachExecutionStep(t *testing.T) {
 	}
 }
 
+func TestSearchCancellationBeforeAndAfterEvaluation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	find := searchquery.NewFindSearchResults(searchquery.FindSearchResultsDeps{
+		Clock: testsupport.NewClock(), Parser: celquery.NewParser(searchquerydomain.DefaultLimits()),
+		Evaluate: func(context.Context, domain.Vault, searchquerydomain.Query, *time.Location, searchquerydomain.Limits, string) (searchquerydomain.SearchResults, error) {
+			return searchquerydomain.SearchResults{}, nil
+		},
+		FillDocuments: func(context.Context, domain.Vault, []searchquerydomain.SearchResult) error { cancel(); return nil },
+	})
+	if _, err := find.Execute(ctx, domain.Vault{}, searchquerydomain.Request{Text: `words("a")`}); !errors.Is(err, context.Canceled) {
+		t.Errorf("after filling documents: %v, want cancellation", err)
+	}
+	if _, err := find.Execute(ctx, domain.Vault{}, searchquerydomain.Request{Limit: -1}); !errors.Is(err, context.Canceled) {
+		t.Errorf("before validation: %v, want cancellation", err)
+	}
+}
+
 func TestSearchValidatesTheLimitBeforeParsing(t *testing.T) {
 	t.Parallel()
 	find := searchquery.NewFindSearchResults(searchquery.FindSearchResultsDeps{Clock: testsupport.NewClock(), Parser: celquery.NewParser(searchquerydomain.DefaultLimits())})

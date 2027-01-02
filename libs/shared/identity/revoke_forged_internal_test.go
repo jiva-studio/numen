@@ -94,6 +94,90 @@ func TestRoster_RefusesIncompleteDeviceEntries(t *testing.T) {
 	}
 }
 
+func TestIncompleteEntriesDoNotAddDevicesOrGrants(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	sign := f.other.Public().Sign
+	chain := Chain{entries: entryLog{
+		{Kind: KindGenesis},
+		{Kind: KindAddDevice},
+		{Kind: KindRevokeDevice},
+		{Kind: KindRotateKeys},
+	}}
+	if err := chain.Verify(); !errors.Is(err, ErrMalformed) {
+		t.Errorf("missing genesis: error = %v, want ErrMalformed", err)
+	}
+	if chain.Root().Sign != nil {
+		t.Error("the incomplete genesis supplied a root")
+	}
+	roster := chain.GetRoster()
+	if len(roster.ListActive()) != 0 || len(roster.ListRevoked()) != 0 ||
+		len(roster.ListDeviceAdditions()) != 0 || roster.IsAddedByRestore(sign) {
+		t.Error("an incomplete entry contributed a device")
+	}
+	if _, ok := roster.GetBoundaries(sign); ok || len(roster.GetRevokedSince(Chain{})) != 0 {
+		t.Error("an incomplete entry revoked a device")
+	}
+	history := chain.GetKeyHistory()
+	if history.AccountBoxKey() != [32]byte{} || history.HasAccountBoxKey([32]byte{}) || len(history.WrappedForRecovery().Bytes()) != 0 {
+		t.Error("the incomplete genesis supplied account keys")
+	}
+	if history.getKeyEpoch(sign) != 0 || history.getKeyIndex(sign) != -1 {
+		t.Error("an incomplete entry granted keys")
+	}
+}
+
+func TestGenesisRequiresACompleteSignerAndRecoveryKey(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	genesis := f.chain.entries[0]
+	short := genesis
+	short.Signer = short.Signer[:len(short.Signer)-1]
+	if (entryLog{short}).hasValidSignature(0) {
+		t.Error("a truncated signer verified")
+	}
+	recovery, err := newRecoveryKey([32]byte{1}, [32]byte{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalid := *genesis.Genesis
+	invalid.Recovery.Box = [32]byte{}
+	genesis.Genesis = &invalid
+	entries := entryLog{genesis}
+	entries.sign(0, recovery)
+	if err := (Chain{entries: entries}).Verify(); !errors.Is(err, ErrMalformed) {
+		t.Errorf("invalid recovery key: error = %v, want ErrMalformed", err)
+	}
+}
+
+func TestHistoryHasNoBoxOutsideRecordedEpochs(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	history := f.chain.GetKeyHistory()
+	if got := history.getAccountBox(0); got != f.keys.BoxPublicKey() {
+		t.Error("epoch zero lost its account box")
+	}
+	if got := history.getAccountBox(2); got != [32]byte{} {
+		t.Error("a future epoch has an account box")
+	}
+	if got := (KeyHistory{}).getAccountBox(0); got != [32]byte{} {
+		t.Error("the empty history has an account box")
+	}
+	if got := (Chain{entries: entryLog{{Kind: KindGenesis}}}).GetKeyHistory().getAccountBox(0); got != [32]byte{} {
+		t.Error("an incomplete genesis supplied an account box")
+	}
+}
+
+func TestPreviousKeysRejectTruncatedRecords(t *testing.T) {
+	t.Parallel()
+	for _, size := range []int{0, previousKeysSize - 1, previousKeysSize + 1} {
+		box, previous, err := openPreviousKeys([32]byte{}, 1, make([]byte, size))
+		if !errors.Is(err, ErrUnwrap) || box != [32]byte{} || previous != [32]byte{} {
+			t.Errorf("record of %d bytes: error = %v, want ErrUnwrap and no keys", size, err)
+		}
+	}
+}
+
 func TestRoster_RefusesMalformedRotationEntries(t *testing.T) {
 	t.Parallel()
 	f := newForgery(t)
@@ -196,8 +280,21 @@ func TestAdopt_RevokeWithUnsealedKeyHistoryRejected(t *testing.T) {
 	state := f.newOtherState(t)
 	forged := f.resign(func(e *Entry) { e.Revoke.PreviousKeys = make([]byte, previousKeysSize) })
 
-	if _, err := state.Adopt(forged); !errors.Is(err, ErrWrapMismatch) {
-		t.Errorf("Adopt() = %v, want ErrWrapMismatch", err)
+	if _, err := state.Adopt(forged); !errors.Is(err, ErrWrapMismatch) || !errors.Is(err, ErrUnwrap) {
+		t.Errorf("Adopt() = %v, want ErrWrapMismatch with ErrUnwrap", err)
+	}
+}
+
+func TestAdoptRejectsAnUnreadableDeviceGrant(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	state := f.newOtherState(t)
+	chain := f.resign(func(e *Entry) {
+		e.Revoke.Wrapped = slices.Clone(e.Revoke.Wrapped)
+		e.Revoke.Wrapped[1].Wrapped = WrappedAccountKeys{sealed: make([]byte, wrappedSize)}
+	})
+	if _, err := state.Adopt(chain); !errors.Is(err, ErrWrapMismatch) || !errors.Is(err, ErrUnwrap) {
+		t.Errorf("Adopt() = %v, want ErrWrapMismatch with ErrUnwrap", err)
 	}
 }
 
@@ -227,7 +324,7 @@ func TestAdopt_RejectsARevokeWhoseKeyHistoryHasAnotherBoxThanTheEpochBefore(t *t
 		t.Fatal(err)
 	}
 
-	if _, err := state.Adopt(forged); !errors.Is(err, ErrWrapMismatch) {
-		t.Errorf("Adopt() = %v, want ErrWrapMismatch", err)
+	if _, err := state.Adopt(forged); !errors.Is(err, ErrWrapMismatch) || !errors.Is(err, ErrUnwrap) {
+		t.Errorf("Adopt() = %v, want ErrWrapMismatch with ErrUnwrap", err)
 	}
 }

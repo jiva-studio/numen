@@ -31,6 +31,31 @@ func (n *scopedNameIndex) GetScopedNameMatches(_ context.Context, _ domain.Vault
 	return n.nameIndex, n.err
 }
 
+func TestNameLookupUsesScopeOnlyWithKindsAndIndex(t *testing.T) {
+	idx := &scopedNameIndex{nameIndex: nameIndex{{Path: "a.md"}}, err: errors.New("scoped lookup")}
+	for _, test := range []struct {
+		index search.NameMatches
+		scope search.Parameters
+	}{
+		{idx, search.Parameters{}},
+		{nameIndex{{Path: "a.md"}}, search.Parameters{Kinds: []domain.SourceKind{domain.KindNote}}},
+	} {
+		result, err := search.NewFindNames(test.index, &kindsOf{}, nil).ExecuteScoped(t.Context(), domain.Vault{ID: "v"}, "a", 1, test.scope)
+		if err != nil || len(result.Matches) != 1 || result.Matches[0].Path != "a.md" {
+			t.Errorf("scope %+v: matches = %v, error = %v, want a.md", test.scope, result.Matches, err)
+		}
+	}
+}
+
+func TestPluginNamesPropagateCallerCancellation(t *testing.T) {
+	find := search.NewFindNames(nameIndex{{Path: "/plugin/example/texts/group/item"}}, &kindsOf{}, func() sourceport.PluginReader { return hangingReader{} })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := find.Execute(ctx, domain.Vault{ID: "v"}, "a", 1); !errors.Is(err, context.Canceled) {
+		t.Errorf("plugin name lookup = %v, want cancellation", err)
+	}
+}
+
 func TestScopedNamesPassFiltersAndClampTheLimit(t *testing.T) {
 	index := &scopedNameIndex{}
 	find := search.NewFindNames(index, &kindsOf{}, nil)

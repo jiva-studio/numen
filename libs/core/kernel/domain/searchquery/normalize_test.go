@@ -42,6 +42,24 @@ func TestQueryTextCountsBytesAtTheExactLimit(t *testing.T) {
 	}
 }
 
+func TestNormalizeAcceptsTheExactConditionSizeAndRejectsOneMoreCondition(t *testing.T) {
+	limits := DefaultLimits()
+	limits.MaxConditionBytes = 4
+	limits.MaxConditions = 1
+	raw := RawNode{Operator: OperatorAnd, Children: []RawNode{
+		{Leaf: RawLeaf{Kind: LeafWords, Text: "月a"}},
+	}}
+	if _, err := Normalize(raw, nil, limits, time.UTC); err != nil {
+		t.Fatalf("one condition of four bytes: %v", err)
+	}
+	raw.Children = append(raw.Children, RawNode{Leaf: RawLeaf{Kind: LeafWords, Text: "sea"}})
+	_, err := Normalize(raw, nil, limits, time.UTC)
+	failure, ok := errors.AsType[*ParseError](err)
+	if !ok || len(failure.Problems) != 1 || failure.Problems[0].Message != "searchQuery.tooManyConditions" {
+		t.Errorf("two conditions: %v, want the condition count error", err)
+	}
+}
+
 func TestNormalizeReportsEachInvalidLeafAtItsOwnPosition(t *testing.T) {
 	limits := DefaultLimits()
 	count := strconv.Itoa(limits.MaxConditionBytes)
@@ -113,7 +131,7 @@ func TestNormalizeSharesOnlyEqualConditionsAndKeepsPositiveOccurrences(t *testin
 		t.Errorf("conditions = %+v", q.Conditions)
 	}
 	for i, index := range []int{0, 1, 0, 1} {
-		if q.Root.Children[i].Leaf.ConditionIndex != index {
+		if q.Root.Children[i].Leaf.ConditionIndex != index || q.Root.Children[i].IsNegated != (i == 0 || i == 3) {
 			t.Errorf("child %d = %+v", i, q.Root.Children[i])
 		}
 	}

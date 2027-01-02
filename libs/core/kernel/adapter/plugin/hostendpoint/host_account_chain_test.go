@@ -326,6 +326,24 @@ func TestBoundariesForADeviceWithNoPendingRevokeAnswerErrorCodeNoPendingRevoke(t
 	}
 }
 
+func TestRevokeBoundaryLogAndVersionLimits(t *testing.T) {
+	hash := make([]byte, 32)
+	for _, position := range []*v1.LogPosition{
+		{Version: 1, Hash: hash},
+		{Log: make([]byte, 33), Version: 1, Hash: hash},
+		{Log: []byte{1}, Hash: hash},
+		{Log: []byte{1}, Version: 1, Hash: make([]byte, 31)},
+	} {
+		if _, err := readBoundaries([]*v1.LogPosition{position}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("boundary %v: error = %v, want invalid argument", position, err)
+		}
+	}
+	positions, err := readBoundaries([]*v1.LogPosition{{Log: make([]byte, 32), Version: 1, Hash: hash}})
+	if err != nil || len(positions) != 1 || positions[0].Version != 1 {
+		t.Errorf("boundary = %v, %v, want 32 byte log at version 1", positions, err)
+	}
+}
+
 func TestABoundaryWithAHashThatIsNotThirtyTwoBytesIsAnInvalidArgument(t *testing.T) {
 	s := newRevokeSetup(t)
 
@@ -395,10 +413,10 @@ func TestAFailedRevokeEndsAndALongReasonIsAnInvalidArgument(t *testing.T) {
 		}))
 	}
 
-	if _, err := failed(strings.Repeat("a", maxRevokeDetail+1)); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("a reason of %d characters: error = %v, want invalid argument", maxRevokeDetail+1, err)
+	if _, err := failed(strings.Repeat("a", 501)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a reason of %d characters: error = %v, want invalid argument", 501, err)
 	}
-	if _, err := failed("refused"); err != nil {
+	if _, err := failed(strings.Repeat("é", 500)); err != nil {
 		t.Fatal(err)
 	}
 	if s.getPendingChain(t).GetIsPending() {

@@ -16,6 +16,9 @@ func TestVerify_RefusesAnEntryOlderThanTheEntryBefore(t *testing.T) {
 	if err := chain.Verify(); !errors.Is(err, ErrEntryTime) {
 		t.Errorf("error = %v, want ErrEntryTime", err)
 	}
+	if err := chain.VerifyAt(time.Unix(1_700_000_100, 0)); !errors.Is(err, ErrEntryTime) {
+		t.Errorf("VerifyAt() error = %v, want ErrEntryTime", err)
+	}
 }
 
 func TestAppendDevice_DatesAnEntryNoEarlierThanTheEntryBefore(t *testing.T) {

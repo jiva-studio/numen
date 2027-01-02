@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/indexstate"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 )
@@ -123,5 +124,28 @@ func TestTheCodecDistinguishesNullFromAnEmptyList(t *testing.T) {
 		if err != nil || !strings.Contains(string(encoded), raw[1:len(raw)-1]) {
 			t.Errorf("round trip of %s returned %s, %v", raw, encoded, err)
 		}
+	}
+}
+
+func TestIndexDecodeRejectsEachInvalidField(t *testing.T) {
+	for name, raw := range map[string]string{
+		"invalid recipe":    `{"feedId":"first","files":{},"seq":1,"recipe":42}`,
+		"missing files":     `{"feedId":"first","seq":1}`,
+		"missing feed":      `{"files":{},"seq":1}`,
+		"negative sequence": `{"feedId":"first","files":{},"seq":-1}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if state, ok := (recordjson.IndexCodec{}).Decode([]byte(raw)); ok {
+				t.Errorf("Decode(%q) = %+v, want invalid index", raw, state)
+			}
+		})
+	}
+}
+
+func TestIndexDecodeAcceptsAnEmptyFeedAtSequenceZero(t *testing.T) {
+	state, ok := (recordjson.IndexCodec{}).Decode([]byte(`{"feedId":"first","files":{},"seq":0}`))
+	want := indexstate.State{FeedID: "first", Files: map[int64]indexstate.File{}}
+	if !ok || !reflect.DeepEqual(state, want) {
+		t.Errorf("Decode = (%+v, %v), want (%+v, true)", state, ok, want)
 	}
 }

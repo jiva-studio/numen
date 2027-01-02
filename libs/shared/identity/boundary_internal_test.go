@@ -27,6 +27,12 @@ func TestBoundaryPinsRequireAnEarlierEntryInTheSameLog(t *testing.T) {
 			t.Errorf("version %d: pinned = %v", version, pinned)
 		}
 	}
+	if roster.IsTrustedAt(f.revoked.Sign, LogPosition{Log: []byte("other"), Version: 1}) {
+		t.Error("the revoked device has no boundary for the other log")
+	}
+	if _, ok := roster.GetBoundaries(f.other.Public().Sign); ok {
+		t.Error("the active device has a revocation boundary")
+	}
 }
 
 func TestVerify_RefusesSignedBoundariesThatAreNotStrictlyAscendingByLog(t *testing.T) {

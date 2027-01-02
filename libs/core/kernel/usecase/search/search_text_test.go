@@ -41,6 +41,19 @@ func TestSearchTextPropagatesFinderFailureAndScope(t *testing.T) {
 	}
 }
 
+func TestExcerptAtTheByteLimitAndNearTheEnd(t *testing.T) {
+	exact := strings.Repeat("a", 1200)
+	long := strings.Repeat("b", 1400)
+	finder := &recordingFinder{found: []domain.SearchResult{{Text: exact, MatchOffset: 900}, {Text: long, MatchOffset: 1350}}}
+	got, err := search.NewSearchText(finder).Execute(t.Context(), getMarshVault(), search.SearchResultQuery{Query: "a", Limit: 1, ResultsPerSource: 1})
+	if err != nil || len(got) != 2 || got[0].Text != exact || got[1].Text != long[1050:] {
+		t.Errorf("excerpts = %v, %v, want the full passage and the last 350 bytes", got, err)
+	}
+	if got := search.GetResultsPerSource(1, 10); got != 1 {
+		t.Errorf("per source = %d, want 1", got)
+	}
+}
+
 func TestSearchTextTrimsPartialRunesAtBothExcerptEdges(t *testing.T) {
 	middle := strings.Repeat("b", 1196)
 	text := strings.Repeat("a", 300) + "😀" + middle + "😀" + strings.Repeat("c", 500)

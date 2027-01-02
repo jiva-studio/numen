@@ -135,6 +135,7 @@ func TestParseLinkPayload_RefusesWhatIsNotAVersionOneLink(t *testing.T) {
 		"long secret":                            before("&s=") + "&s=" + enc.EncodeToString(make([]byte, 17)),
 		"short channel":                          strings.Replace(good, "c="+enc.EncodeToString(payload.Channel[:]), "c="+enc.EncodeToString(make([]byte, 15)), 1),
 		"not base64":                             before("&k=") + "&k=!!!&s=" + enc.EncodeToString(payload.Secret[:]),
+		"invalid secret suffix":                  good + "!",
 		"server not http":                        good + "&h=ftp://sync.example.org",
 		"server without a host":                  good + "&h=https://",
 		"server with a user":                     good + "&h=https://user@sync.example.org",
@@ -239,7 +240,16 @@ func TestLinkChannel_CarriesMessagesBothWays(t *testing.T) {
 	t.Parallel()
 	displayer, scanner := newPair(t).connect(t)
 	for _, text := range []string{"one", "", "three"} {
-		opened, err := displayer.Open(scanner.Seal([]byte(text)))
+		sealed := scanner.Seal([]byte(text))
+		if text == "" {
+			if len(sealed) != 24 {
+				t.Fatalf("empty message length = %d, want 24", len(sealed))
+			}
+			if _, err := displayer.Open(sealed[:23]); !errors.Is(err, identity.ErrLinkAuth) {
+				t.Errorf("truncated empty message: error = %v, want ErrLinkAuth", err)
+			}
+		}
+		opened, err := displayer.Open(sealed)
 		if err != nil || string(opened) != text {
 			t.Errorf("scanner to displayer: %q, %v, want %q", opened, err, text)
 		}
@@ -319,6 +329,7 @@ func TestLinkKeyExchange_MatchesPinnedKeySchedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	vector := readLinkVector(t, scannerPrivate, payload)
+	wrongHello := append(bytes.Clone(vector.scannerPublic), vector.seal(t, vector.s2d, 0, "other")...)
 	want := append(bytes.Clone(vector.scannerPublic), vector.seal(t, vector.s2d, 0, "hello")...)
 	if !bytes.Equal(first, want) {
 		t.Errorf("first message = %x\nwant            %x", first, want)
@@ -327,6 +338,9 @@ func TestLinkKeyExchange_MatchesPinnedKeySchedule(t *testing.T) {
 	displayer, _, err := identity.NewLinkDisplayer(fixedBytes(1, 64), linkChannelID(), "")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, _, err := displayer.Accept(wrongHello); !errors.Is(err, identity.ErrLinkAuth) {
+		t.Errorf("unexpected greeting: error = %v, want ErrLinkAuth", err)
 	}
 	reply, displayerChannel, err := displayer.Accept(first)
 	if err != nil {
@@ -423,8 +437,8 @@ func TestLinkChannel_RefusesAMessageWithAnyChangedByteAndStillOpensTheRightOne(t
 	for i := range sealed {
 		changed := bytes.Clone(sealed)
 		changed[i] ^= 0x01
-		if _, err := displayer.Open(changed); err == nil {
-			t.Fatalf("byte %d changed: the message opened", i)
+		if plain, err := displayer.Open(changed); plain != nil || !errors.Is(err, identity.ErrLinkAuth) {
+			t.Fatalf("byte %d changed: plaintext length = %d, error = %v, want nil and ErrLinkAuth", i, len(plain), err)
 		}
 	}
 	if _, err := displayer.Open(sealed[:len(sealed)-1]); !errors.Is(err, identity.ErrLinkAuth) {

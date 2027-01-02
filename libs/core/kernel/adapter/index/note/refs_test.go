@@ -22,6 +22,10 @@ func TestEmptyReferenceReadsReturnUsableMaps(t *testing.T) {
 	if err != nil || types == nil || len(types) != 0 {
 		t.Errorf("GetTypes = %v, %v, want an empty map", types, err)
 	}
+	heads, err := q.GetHeads(ctx, vaultOne, nil)
+	if err != nil || heads == nil || len(heads) != 0 {
+		t.Errorf("GetHeads = %v, %v, want an empty map", heads, err)
+	}
 	headings, err := q.GetHeadings(ctx, vaultOne, nil)
 	if err != nil || headings == nil || len(headings) != 0 {
 		t.Errorf("GetHeadings = %v, %v, want an empty map", headings, err)
@@ -113,8 +117,11 @@ func TestReferenceReadsReturnCancellationBeforeAndAfterVaultLookup(t *testing.T)
 		if types, err := q.GetTypes(ctx, vaultOne, paths); !errors.Is(err, context.Canceled) || types != nil {
 			t.Errorf("%s GetTypes = %v, %v", stage, types, err)
 		}
-		if _, found, err := q.GetOpeningNote(t.Context(), vaultOne); err != nil || !found {
-			t.Fatalf("opening note found = %v, err = %v", found, err)
+		if heads, err := q.GetHeads(ctx, vaultOne, paths); !errors.Is(err, context.Canceled) || heads != nil {
+			t.Errorf("%s GetHeads = %v, %v", stage, heads, err)
+		}
+		if _, err := q.GetNotes(t.Context(), vaultOne, []string{"other.md"}); err != nil {
+			t.Fatalf("load vault row: %v", err)
 		}
 	}
 	if _, err := q.GetHeadings(ctx, vaultOne, paths); !errors.Is(err, context.Canceled) {

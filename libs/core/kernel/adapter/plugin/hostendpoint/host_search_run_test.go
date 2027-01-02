@@ -264,6 +264,18 @@ func TestAHostWithoutSearchesAnswersNoModel(t *testing.T) {
 	if err != nil || check.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
 		t.Fatalf("check %v (%v), want NO_SEARCH_SOURCE", check, err)
 	}
+	page, err := client.GetSearch(t.Context(), connect.NewRequest(&v1.GetSearchRequest{}))
+	if err != nil || page.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("get = %v (%v), want NO_SEARCH_SOURCE", page, err)
+	}
+	removed, err := client.DeleteSearch(t.Context(), connect.NewRequest(&v1.DeleteSearchRequest{}))
+	if err != nil || removed.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("delete = %v (%v), want NO_SEARCH_SOURCE", removed, err)
+	}
+	functions, err := client.ListSearchFunctions(t.Context(), connect.NewRequest(&v1.ListSearchFunctionsRequest{}))
+	if err != nil || functions.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("list = %v (%v), want NO_SEARCH_SOURCE", functions, err)
+	}
 }
 
 func TestSearchCallsWithoutAVaultStillCheckThePluginToken(t *testing.T) {
@@ -279,5 +291,13 @@ func TestSearchCallsWithoutAVaultStillCheckThePluginToken(t *testing.T) {
 	_, err = unknown.CheckSearchQuery(ctx, connect.NewRequest(&v1.CheckSearchQueryRequest{Query: `words("tide")`}))
 	if readCode(t, err) != connect.CodeUnauthenticated {
 		t.Errorf("check with an unknown token: %v", err)
+	}
+	_, getErr := unknown.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{}))
+	_, deleteErr := unknown.DeleteSearch(ctx, connect.NewRequest(&v1.DeleteSearchRequest{}))
+	_, listErr := unknown.ListSearchFunctions(ctx, connect.NewRequest(&v1.ListSearchFunctionsRequest{}))
+	for name, err := range map[string]error{"get": getErr, "delete": deleteErr, "list": listErr} {
+		if connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Errorf("%s: error = %v, want unauthenticated", name, err)
+		}
 	}
 }

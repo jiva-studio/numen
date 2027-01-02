@@ -1,6 +1,7 @@
 package search
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -36,6 +37,48 @@ func TestMergeOrdersEqualRanksByPathThenChunkAndPreservesFirstResult(t *testing.
 	want := []domain.ChunkID{"shared", "b", "c", "a"}
 	if !slices.Equal(chunksIn(got), want) || got[0].Title != "First" {
 		t.Fatalf("merged results: %+v, want %v with first title", got, want)
+	}
+}
+
+func TestReciprocalRanksNearTheOrderThreshold(t *testing.T) {
+	for _, tc := range []struct {
+		second, last int
+		want         string
+	}{
+		{14, 34, "a"}, {23, 70, "b"},
+	} {
+		first := make([]domain.SearchResult, tc.second)
+		next := make([]domain.SearchResult, tc.last)
+		for i := range first {
+			first[i].ChunkID = domain.ChunkID(fmt.Sprintf("x%d", i))
+		}
+		for i := range next {
+			next[i].ChunkID = domain.ChunkID(fmt.Sprintf("y%d", i))
+		}
+		first[0].ChunkID = "a"
+		next[tc.last-1].ChunkID = "a"
+		first[tc.second-1].ChunkID = "b"
+		next[tc.second-1].ChunkID = "b"
+		results := merge(ParticipantResults{Results: first}, ParticipantResults{Results: next})
+		var pair []domain.ChunkID
+		for _, hit := range results {
+			if hit.ChunkID == "a" || hit.ChunkID == "b" {
+				pair = append(pair, hit.ChunkID)
+			}
+		}
+		if len(pair) != 2 || string(pair[0]) != tc.want {
+			t.Errorf("ranks 1/%d vs %d/%d: order = %v, want %s first", tc.last, tc.second, tc.second, pair, tc.want)
+		}
+	}
+}
+
+func TestLeadingSectionsRespectTheTotalLimit(t *testing.T) {
+	lead := domain.SearchResult{ChunkID: "lead", Path: "a.md", Start: 1}
+	hit := domain.SearchResult{ChunkID: "hit", Path: "a.md", Start: 10}
+	rankings := []ParticipantResults{{Results: []domain.SearchResult{hit}}, {IsLeading: true, Results: []domain.SearchResult{lead}}}
+	got := collapse([]domain.SearchResult{hit}, rankings, 2, 1)
+	if !slices.Equal(chunksIn(got), []domain.ChunkID{"lead"}) {
+		t.Errorf("chunks = %v, want the leading section only", chunksIn(got))
 	}
 }
 

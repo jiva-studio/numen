@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -185,6 +186,11 @@ func TestRevokeDevice_ReportsTheRandomSourceFailure(t *testing.T) {
 	if !errors.Is(err, broken) {
 		t.Errorf("RevokeDevice() error = %v, want the reader failure", err)
 	}
+	short := bytes.NewReader(make([]byte, 65))
+	chain, _, err := m.chain.RevokeDevice(m.first, m.firstKeys, m.second.Public().Sign, nil, short, epoch())
+	if !errors.Is(err, io.ErrUnexpectedEOF) || chain.Len() != 0 {
+		t.Errorf("short nonce: error = %v, chain length = %d, want io.ErrUnexpectedEOF and an empty chain", err, chain.Len())
+	}
 }
 
 func TestRevokeDevice_RefusesToRevokeTheSigner(t *testing.T) {
@@ -246,6 +252,9 @@ func TestAppendDevice_RefusesTheKeyOfARevokedDeviceAgain(t *testing.T) {
 
 func TestAppendDevice_RefusesAThirtyThirdActiveDevice(t *testing.T) {
 	t.Parallel()
+	if identity.MaxActiveDevices != 32 {
+		t.Fatalf("MaxActiveDevices = %d, want 32", identity.MaxActiveDevices)
+	}
 	a := newChainOf(t)
 	chain := a.chain
 	var err error
@@ -267,11 +276,15 @@ func TestChain_CountsEpochsAndOpensTheKeyHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	chain, keys := m.revokeSecond(t)
+	intermediate, err := keys.SealForPlugin(rand.Reader, sealPluginID, []byte(revokeContext), []byte("milk"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	third := newDeviceOf(t)
 	if chain, err = appended(chain, m.first, third.Public(), "Tablet", epoch().Add(2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	chain, _, err = chain.RevokeDevice(m.first, keys, third.Public().Sign, nil, rand.Reader, epoch().Add(3*time.Hour))
+	chain, fresh, err := chain.RevokeDevice(m.first, keys, third.Public().Sign, nil, rand.Reader, epoch().Add(3*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,9 +306,13 @@ func TestChain_CountsEpochsAndOpensTheKeyHistory(t *testing.T) {
 	if history.Epoch() != 2 {
 		t.Errorf("Epoch() of the keys = %d, want 2", history.Epoch())
 	}
-	opened, err := history.OpenForPlugin(sealPluginID, []byte(revokeContext), oldSealed)
-	if err != nil || string(opened) != "eggs" {
-		t.Errorf("a seal of epoch 0 opened = %q, error = %v, want eggs", opened, err)
+	for name, account := range map[string]identity.AccountKeys{"after revocation": fresh, "after reopening": history} {
+		for want, sealed := range map[string][]byte{"eggs": oldSealed, "milk": intermediate} {
+			opened, err := account.OpenForPlugin(sealPluginID, []byte(revokeContext), sealed)
+			if err != nil || string(opened) != want {
+				t.Errorf("%s: opened = %q, error = %v, want %q", name, opened, err, want)
+			}
+		}
 	}
 	if _, err := latest.OpenForPlugin(sealPluginID, []byte(revokeContext), oldSealed); !errors.Is(err, identity.ErrUnwrap) {
 		t.Errorf("keys without the history opened epoch 0: %v", err)
