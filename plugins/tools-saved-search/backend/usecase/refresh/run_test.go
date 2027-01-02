@@ -323,13 +323,49 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 	t.Run("good search propagates store write error", func(t *testing.T) {
 		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+		rig.search.startErr = errors.New("search failed")
+		if err := rig.batch.RunDue(t.Context(), unitVault); !errors.Is(err, rig.search.startErr) {
+			t.Fatal(err)
+		}
+		rig.search.startErr = nil
 		writeErr := errors.New("write failed")
 		rig.store.writeErr = writeErr
 
 		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, writeErr) {
 			t.Errorf("err = %v, want %v", err, writeErr)
 		}
+		if len(rig.tasks.finished) != 0 {
+			t.Errorf("finished tasks = %v, want the failure retained until the record is saved", rig.tasks.finished)
+		}
 	})
+}
+
+func TestInteractiveRecoveryLogsAnErrorFinishingTheRefresh(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+	rig.search.startErr = errors.New("search failed")
+	if err := rig.batch.RunDue(t.Context(), unitVault); !errors.Is(err, rig.search.startErr) {
+		t.Fatal(err)
+	}
+	rig.search.startErr = nil
+	rig.tasks.finishErr = errors.New("task list unavailable")
+	if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); err != nil {
+		t.Fatal(err)
+	}
+	if messages := rig.log.getMessages(); !slices.Contains(messages, "saved search: clear the failed refresh") {
+		t.Errorf("logs = %v, want the error finishing the refresh", messages)
+	}
+}
+
+func TestEachIndexChangeAdvancesTheVaultGeneration(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	before := rig.runs.records.getGeneration(unitVault)
+	if err := rig.batch.MarkStale(t.Context(), unitVault); err != nil {
+		t.Fatal(err)
+	}
+	if got := rig.runs.records.getGeneration(unitVault); got != before+1 {
+		t.Errorf("generation after invalidation = %d, want %d", got, before+1)
+	}
 }
 
 func TestRecordFailureBranches(t *testing.T) {
@@ -352,6 +388,16 @@ func TestRecordFailureBranches(t *testing.T) {
 		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", host.ErrNotExist)
 		if rec.Failure != "" || len(rig.store.files) != 0 {
 			t.Errorf("rec=%+v files=%d, want nothing written on ErrNotExist", rec, len(rig.store.files))
+		}
+	})
+
+	t.Run("canceled search with a live parent writes nothing", func(t *testing.T) {
+		rig := newFakeRig(t, 0)
+		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+		rig.search.startErr = context.Canceled
+		record, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
+		if !errors.Is(err, context.Canceled) || record.Failure != "" || len(rig.store.files) != 0 {
+			t.Errorf("record = %+v, err = %v, files = %d, want cancellation without a cache write", record, err, len(rig.store.files))
 		}
 	})
 
