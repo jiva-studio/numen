@@ -39,7 +39,7 @@ func TestCollectionRecutsAShortAnswerWithoutRequestingAVector(t *testing.T) {
 		sources := pluginindex.NewPluginSources(records, reader.Read, testsupport.GetMachine(), cut, func(domain.VaultID) {
 			wakes++
 		})
-		publishPluginExample(t, sources, v, key, reader.text)
+		publishPluginExample(ctx, t, sources, v, key, reader.text)
 	}
 	if wakes != 1 {
 		t.Errorf("two passes woke embedding %d times, want once", wakes)
@@ -81,15 +81,15 @@ func TestPluginSourcesRecutUnchangedTextWhenTheLimitChanges(t *testing.T) {
 		})
 	}
 	sources := open()
-	first := publishPluginExample(t, sources, v, key, reader.text)
+	first := publishPluginExample(ctx, t, sources, v, key, reader.text)
 	checkPluginRecipe(t, db, v, key, first.Hash, cut())
-	publishPluginExample(t, open(), v, key, reader.text)
+	publishPluginExample(ctx, t, open(), v, key, reader.text)
 	if wakes != 1 {
 		t.Fatalf("unchanged restart woke embedding %d times", wakes)
 	}
 
 	tokens = 40
-	second := publishPluginExample(t, sources, v, key, reader.text)
+	second := publishPluginExample(ctx, t, sources, v, key, reader.text)
 	if second.Generation == first.Generation || second.Hash != first.Hash {
 		t.Fatalf("expected a new generation for the same text: %+v, %+v", first, second)
 	}
@@ -99,7 +99,7 @@ func TestPluginSourcesRecutUnchangedTextWhenTheLimitChanges(t *testing.T) {
 	checkPluginRecipe(t, db, v, key, second.Hash, cut())
 
 	tokens = 25
-	publishPluginExample(t, open(), v, key, reader.text)
+	publishPluginExample(ctx, t, open(), v, key, reader.text)
 	checkPluginRecipe(t, db, v, key, first.Hash, cut())
 	if wakes != 3 {
 		t.Fatalf("changed recipe woke embedding %d times", wakes)

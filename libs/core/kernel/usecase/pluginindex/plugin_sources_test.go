@@ -48,9 +48,8 @@ func getPluginHash(text string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-func publishPluginExample(t *testing.T, sources *pluginindex.PluginSources, v domain.Vault, key source.PluginKey, text source.PluginText) pluginindex.PluginPublication {
+func publishPluginExample(ctx context.Context, t *testing.T, sources *pluginindex.PluginSources, v domain.Vault, key source.PluginKey, text source.PluginText) pluginindex.PluginPublication {
 	t.Helper()
-	ctx := t.Context()
 	generation, err := sources.SetEnabled(ctx, v, key.Owner, key.Collection, true)
 	if err != nil {
 		t.Fatal(err)
@@ -88,8 +87,8 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	first := publishPluginExample(t, sources, vault, key, reader.text)
-	publishPluginExample(t, sources, other, key, reader.text)
+	first := publishPluginExample(ctx, t, sources, vault, key, reader.text)
+	publishPluginExample(ctx, t, sources, other, key, reader.text)
 	checkPluginChunks(t, db, vault, path, first.Hash)
 	if reopened, err := sources.SetEnabled(ctx, vault, key.Owner, key.Collection, true); err != nil || reopened != first.Generation {
 		t.Fatalf("reopened generation %d, error %v", reopened, err)
@@ -172,7 +171,7 @@ func TestARemovedGroupReturnsWithANewerRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	returned := publishPluginExample(t, sources, vault, key, reader.text)
+	returned := publishPluginExample(ctx, t, sources, vault, key, reader.text)
 	remove := pluginindex.PluginPublication{Key: key, Generation: returned.Generation, Revision: 2, IsDeleted: true}
 	remove.Key.SourceID = ""
 	if err := sources.Publish(ctx, vault, remove); err != nil {
@@ -255,13 +254,20 @@ func TestPublicationBoundaryFollowsTheLatestSourceOfOneGroup(t *testing.T) {
 		return chunking.NewCutNotes(0)
 	}, nil)
 	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "first"}
-	update := publishPluginExample(t, sources, v, key, reader.text)
+	update := publishPluginExample(ctx, t, sources, v, key, reader.text)
 	path, err := sources.GetBoundary(v.ID, key, "latest")
 	if err != nil || path != "/plugin/md.numen.test/texts/one/first" {
 		t.Fatalf("boundary %q, error %v", path, err)
 	}
-	if _, err := sources.GetBoundary(v.ID, key, "unknown"); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+	if _, err := sources.GetBoundary(v.ID, key, "unknown"); !errors.Is(err, source.ErrRunUnpublished) {
 		t.Fatalf("unknown run: %v", err)
+	}
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sources.GetBoundary(v.ID, key, "latest"); err != nil || got != path {
+		t.Fatalf("repeat publication boundary = %q, %v", got, err)
 	}
 	update.Key.SourceID = "second"
 	update.Revision++
@@ -270,6 +276,40 @@ func TestPublicationBoundaryFollowsTheLatestSourceOfOneGroup(t *testing.T) {
 	}
 	if _, err := sources.GetBoundary(v.ID, key, "latest"); !errors.Is(err, source.ErrPluginSourceUnavailable) {
 		t.Fatalf("ambiguous boundary: %v", err)
+	}
+	update.RunID = ""
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sources.GetBoundary(v.ID, key, ""); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+		t.Fatalf("empty run: %v", err)
+	}
+	update.RunID = "new"
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sources.GetBoundary(v.ID, key, "new"); err != nil || got != "/plugin/md.numen.test/texts/one/second" {
+		t.Fatalf("new run boundary = %q, %v", got, err)
+	}
+	update.Key.SourceID = ""
+	update.IsDeleted = true
+	update.Hash = ""
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	for _, run := range []string{"new", "unknown"} {
+		if _, err := sources.GetBoundary(v.ID, key, run); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+			t.Errorf("deleted group, run %q: %v", run, err)
+		}
+	}
+	if _, err := sources.SetEnabled(ctx, v, key.Owner, key.Collection, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sources.GetBoundary(v.ID, key, "new"); !errors.Is(err, source.ErrCollectionDisabled) {
+		t.Errorf("disabled collection: %v", err)
 	}
 }
 
@@ -300,7 +340,7 @@ func TestSourcesOfADisabledOrRemovedPluginLeaveEveryVault(t *testing.T) {
 		}
 		for _, owner := range []string{"md.numen.on", "md.numen.off", "md.numen.gone"} {
 			key := source.PluginKey{Owner: owner, Collection: "texts", GroupID: "one", SourceID: "message"}
-			publishPluginExample(t, sources, v, key, reader.text)
+			publishPluginExample(t.Context(), t, sources, v, key, reader.text)
 		}
 	}
 	removal := pluginindex.NewRemoval(func() (*pluginindex.PluginSources, []domain.Vault, error) {
@@ -347,7 +387,7 @@ func TestPublishingUnchangedTextDoesNotReadItFromItsOwner(t *testing.T) {
 		return chunking.NewCutNotes(0)
 	}, nil)
 	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "message"}
-	first := publishPluginExample(t, sources, v, key, reader.text)
+	first := publishPluginExample(t.Context(), t, sources, v, key, reader.text)
 	reader.onRead = func() { t.Error("the unchanged text was read from its owner") }
 	if err := sources.Publish(t.Context(), v, first); err != nil {
 		t.Fatal(err)
