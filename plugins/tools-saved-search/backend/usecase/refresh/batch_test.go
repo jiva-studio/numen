@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"sync"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
@@ -260,38 +260,35 @@ func TestCanceledRetryKeepsThePreviousFailure(t *testing.T) {
 }
 
 func TestRunsOfOneVaultDoNotOverlap(t *testing.T) {
-	w := newWorld(t, 0)
-	addGalesNote(w)
-	both := make(chan struct{})
-	var once sync.Once
-	w.host.setHook(func() {
-		if w.host.getActiveCount() > 1 {
-			once.Do(func() { close(both) })
-		}
-		select {
-		case <-both:
-		case <-time.After(200 * time.Millisecond):
-		}
-	})
+	synctest.Test(t, func(t *testing.T) {
+		w := newWorld(t, 0)
+		addGalesNote(w)
+		release := make(chan struct{})
+		w.host.setHook(func() { <-release })
 
-	var group sync.WaitGroup
-	for _, notePath := range []string{stormsPath, galesPath} {
+		var group sync.WaitGroup
+		for _, notePath := range []string{stormsPath, galesPath} {
+			group.Go(func() {
+				if _, err := w.interactive.RunNow(t.Context(), testVault, notePath); err != nil {
+					t.Errorf("RunNow(%s) = %v", notePath, err)
+				}
+			})
+		}
 		group.Go(func() {
-			if _, err := w.interactive.RunNow(t.Context(), testVault, notePath); err != nil {
-				t.Errorf("RunNow(%s) = %v", notePath, err)
+			if err := w.batch.RunDue(t.Context(), testVault); err != nil {
+				t.Errorf("RunDue = %v", err)
 			}
 		})
-	}
-	group.Go(func() {
-		if err := w.batch.RunDue(t.Context(), testVault); err != nil {
-			t.Errorf("RunDue = %v", err)
+		synctest.Wait()
+		if got := w.host.getActiveCount(); got != 1 {
+			t.Errorf("%d searches started before release, want 1", got)
+		}
+		close(release)
+		group.Wait()
+		if got := w.host.getMaxActive(); got != 1 {
+			t.Errorf("%d searches of one vault ran at once, want 1", got)
 		}
 	})
-	group.Wait()
-
-	if got := w.host.getMaxActive(); got != 1 {
-		t.Errorf("%d searches of one vault ran at once, want 1", got)
-	}
 }
 
 func TestWatchReportsTheStartAndTheWriteOfARun(t *testing.T) {
@@ -299,17 +296,11 @@ func TestWatchReportsTheStartAndTheWriteOfARun(t *testing.T) {
 	changes, stop := w.view.Watch(testVault, stormsPath)
 	defer stop()
 
-	done := make(chan error, 1)
-	go func() {
-		_, err := w.interactive.RunNow(t.Context(), testVault, stormsPath)
-		done <- err
-	}()
-
-	start := receiveChange(t, changes)
-	write := receiveChange(t, changes)
-	if err := <-done; err != nil {
-		t.Fatal(err)
+	w.runNow(t, stormsPath)
+	if len(changes) != 2 {
+		t.Fatalf("watch received %d changes, want the start and the write", len(changes))
 	}
+	start, write := <-changes, <-changes
 	if !start.IsRunning {
 		t.Errorf("first change = %+v, want the start of the run", start)
 	}
@@ -346,16 +337,6 @@ func TestWatchReceivesNothingAfterItStops(t *testing.T) {
 			t.Errorf("change = %+v after the watch stopped, want none", change)
 		}
 	default:
-	}
-}
-
-func receiveChange(t *testing.T, changes <-chan refresh.Change) refresh.Change {
-	t.Helper()
-	select {
-	case change := <-changes:
-		return change
-	case <-time.After(5 * time.Second):
-		t.Fatal("no change within 5 seconds")
-		return refresh.Change{}
+		t.Error("stop returned with the watch still open")
 	}
 }

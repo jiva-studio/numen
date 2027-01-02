@@ -8,18 +8,20 @@ import (
 )
 
 func TestTheVaultRunsOnlyOneBatchAtATime(t *testing.T) {
-	locks := newVaultLocks()
-	release, err := locks.lockBatch(t.Context(), unitVault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if unlock, err := locks.lockBatch(ctx, unitVault); !errors.Is(err, context.Canceled) {
-		unlock()
-		t.Errorf("the second batch entered the vault, err = %v", err)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		locks := newVaultLocks()
+		release, err := locks.lockBatch(t.Context(), unitVault)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if unlock, err := locks.lockBatch(ctx, unitVault); !errors.Is(err, context.Canceled) {
+			unlock()
+			t.Errorf("the second batch entered the vault, err = %v", err)
+		}
+	})
 }
 
 func TestTheVaultFollowsOnlyOneFeedAtATime(t *testing.T) {

@@ -22,6 +22,9 @@ type indexFeed struct {
 func (f *indexFeed) ListFileChanges(_ context.Context, query host.FileChangeQuery) (host.FileChangePage, error) {
 	f.queries = append(f.queries, query)
 	if len(f.pages) == 0 {
+		if f.err == nil {
+			return host.FileChangePage{}, errors.New("unexpected read after the last feed page")
+		}
 		return host.FileChangePage{}, f.err
 	}
 	page := f.pages[0]
@@ -54,6 +57,23 @@ func TestAReviewStartsAtTheBeginningOfTheFeed(t *testing.T) {
 		if query.Since != cursor || query.Limit != 0 || !slices.Equal(query.Events, getIndexEvents()) {
 			t.Errorf("query %d = %+v, want all index events from %+v", i, query, cursor)
 		}
+	}
+}
+
+func TestReviewReadsThroughTheLastFeedPage(t *testing.T) {
+	first := host.FileChangeCursor{FeedID: "first", Seq: 1}
+	last := host.FileChangeCursor{FeedID: "first", Seq: 2}
+	feed := &indexFeed{pages: []host.FileChangePage{
+		{Next: last},
+		{Next: first, HasMore: true, Changes: []host.FileChange{{SourceID: 1, Event: host.EventFileIndexed, Path: "A.md", Seq: 1}}},
+		{Next: last, Changes: []host.FileChange{{SourceID: 2, Event: host.EventFileIndexed, Path: "B.md", Seq: 2}}},
+	}}
+	state, err := readIndexedFiles(t.Context(), feed)
+	if err != nil || state.Seq != last.Seq || len(state.Files) != 2 || state.Files[2].Path != "B.md" {
+		t.Fatalf("review = %+v, %v", state, err)
+	}
+	if len(feed.queries) != 3 || feed.queries[2].Since != first {
+		t.Errorf("feed queries = %+v, want the last page after %v", feed.queries, first)
 	}
 }
 

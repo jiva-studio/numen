@@ -119,12 +119,20 @@ func TestEditOfAnOpenSearchMarkedStaleByTheIndexRunsAgainAfterTheDebounce(t *tes
 	}
 }
 
-func listChanges(changes <-chan refresh.Change) []refresh.Change {
+func listChanges(t *testing.T, changes <-chan refresh.Change) []refresh.Change {
+	t.Helper()
 	var received []refresh.Change
-	for change := range changes {
-		received = append(received, change)
+	for {
+		select {
+		case change, ok := <-changes:
+			if !ok {
+				return received
+			}
+			received = append(received, change)
+		default:
+			t.Fatal("stop returned with the watch still open")
+		}
 	}
-	return received
 }
 
 func TestARunOfTheBatchCanceledByAnInteractiveRunReportsNoEndToTheWatch(t *testing.T) {
@@ -169,7 +177,7 @@ func TestARunOfTheBatchCanceledByAnInteractiveRunReportsNoEndToTheWatch(t *testi
 					t.Errorf("started = %v, want %v", started, tt.wantStarted)
 				}
 				want := []refresh.Change{{IsRunning: true}, {ComputedAt: ranAt}}
-				if got := listChanges(changes); !slices.Equal(got, want) {
+				if got := listChanges(t, changes); !slices.Equal(got, want) {
 					t.Errorf("changes = %+v, want %+v", got, want)
 				}
 				if w.view.IsRunning(testVault, stormsPath) {
