@@ -29,7 +29,9 @@ function createStoredNote(body = 'A bell over the door.\n') {
     isLoading: ref(false),
     errorMessage,
     fileConflict,
-    updateBody: (text) => calls.push(`update ${text}`),
+    updateBody: (text) => {
+      calls.push(`update ${text}`)
+    },
     save: () => calls.push('save'),
     keepMine: () => calls.push('keep'),
   }

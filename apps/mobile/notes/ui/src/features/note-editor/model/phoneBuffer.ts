@@ -15,21 +15,12 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
   const target = ref(path)
   const note = createOpenNote(notes, target)
   const error = ref('')
+  const hasRead = ref(false)
   const ids = new Set<string>()
 
-  async function save(): Promise<void> {
+  async function run(call: () => Promise<Result<null>>): Promise<Result<null>> {
     try {
-      const result = await note.keepExisting()
-      error.value = result.ok ? '' : result.error
-    } catch (failure) {
-      error.value = formatCallClause(failure)
-    }
-  }
-
-  const saver = createPauseSaver(timer, () => runInBackground(save(), reportFailure))
-  const read = async (options?: { discardEdits: true }): Promise<Result<null>> => {
-    try {
-      const result = await note.read(options)
+      const result = await call()
       error.value = result.ok ? '' : result.error
       return result
     } catch (failure) {
@@ -37,18 +28,53 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
       return asFailure(error.value)
     }
   }
-  const opening = read()
+
+  function read(options?: { discardEdits: true }): Promise<Result<null>> {
+    return run(async () => {
+      const result = await note.read(options)
+      if (result.ok) hasRead.value = true
+      return result
+    })
+  }
+  let opening = read()
+
+  function retryRead(): void {
+    if (!hasRead.value && !note.isReading.value) opening = read()
+  }
+
+  async function save(): Promise<void> {
+    if (!hasRead.value) {
+      retryRead()
+      await opening
+      return
+    }
+    await run(note.keepExisting)
+  }
+
+  const saver = createPauseSaver(timer, () => runInBackground(save(), reportFailure))
 
   return {
     ids,
     target,
-    note,
-    reader: { opening, read },
+    note: {
+      ...note,
+      keep: () => run(note.keep),
+      keepExisting: () => run(note.keepExisting),
+      keepEdits: () => run(note.keepEdits),
+    },
+    reader: {
+      get opening() {
+        return opening
+      },
+      read,
+      retryRead,
+      hasRead,
+    },
     error,
     saver,
     save,
     setBody(body: string) {
-      if (note.isReading.value || note.prose.value === body) return
+      if (!hasRead.value || note.isReading.value || note.prose.value === body) return
       note.prose.value = body
       saver.schedule()
     },
@@ -102,6 +128,7 @@ function createNoteStore(notes: NoteFiles, timer: Timer, getVault: () => string)
           : Promise.resolve(asFailure(t('note.vaultClosed'))),
     }
     const entry = members.get(key) ?? createEntry(scoped, path, timer)
+    entry.reader.retryRead()
     members.set(key, entry)
     entries.set(id, entry)
     entry.ids.add(id)
@@ -143,8 +170,11 @@ function createNoteStore(notes: NoteFiles, timer: Timer, getVault: () => string)
         paths.length === 0 ||
         paths.includes(entry.target.value) ||
         previous !== entry.target.value
-      )
-        runInBackground(entry.note.refresh(), reportFailure)
+      ) {
+        if (entry.reader.hasRead.value || entry.note.isReading.value)
+          runInBackground(entry.note.refresh(), reportFailure)
+        else entry.reader.retryRead()
+      }
     }
   }
 
@@ -190,7 +220,7 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
         path: entry?.target.value ?? '',
         body: entry?.note.prose.value ?? '',
         state: entry?.note.isReading.value ? 'loading' : entry?.error.value ? 'stuck' : 'clean',
-        isReadOnly: !entry || Boolean(entry.error.value),
+        isReadOnly: !entry?.reader.hasRead.value,
       }
     },
     getErrorMessage: (id) => entries.get(id)?.error.value ?? '',

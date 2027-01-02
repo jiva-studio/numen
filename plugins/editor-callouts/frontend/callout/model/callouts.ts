@@ -63,6 +63,16 @@ function drawTitle(state: EditorState, from: number, header: Header, isClosed: b
   return Decoration.replace({ widget }).range(from, to)
 }
 
+function getBodyEnd(state: EditorState, first: number, end: number) {
+  let last = state.doc.line(first).to
+  while (last < end) {
+    const next = state.doc.lineAt(last + 1)
+    if (!/^\s*>/u.test(next.text)) break
+    last = next.to
+  }
+  return last
+}
+
 function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callouts {
   if (!state.facet(editorLivePreview)) {
     return { marks: Decoration.none, hidden: Decoration.none, toggled }
@@ -79,7 +89,8 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
       const header = readHeader(text.slice(prefix))
       if (!header) return
       const from = node.from + prefix
-      const isFoldable = header.isFoldable && node.to > line.to
+      const end = getBodyEnd(state, line.number, node.to)
+      const isFoldable = header.isFoldable && end > line.to
       if (toggled.has(line.from)) active.add(line.from)
       const isClosed = isFoldable && header.isClosed !== toggled.has(line.from)
       const title = drawTitle(state, from, { ...header, isFoldable }, isClosed)
@@ -88,13 +99,32 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
       marks.push(Decoration.line({ class: `cm-callout cm-callout-${kind}` }).range(line.from))
       if (isClosed) {
         // The title keeps its line break during native text input.
-        hidden.push(Decoration.replace({ block: true }).range(line.to + 1, node.to))
+        hidden.push(Decoration.replace({ block: true, inclusive: false }).range(line.to + 1, end))
         return false
       }
     },
   })
   const folded = Decoration.set(hidden, true)
   return { marks: Decoration.set([...marks, ...hidden], true), hidden: folded, toggled: active }
+}
+
+function hasFoldedEnd(state: EditorState) {
+  const end = state.doc.length
+  let isFoldedEnd = false
+  state.field(calloutState).hidden.between(end, end, (_, to) => {
+    isFoldedEnd = to === end
+  })
+  return isFoldedEnd
+}
+
+function separateAfterCallout(tr: Transaction) {
+  if (!tr.docChanged || !tr.isUserEvent('input')) return tr
+  const { doc, selection } = tr.startState
+  const end = doc.length
+  if (!selection.main.empty || selection.main.head !== end) return tr
+  if (!tr.changes.touchesRange(end) || !hasFoldedEnd(tr.startState)) return tr
+  if (tr.newDoc.length <= end || tr.newDoc.sliceString(end, end + 1) === '\n') return tr
+  return [tr, { changes: { from: end, insert: '\n' }, sequential: true }]
 }
 
 function revealBeforeDelete(tr: Transaction) {
@@ -135,5 +165,6 @@ export const calloutState = StateField.define<Callouts>({
     Prec.high(EditorView.decorations.from(field, (state) => state.marks)),
     EditorView.atomicRanges.of((view) => view.state.field(field).hidden),
     EditorState.transactionFilter.of(revealBeforeDelete),
+    EditorState.transactionFilter.of(separateAfterCallout),
   ],
 })

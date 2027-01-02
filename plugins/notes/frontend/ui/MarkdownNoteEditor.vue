@@ -50,6 +50,8 @@ const {
   isDirty,
   isLoading,
   displayErrorMessage,
+  hasRejectedEdit,
+  restoreBody,
   onUpdateModelValue,
   onSave,
   setContent,
@@ -79,6 +81,10 @@ function onKeep() {
 }
 
 function onTake() {
+  if (hasRejectedEdit.value) {
+    restoreBody()
+    return
+  }
   props.state?.takeFile?.()
 }
 
@@ -103,10 +109,21 @@ function onOpen(url: string) {
       <Button size="small" @click="onKeep">{{ t('conflict.makeAgain') }}</Button>
       <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ t('conflict.take') }}</Button>
     </div>
-    <div v-else-if="displayErrorMessage && !isDismissed" class="caution" role="alert">
+    <div
+      v-else-if="displayErrorMessage && (!isDismissed || hasRejectedEdit)"
+      class="caution"
+      role="alert"
+    >
       <span class="caution__text">{{ displayErrorMessage }}</span>
-      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ t('conflict.take') }}</Button>
+      <Button v-if="hasRejectedEdit" size="small" @click="onTake">
+        {{ t('conflict.restore') }}
+      </Button>
+      <Button v-else-if="state" size="small" @click="onSave">{{ t('conflict.retry') }}</Button>
+      <Button v-if="hasUnsavedText && !hasRejectedEdit" size="small" @click="onTake">
+        {{ t('conflict.take') }}
+      </Button>
       <button
+        v-if="!hasRejectedEdit"
         type="button"
         class="caution__dismiss"
         :aria-label="t('banner.dismiss')"

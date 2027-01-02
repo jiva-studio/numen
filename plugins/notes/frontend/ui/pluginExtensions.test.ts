@@ -303,6 +303,17 @@ describe('the extensions other plugins add to the editor', () => {
     wrapper.unmount()
   })
 
+  it('reports a syntax collision under the second plugin and keeps the first rule', async () => {
+    const syntax = { defineNodes: ['Example'] }
+    const first = { pluginId: 'md.one', id: 'one', syntax }
+    const second = { pluginId: 'md.two', id: 'two', syntax }
+    const host = createHost([first, second])
+    const { wrapper } = mountNote(host.environment, 'a note')
+    await flushPromises()
+    expect(host.fail).toHaveBeenCalledExactlyOnceWith(second, expect.any(Error))
+    wrapper.unmount()
+  })
+
   it('leaves the grammar usable when a rule removes a base parser or refers to a missing one', async () => {
     const host = createHost([
       {

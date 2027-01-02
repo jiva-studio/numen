@@ -21,8 +21,8 @@ export interface NoteText {
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
   readonly isReadOnly?: Readonly<Ref<boolean>>
-  // An editor can supply the exact text it read before the change.
-  updateBody(text: string, observed?: string): void
+  // False means the observed text has changed or the view cannot accept the edit.
+  updateBody(text: string, observed?: string): false | void
   save(): void
 }
 

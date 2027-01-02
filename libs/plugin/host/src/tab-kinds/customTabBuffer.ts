@@ -109,7 +109,7 @@ function openStoredNote(
     revealLine: lines.reveal,
     measure: lines.measure,
     updateBody: (body: string, observed?: string) => {
-      if (observed !== undefined && observed !== note.value.body) return
+      if (observed !== undefined && observed !== note.value.body) return false
       buffer.setBody(id, body)
     },
     save: () => buffer.save(id),

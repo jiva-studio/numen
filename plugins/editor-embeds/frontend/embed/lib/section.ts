@@ -5,6 +5,11 @@ export interface Section {
   readonly to: number
 }
 
+export interface SectionView extends Section {
+  readonly source: string
+  readonly body: string
+}
+
 function getHeading(source: string, name: string): string {
   if (name.startsWith('Setext')) return source.slice(0, source.lastIndexOf('\n')).trim()
   return source
@@ -41,4 +46,29 @@ export function replaceSection(text: string, section: Section, body: string): st
   const opening = before && body && !before.endsWith('\n') ? '\n' : ''
   const closing = after && body && !body.endsWith('\n') ? '\n' : ''
   return before + opening + body + closing + after
+}
+
+/** Keep the text already being edited when an outside change moves the section. */
+export function readSection(
+  source: string,
+  title: string,
+  previous?: SectionView,
+): SectionView | undefined {
+  const range = findSection(source, title)
+  if (!range) return undefined
+  const { from, to } = range
+  if (previous) {
+    const text = previous.source.slice(previous.from, previous.to)
+    const end = from + text.length
+    if (to <= end && source.startsWith(text, from))
+      return { source, from, to: end, body: previous.body }
+  }
+  return { source, from, to, body: source.slice(from, to) }
+}
+
+/** A separator required by the surrounding Markdown belongs to the replacement range. */
+export function editSection(section: SectionView, body: string): SectionView {
+  const source = replaceSection(section.source, section, body)
+  const suffixLength = section.source.length - section.to
+  return { source, body, from: section.from, to: source.length - suffixLength }
 }

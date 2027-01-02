@@ -24,6 +24,23 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).marks.size).toBe(2)
   })
 
+  it.each(['', '\n'])(
+    'keeps text typed after the last folded line outside the body %s',
+    (ending) => {
+      const text = '> [!note]- Title\n> Body'
+      const state = openNote(text + ending)
+      const end = state.doc.length
+      const next = state.update({ selection: { anchor: end } }).state.update({
+        changes: { from: end, insert: 'Next' },
+        selection: { anchor: end + 4 },
+        userEvent: 'input.type',
+      }).state
+      expect(next.doc.toString()).toBe(text + '\nNext')
+      expect(next.selection.main.head).toBe(next.doc.length)
+      expect(next.field(calloutState).hidden.iter().to).toBe(text.length)
+    },
+  )
+
   it('shows the type for editing while the body stays folded', () => {
     const text = '> [!note]- Title\n> Body'
     const state = openNote(text)

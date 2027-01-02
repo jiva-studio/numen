@@ -20,6 +20,59 @@ function createViews() {
 }
 
 describe('mounted note views on the phone', () => {
+  it('retries a failed write with the same draft and the baseline shared by the embeds', async () => {
+    const { buffer, writeNote } = createViews()
+    writeNote.mockResolvedValueOnce({ ok: false, error: 'Cannot write' })
+    buffer.open('one', 'Water.md')
+    buffer.open('two', 'Water.md')
+    await flushPromises()
+    buffer.setBody('one', 'Draft')
+    await buffer.flushPending('one')
+
+    expect(buffer.getOpenNote('two')).toMatchObject({ body: 'Draft', isReadOnly: false })
+    expect(buffer.getErrorMessage('two')).toBe('Cannot write')
+    expect(buffer.hasUnsavedText('two')).toBe(true)
+    buffer.save('two')
+    await flushPromises()
+    expect(writeNote).toHaveBeenCalledTimes(2)
+    expect(writeNote).toHaveBeenLastCalledWith('Water.md', 'Draft', { prose: 'First', stamp: null })
+    expect(buffer.getErrorMessage('one')).toBe('')
+    expect(buffer.hasUnsavedText('one')).toBe(false)
+    await buffer.close('one')
+    await buffer.close('two')
+  })
+
+  it('keeps an embed read-only until a retry reads the original text', async () => {
+    const { buffer, readNote, writeNote } = createViews()
+    readNote.mockResolvedValueOnce({ ok: false, error: 'Cannot read' })
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    expect(buffer.getOpenNote('embed').isReadOnly).toBe(true)
+    expect(buffer.getErrorMessage('embed')).toBe('Cannot read')
+    buffer.setBody('embed', 'Draft')
+    buffer.save('embed')
+    buffer.save('embed')
+    await flushPromises()
+    expect(readNote).toHaveBeenCalledTimes(2)
+    expect(writeNote).not.toHaveBeenCalled()
+    expect(buffer.getErrorMessage('embed')).toBe('')
+    expect(buffer.getOpenNote('embed')).toMatchObject({ body: 'First', isReadOnly: false })
+    await buffer.close('embed')
+  })
+
+  it('reads a failed target again when it opens as a page beside the embed', async () => {
+    const { buffer, openNote, readNote } = createViews()
+    readNote.mockRejectedValueOnce(new Error('Unavailable'))
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    const page = openNote('Water.md')
+    expect(await page.read()).toEqual({ ok: true, value: null })
+    expect(readNote).toHaveBeenCalledTimes(2)
+    expect(buffer.getOpenNote('embed')).toMatchObject({ body: 'First', isReadOnly: false })
+    page.release()
+    await buffer.close('embed')
+  })
+
   it('opens the target of an embed with unsaved text while the previous view closes', async () => {
     const { buffer, openNote, readNote, writeNote } = createViews()
     buffer.open('embed', 'Water.md')

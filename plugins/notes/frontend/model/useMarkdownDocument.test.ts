@@ -120,6 +120,23 @@ describe('useMarkdownDocument', () => {
     wrapper.unmount()
   })
 
+  it('keeps a rejected edit visible and prevents saving a different body', async () => {
+    const body = ref('Original')
+    const state = createNoteState({ body, updateBody: () => false })
+    const { wrapper, doc } = mountDocument({ state })
+    body.value = 'Other editor'
+    doc.onUpdateModelValue('My draft')
+    await nextTick()
+    expect(doc.docContent.value).toBe('My draft')
+    expect(doc.displayErrorMessage.value).toContain('not been saved')
+    doc.onSave()
+    expect(state.save).not.toHaveBeenCalled()
+    doc.restoreBody()
+    expect(doc.docContent.value).toBe('Other editor')
+    expect(doc.displayErrorMessage.value).toBe('')
+    wrapper.unmount()
+  })
+
   it('trims whitespace-only error messages before falling back to the error of the state', () => {
     const state = createNoteState({ errorMessage: ref('state failure') })
     const first = mountDocument({ errorMessage: '   ', state })

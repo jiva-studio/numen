@@ -137,7 +137,10 @@ describe('MarkdownNoteEditor over a note with unsaved text', () => {
     })
     await nextTick()
 
-    const take = wrapper.get('[role="alert"]').findAll('button')[0]!
+    const take = wrapper
+      .get('[role="alert"]')
+      .findAll('button')
+      .find((item) => item.text() === 'Use disk version')!
     expect(take.text()).toBe('Use disk version')
     await take.trigger('click')
     expect(takeFile).toHaveBeenCalledOnce()
@@ -145,6 +148,21 @@ describe('MarkdownNoteEditor over a note with unsaved text', () => {
     hasUnsavedText.value = false
     await nextTick()
     expect(wrapper.get('[role="alert"]').text()).not.toContain('Use disk version')
+  })
+
+  it('retries a failed write without taking the disk version', async () => {
+    const save = vi.fn()
+    const takeFile = vi.fn()
+    const state = createState({
+      errorMessage: ref('write failed'),
+      hasUnsavedText: ref(true),
+      save,
+      takeFile,
+    })
+    const wrapper = mountEditor({ props: { state } })
+    await wrapper.get('[role="alert"] button').trigger('click')
+    expect(save).toHaveBeenCalledOnce()
+    expect(takeFile).not.toHaveBeenCalled()
   })
 
   it('offers to recreate a removed file or to use the disk version', async () => {

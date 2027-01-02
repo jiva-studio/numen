@@ -63,7 +63,8 @@ export function selectSyntax(
     try {
       const names = getRules(entry.syntax).flatMap(getNames)
       if (names.some((name) => reserved.has(name))) throw new Error('A Markdown rule is reserved')
-      if (names.some((name) => claimed.has(name))) continue
+      const conflict = names.find((name) => claimed.has(name))
+      if (conflict) throw new Error(`A Markdown rule is already registered: ${conflict}`)
       // A rule can refer to the base grammar and its own rules.
       baseParser.configure(entry.syntax)
       active.push(entry)

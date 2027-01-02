@@ -19,6 +19,77 @@ function createNote(text: string) {
 }
 
 describe('an embedded note', () => {
+  it.each(['- Пункт', '### Подзаголовок'])('keeps each keystroke and undo for %s', (text) => {
+    const source = '### Ветер\n### Дождь\nНет'
+    const { state, body } = createNote(source)
+    const part = createProjectedNote(state, 'Ветер', ['Survey.md'], ref(false))
+    for (let i = 1; i <= text.length; i++) {
+      const typed = text.slice(0, i)
+      part.updateBody(typed, text.slice(0, i - 1))
+      expect(part.body.value).toBe(typed)
+      expect(body.value).toBe(`### Ветер\n${typed}\n### Дождь\nНет`)
+    }
+    part.updateBody('', text)
+    expect(part.body.value).toBe('')
+    expect(body.value).toBe(source)
+  })
+
+  it('keeps a typed heading while a second projection edits the next section', () => {
+    const { state, body } = createNote('## Wind\n## Rain\nNone')
+    const wind = createProjectedNote(state, 'Wind', ['Survey.md'], ref(false))
+    const rain = createProjectedNote(state, 'Rain', ['Survey.md'], ref(false))
+    wind.updateBody('#', '')
+    rain.updateBody('Clouds', 'None')
+    expect(wind.body.value).toBe('#')
+    wind.updateBody('### Noon', '#')
+    expect(body.value).toBe('## Wind\n### Noon\n## Rain\nClouds')
+    expect(rain.body.value).toBe('Clouds')
+  })
+
+  it('preserves a draft when the original moves it and stops editing if its heading disappears', () => {
+    const { state, body } = createNote('## Wind\n## Rain\nNone')
+    const part = createProjectedNote(state, 'Wind', ['Survey.md'], ref(false))
+    part.updateBody('#', '')
+    state.updateBody('Forecast\n\n' + body.value)
+    expect(part.body.value).toBe('#')
+    part.updateBody('## Storm', '#')
+    expect(body.value).toBe('Forecast\n\n## Wind\n## Storm\n## Rain\nNone')
+    state.updateBody('## Rain\nNone')
+    expect(part.isReadOnly?.value).toBe(true)
+    part.updateBody('Cold', '## Storm')
+    expect(body.value).toBe('## Rain\nNone')
+  })
+
+  it('keeps a separator in the file when the last newline is removed in the editor', () => {
+    const { state, body } = createNote('## Wind\nCold\n## Rain\nNone')
+    const part = createProjectedNote(state, 'Wind', ['Survey.md'], ref(false))
+    part.updateBody('Cold', 'Cold\n')
+    expect(part.body.value).toBe('Cold')
+    part.updateBody('Colder', 'Cold')
+    expect(body.value).toBe('## Wind\nColder\n## Rain\nNone')
+  })
+
+  it('keeps simultaneous edits to the same section from replacing a newer draft', () => {
+    const { state, body } = createNote('## Wind\nCalm')
+    const first = createProjectedNote(state, 'Wind', ['Survey.md'], ref(false))
+    const second = createProjectedNote(state, 'Wind', ['Other.md'], ref(false))
+    const before = second.body.value
+    first.updateBody('Cold', before)
+    expect(second.updateBody('Dry', before)).toBe(false)
+    expect(second.body.value).toBe('Cold')
+    expect(body.value).toBe('## Wind\nCold')
+  })
+
+  it('reports a rejected write and keeps the last accepted section', () => {
+    const { state, body } = createNote('## Wind\nCalm')
+    const part = createProjectedNote(state, 'Wind', ['Survey.md'], ref(false))
+    expect(part.updateBody('Cold', 'Calm')).toBeUndefined()
+    state.updateBody = () => false
+    expect(part.updateBody('Dry', 'Cold')).toBe(false)
+    expect(part.body.value).toBe('Cold')
+    expect(body.value).toBe('## Wind\nCold')
+  })
+
   it('keeps a newer edit when a previous version arrives late', () => {
     const { state, body } = createNote('## Wind\nCalm')
     const part = createProjectedNote(state, 'Wind', ['Survey.md'], ref(false))

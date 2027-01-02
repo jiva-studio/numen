@@ -107,6 +107,49 @@ describe('the tab to close when a file is removed', () => {
     openFile: () => undefined,
   }
 
+  it('flushes a real tab and closes all file tabs when an embed opened the note first', async () => {
+    const windowTabs = createTestTabs()
+    windowTabs.kinds.registerKinds([tool, deck])
+    const toolId = await windowTabs.tabs.openTabOfKind('graph')
+    const first = await windowTabs.tabs.openTabOfKind('deck', FILE)
+    const second = await windowTabs.tabs.openTabAdjacentOfKind('deck', FILE)
+    const close = vi.fn()
+    const flushPending = vi.fn(() => Promise.resolve())
+    const notes = createCommandNotes(
+      { ...reached, getTabAt: () => 'view:note-editor:1', close, flushPending },
+      windowTabs,
+    )
+
+    const tab = notes.getTabAt(FILE)
+    expect(tab).toBe(first)
+    await notes.flushPending(tab ?? '')
+    expect(flushPending).toHaveBeenCalledWith(first)
+    notes.close(tab ?? '', FILE)
+
+    expect(windowTabs.tabs.getTab(first)).toBeNull()
+    expect(windowTabs.tabs.getTab(second)).toBeNull()
+    expect(windowTabs.tabs.getTab(toolId)).not.toBeNull()
+    expect(close).toHaveBeenCalledWith(first)
+    expect(close).toHaveBeenCalledWith(second)
+    expect(close).not.toHaveBeenCalledWith('view:note-editor:1')
+  })
+
+  it('flushes an embedded note without discarding its view when no tab holds it', async () => {
+    const flushPending = vi.fn(() => Promise.resolve())
+    const close = vi.fn()
+    const notes = createCommandNotes(
+      { ...reached, getTabAt: () => 'view:note-editor:1', flushPending, close },
+      createTestTabs(),
+    )
+
+    const tab = notes.getTabAt(FILE)
+    await notes.flushPending(tab ?? '')
+    notes.close(tab ?? '', FILE)
+
+    expect(flushPending).toHaveBeenCalledWith('view:note-editor:1')
+    expect(close).not.toHaveBeenCalled()
+  })
+
   it('is the tab of the file, not a tool tab with the same path', async () => {
     const windowTabs = createTestTabs()
     windowTabs.kinds.registerKinds([tool, deck])

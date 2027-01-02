@@ -1,7 +1,7 @@
-import { computed, type Ref } from 'vue'
+import { computed, shallowRef, type Ref } from 'vue'
 import { Facet } from '@codemirror/state'
 import type { NoteText } from '@numen/plugin-sdk'
-import { findSection, replaceSection } from '../lib/section'
+import { editSection, readSection, type SectionView } from '../lib/section'
 import { t } from '../../lib/t'
 
 export const ancestors = Facet.define<readonly string[], readonly string[]>({
@@ -14,15 +14,15 @@ export function createProjectedNote(
   chain: readonly string[],
   isReadOnly: Readonly<Ref<boolean>>,
 ): NoteText {
-  const section = computed(() => {
+  const local = shallowRef<SectionView>()
+  const section = computed<SectionView | undefined>((previous) => {
     const source = note.body.value
-    if (!title) return { from: 0, to: source.length }
-    return findSection(source, title)
+    if (!title) return { source, body: source, from: 0, to: source.length }
+    if (local.value?.source === source) return local.value
+    if (previous?.source === source) return previous
+    return readSection(source, title, previous)
   })
-  const body = computed(() => {
-    const range = section.value
-    return range ? note.body.value.slice(range.from, range.to) : ''
-  })
+  const body = computed(() => section.value?.body ?? '')
   const errorMessage = computed(() => {
     if (note.errorMessage.value || note.isLoading.value || section.value)
       return note.errorMessage.value
@@ -38,11 +38,18 @@ export function createProjectedNote(
       () => isReadOnly.value || note.isReadOnly?.value === true || !section.value,
     ),
     updateBody(value, observed) {
-      const range = section.value
-      if (!range || isReadOnly.value || note.isReadOnly?.value) return
-      if (observed !== undefined && body.value !== observed) return
-      const source = note.body.value
-      note.updateBody(title ? replaceSection(source, range, value) : value, source)
+      const current = section.value
+      if (!current || isReadOnly.value || note.isReadOnly?.value) return false
+      if (observed !== undefined && current.body !== observed) return false
+      if (!title) return note.updateBody(value, current.source)
+      const next = editSection(current, value)
+      local.value = next
+      if (next.source === current.source) return
+      const result = note.updateBody(next.source, current.source)
+      if (result === false || note.body.value !== next.source) {
+        local.value = current
+        return false
+      }
     },
   }
 }

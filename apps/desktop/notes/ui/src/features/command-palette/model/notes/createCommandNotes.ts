@@ -35,7 +35,11 @@ export function createCommandNotes(reached: StoredNotes, windowTabs: TabsOfWindo
   const getTab = (id: string) => windowTabs.tabs.getTab(id)
   return {
     openFile: (path, title, placement, place) => reached.openFile(path, title, placement, place),
-    getTabAt: (path: string) => reached.getTabAt(path) ?? findActiveTabAt(windowTabs, path),
+    getTabAt: (path: string) => {
+      const id = reached.getTabAt(path)
+      if (id && getTab(id)) return id
+      return findActiveTabAt(windowTabs, path) ?? id
+    },
     getPath: (id: string) => {
       const path = reached.getPath(id)
       if (path !== id) return path
@@ -51,9 +55,12 @@ export function createCommandNotes(reached: StoredNotes, windowTabs: TabsOfWindo
       const tab = getTab(id)
       await tab?.kind.events?.flushPending?.(tab.state)
     },
-    close: (id: string) => {
-      reached.close(id)
-      windowTabs.panes.discardTab(id)
+    close: (id: string, path?: string) => {
+      for (const tab of windowTabs.tabs.tabs.value) {
+        if (path ? !isTabAtPath(getTab(tab.id), path) : tab.id !== id) continue
+        reached.close(tab.id)
+        windowTabs.panes.discardTab(tab.id)
+      }
     },
   }
 }

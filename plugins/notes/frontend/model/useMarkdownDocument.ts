@@ -1,6 +1,7 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { editorNotePath, type EditorHandle, type NoteTabState } from '@numen/plugin-sdk'
 import { createWikilinkExtension } from '../lib/wikilinks'
+import { t } from '../lib/t'
 import type { Extension } from '@codemirror/state'
 
 export interface DocumentOptions {
@@ -54,16 +55,20 @@ export function useMarkdownDocument(
 
   const docContent = ref(getInitialBody())
   const initialContent = ref(getInitialBody())
+  const rejectedBaseline = ref<string>()
+  const hasRejectedEdit = computed(() => rejectedBaseline.value !== undefined)
 
   const isDirty = computed(() => docContent.value !== initialContent.value)
 
   const isLoading = computed(() => getNoteState(props)?.isLoading.value === true)
 
-  const displayErrorMessage = computed<string>(
-    () => props.errorMessage?.trim() || getNoteState(props)?.errorMessage.value.trim() || '',
-  )
+  const displayErrorMessage = computed<string>(() => {
+    if (hasRejectedEdit.value) return t('conflict.changed')
+    return props.errorMessage?.trim() || getNoteState(props)?.errorMessage.value.trim() || ''
+  })
 
   watch(getInitialBody, (next) => {
+    if (hasRejectedEdit.value) return
     if ((next || isHostOwned()) && next !== docContent.value) {
       docContent.value = next
       initialContent.value = next
@@ -78,27 +83,31 @@ export function useMarkdownDocument(
 
   watch(activePath, (newPath, oldPath) => {
     if (oldPath !== undefined && newPath !== oldPath) {
-      const nextBody = getInitialBody()
-      docContent.value = nextBody
-      initialContent.value = nextBody
+      setContent(getInitialBody())
     }
   })
 
   function onUpdateModelValue(value: string) {
-    const observed = docContent.value
+    const observed = rejectedBaseline.value ?? docContent.value
     docContent.value = value
+    if (getNoteState(props)?.updateBody(value, observed) === false) {
+      rejectedBaseline.value = observed
+      return
+    }
+    rejectedBaseline.value = undefined
     emit('update:modelValue', value)
     emit('change', value)
-    getNoteState(props)?.updateBody(value, observed)
   }
 
   function onSave() {
+    if (hasRejectedEdit.value) return
     initialContent.value = docContent.value
     emit('save')
     getNoteState(props)?.save()
   }
 
   function setContent(value: string) {
+    rejectedBaseline.value = undefined
     docContent.value = value
     initialContent.value = value
   }
@@ -108,6 +117,8 @@ export function useMarkdownDocument(
     isDirty,
     isLoading,
     displayErrorMessage,
+    hasRejectedEdit,
+    restoreBody: () => setContent(getInitialBody()),
     onUpdateModelValue,
     onSave,
     setContent,
