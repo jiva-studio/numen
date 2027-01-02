@@ -1,46 +1,55 @@
 import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
+import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
-import {
-  readConversation,
-  readReply,
-  type ChatHistoryApi,
-  type ChatTurn,
-  type ReplyIcon,
-  type ReplyMarks,
-} from '@/features/agent-chat'
-import { FEEDBACK_LIMITS, useFeedback, type FeedbackApi } from '@/features/feedback'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
+import type { ChatTurn } from '../lib/chat'
+import type { ReplyIcon, ReplyMarks } from '../lib/replyIcons'
+import { readConversation, readReply, type SavedReply } from './readConversation'
 
 const COPIED_MS = 2000
 
 /** The topic the feedback on a reply of the chat is stored under. */
 const TOPIC = 'chat'
 
-/** What the home screen has for the replies: the chats as they are stored, the clipboard, and where feedback goes. */
-interface ReplyFeedbackDeps {
+/** The reply the person rates. `onSent` is called once the rating is stored. */
+interface RatedReply extends SavedReply {
+  readonly topic: string
+  readonly rating: 'up' | 'down'
+  readonly readConversation: (maxBytes: number) => ReturnType<typeof readConversation>
+  readonly onSent: () => void
+}
+
+/** What the icons act on: the chats as they are stored, and the clipboard. */
+interface ReplyIconsDeps {
   readonly agent: {
-    readonly createChatHistory: () => ChatHistoryApi
+    readonly createChatHistory: () => chathistory.ChatHistoryApi
     readonly copyText: (text: string) => Promise<Result<undefined, string>>
-    readonly feedback: FeedbackApi
   }
   readonly device: { readonly timer: Timer }
 }
 
+/** The sheet that sends a rating. */
+interface FeedbackSheet {
+  readonly open: (reply: RatedReply) => void
+  readonly close: () => void
+}
+
 /**
  * What the icons under the replies of the open chat do: copy a reply, or open the sheet that sends a rating of it. A
- * rating is marked once it was sent, and the marks are gone when the chat is opened again.
+ * copied reply is marked for two seconds. A rating is marked once it was sent, and the marks are gone when the chat is
+ * opened again.
  */
-export function useReplyFeedback(
-  { agent, device }: ReplyFeedbackDeps,
+export function useReplyIcons(
+  { agent, device }: ReplyIconsDeps,
   getChatId: () => string | null,
+  feedback: FeedbackSheet,
   onFailure: (failure: ActionFailure) => void,
 ) {
   const history = agent.createChatHistory()
   const marks = shallowRef<ReadonlyMap<string, ReplyMarks>>(new Map())
-  const feedback = useFeedback(agent.feedback)
   const copied = useCopiedMark(device.timer, mark)
 
   function mark(messageId: string, next: ReplyMarks): void {
@@ -73,7 +82,7 @@ export function useReplyFeedback(
       topic: TOPIC,
       rating,
       ...saved.value,
-      readConversation: () => readConversation(history, chatId, FEEDBACK_LIMITS.conversation),
+      readConversation: (maxBytes) => readConversation(history, chatId, maxBytes),
       onSent: () => {
         if (chatId === getChatId()) mark(messageId, { rating })
       },
@@ -88,10 +97,9 @@ export function useReplyFeedback(
     )
   }
 
-  return { marks, feedback, onReplyIcon }
+  return { marks, onReplyIcon }
 }
 
-/** Marks the reply that was copied for two seconds. */
 function useCopiedMark(timer: Timer, mark: (messageId: string, next: ReplyMarks) => void) {
   let shown: { readonly messageId: string; readonly handle: number } | undefined
 

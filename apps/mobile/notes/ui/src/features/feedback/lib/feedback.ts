@@ -26,7 +26,7 @@ export interface FeedbackDraft {
   readonly question: string
   readonly reply: string
   readonly model: string
-  readonly readConversation: () => Promise<Result<Conversation, string>>
+  readonly readConversation: (maxBytes: number) => Promise<Result<Conversation, string>>
   readonly onSent: () => void
 }
 

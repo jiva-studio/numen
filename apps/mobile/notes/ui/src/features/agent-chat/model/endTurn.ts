@@ -59,7 +59,6 @@ export function createTurnEnd(
   return { saveTurn, finish, reject }
 }
 
-/** Returns what the agent wrote: the whole answer, or the part that came before it failed. */
 function getAgentWords(answered: Result<Reply, string>, partial: string): string {
   return answered.ok && !answered.value.failure ? answered.value.text : partial
 }

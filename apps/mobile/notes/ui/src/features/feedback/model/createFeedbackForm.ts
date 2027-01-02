@@ -34,7 +34,7 @@ export function createFeedbackForm(api: FeedbackApi, draft: FeedbackDraft, onClo
   let conversation: Promise<Result<Conversation, string>> | undefined
 
   async function readConversation(): Promise<Result<Conversation, string>> {
-    conversation ??= draft.readConversation()
+    conversation ??= draft.readConversation(FEEDBACK_LIMITS.conversation)
     const read = await conversation
     if (read.ok) status.isTrimmed = read.value.isTrimmed
     else {

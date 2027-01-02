@@ -5,7 +5,6 @@ import { readConversation, readReply } from './readConversation'
 
 const MODELS = ['example/heron', 'example/wren']
 
-/** A chat with this many questions, each answered by one of the models in turn. */
 async function createLongChat(turns: number) {
   const archive = chathistorytest.createMemoryArchive()
   for (let at = 0; at < turns; at++) {

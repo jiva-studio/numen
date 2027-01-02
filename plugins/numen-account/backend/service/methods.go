@@ -37,7 +37,6 @@ func mountMethods(service *server.API, r *runtime) {
 	mountCall(service, r, api.MethodMarkBackedUp, backup, (*backupwire.Backup).MarkBackedUp)
 }
 
-// mountFeedback registers the method that needs neither the account server nor an identity.
 func mountFeedback(service *server.API, failures *errorwire.Failures, feedback *feedbackwire.Feedback) {
 	server.Handle(service, api.MethodSendFeedback, func(ctx context.Context, request api.SendFeedbackRequest) (api.SendFeedbackResponse, error) {
 		answer, err := feedback.SendFeedback(ctx, request)

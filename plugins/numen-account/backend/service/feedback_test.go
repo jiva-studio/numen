@@ -31,7 +31,6 @@ func (s *feedbackStand) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(s.answer))
 }
 
-// startFeedback links the plugin to a host that answers nothing, so a call that asks for the identity fails.
 func startFeedback(t *testing.T, stand *feedbackStand) http.Handler {
 	t.Helper()
 	listening := httptest.NewServer(stand)

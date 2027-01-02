@@ -3,8 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import type { Vault } from '@/entities/vault'
 import { useAiPermission } from '@/features/ai-permission'
-import { ChatActions, ChatPage, useNotePaths } from '@/features/agent-chat'
-import { FeedbackSheet } from '@/features/feedback'
+import { ChatActions, ChatPage, useNotePaths, useReplyIcons } from '@/features/agent-chat'
+import { FeedbackSheet, useFeedback } from '@/features/feedback'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
@@ -18,7 +18,6 @@ import { useHomePlugins } from '../../model/useHomePlugins'
 import { useNavigationStack, useSettingsStack } from '../../model/useNavigationStack'
 import { useNotice } from '../../model/useNotice'
 import { useRecordingPage } from '../../model/useRecordingPage'
-import { useReplyFeedback } from '../../model/useReplyFeedback'
 import { useVaultListProblems } from '../../model/useVaultListProblems'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
@@ -90,7 +89,8 @@ const { goBack } = items.note.leaving
 const settingsStack = useSettingsStack(pages.stack, goBack)
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = useChatPage(talk, pages.shown)
-const { marks, feedback, onReplyIcon } = useReplyFeedback(props, () => getPageChatId(pages.stack.top.value), notice.show)
+const feedback = useFeedback(props.agent.feedback)
+const { marks, onReplyIcon } = useReplyIcons(props, () => getPageChatId(pages.stack.top.value), feedback, notice.show)
 const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.isEditing.value))
 
 /* --------------------------------- Hooks ---------------------------------- */

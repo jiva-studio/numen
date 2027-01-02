@@ -7,7 +7,6 @@ export interface ChatPageProps {
   readonly chat: Chat
   readonly files: readonly VaultFile[]
   readonly notePaths?: ReadonlyMap<string, string>
-  /** What the icons under the replies show, by message. */
   readonly marks?: ReadonlyMap<string, ReplyMarks>
   readonly live?: LiveTurn | null
   readonly footHeight?: number

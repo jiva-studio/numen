@@ -31,7 +31,6 @@ export async function readReply(
   return asValue({ question: question?.text ?? '', reply: answer.text, model: answer.model })
 }
 
-/** Calls `take` with the messages of the chat, the last one first, until it returns false. */
 async function visitMessages(
   history: History,
   chatId: string,

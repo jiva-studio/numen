@@ -1,9 +1,8 @@
 import { Capacitor } from '@capacitor/core'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createAiPermissionApi } from '@/entities/ai-permission'
-import { createAgentApi, createChatHistoryApi } from '@/features/agent-chat'
+import { copyText, createAgentApi, createChatHistoryApi } from '@/features/agent-chat'
 import { createFeedbackApi } from '@/features/feedback'
-import { copyText } from '@/shared/api/clipboard'
 import { createAgentClients, type startCore } from '@/shared/api/clients'
 
 /**
