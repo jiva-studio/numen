@@ -126,12 +126,6 @@ export function createOpenNote(
     return runAfterLastCall(() => write(true))
   }
 
-  /** Writes the edits the core does not hold yet as `keep` does, also while the note is being read. */
-  async function keepEdits(): Promise<Result<null>> {
-    if (!isWriting && !text.hasEdits()) return asValue(null)
-    return runAfterLastCall(() => write(true))
-  }
-
   return {
     prose: text.prose,
     hasEdits: text.hasEdits,
@@ -140,6 +134,9 @@ export function createOpenNote(
     refresh,
     keep,
     keepExisting: () => runAfterLastCall(() => write(false)),
-    keepEdits,
+    keepEdits: () =>
+      isWriting || text.hasEdits()
+        ? runAfterLastCall(() => write(true))
+        : Promise.resolve(asValue(null)),
   }
 }
