@@ -264,8 +264,8 @@ func TestAFailedRerankingCheckKeepsThePreviousRevision(t *testing.T) {
 				v.IndexStates = failingIndexCodec{err: failure}
 			}
 			state := indexstate.State{FeedID: "first", Reranking: "local"}
-			if err := rig.batch.checkReranking(t.Context(), unitVault, v, &state); !errors.Is(err, want) {
-				t.Errorf("checkReranking = %v, want %v", err, want)
+			if err := rig.batch.updateRerankRevision(t.Context(), unitVault, v, &state); !errors.Is(err, want) {
+				t.Errorf("updateRerankRevision = %v, want %v", err, want)
 			}
 			if _, ok := rig.store.files[indexFile]; ok {
 				t.Error("the failed check saved the index")

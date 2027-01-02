@@ -55,10 +55,10 @@ func (b *Batch) Follow(ctx context.Context, id domain.VaultID) error {
 	if err := changes.Follow(ctx, from, getIndexEvents(), apply, review); err != nil {
 		return err
 	}
-	return b.checkReranking(ctx, id, v, &state)
+	return b.updateRerankRevision(ctx, id, v, &state)
 }
 
-func (b *Batch) checkReranking(ctx context.Context, id domain.VaultID, v Vault, state *indexstate.State) error {
+func (b *Batch) updateRerankRevision(ctx context.Context, id domain.VaultID, v Vault, state *indexstate.State) error {
 	revision, err := v.GetRerankingRevision(ctx)
 	if errors.Is(err, host.ErrNoSearchSource) {
 		return nil
@@ -69,15 +69,14 @@ func (b *Batch) checkReranking(ctx context.Context, id domain.VaultID, v Vault, 
 	if revision == state.Reranking {
 		return nil
 	}
-	if err := b.markRerankedStale(ctx, id, v); err != nil {
+	if err := b.invalidateRerankedSearches(ctx, id, v); err != nil {
 		return err
 	}
 	state.Reranking = revision
 	return writeIndexState(ctx, v, *state)
 }
 
-// markRerankedStale marks stale the searches whose results a reranking service ordered.
-func (b *Batch) markRerankedStale(ctx context.Context, id domain.VaultID, v Vault) error {
+func (b *Batch) invalidateRerankedSearches(ctx context.Context, id domain.VaultID, v Vault) error {
 	searches, err := listSearches(ctx, v)
 	if err != nil {
 		return err
