@@ -86,7 +86,8 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
       if (title) marks.push(title)
       marks.push(Decoration.line({ class: 'cm-callout' }).range(line.from))
       if (isClosed) {
-        hidden.push(Decoration.replace({ block: true }).range(line.to, node.to))
+        // The title keeps its line break during native text input.
+        hidden.push(Decoration.replace({ block: true }).range(line.to + 1, node.to))
         return false
       }
     },
@@ -103,10 +104,8 @@ function revealBeforeDelete(tr: Transaction) {
   if (!hidden.size) return tr
   const effects: StateEffect<number>[] = []
   tr.changes.iterChangedRanges((start, end) => {
-    hidden.between(start, end, (from, to) => {
-      if (start <= to && end > from) {
-        effects.push(toggle.of(tr.startState.doc.lineAt(from).from))
-      }
+    hidden.between(start, end, (from) => {
+      effects.push(toggle.of(tr.startState.doc.lineAt(from - 1).from))
     })
   })
   return effects.length ? { effects } : tr
