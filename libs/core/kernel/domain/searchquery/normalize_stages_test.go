@@ -64,14 +64,17 @@ func TestNormalizeReportsStageAndArgumentErrorsAtTheOffendingToken(t *testing.T)
 		{"top", nil, Problem{Position: stage, Message: top.Message, Params: top.Params}},
 		{"top", []RawArg{integer, integer}, Problem{Position: stage, Message: top.Message, Params: top.Params}},
 		{"top", []RawArg{title}, top},
+		{"top", []RawArg{{Text: "1", Number: 1, Position: first}}, top},
 		{"top", []RawArg{{IsInt: true, Position: first}}, top},
 		{"top", []RawArg{{IsInt: true, Number: 101, Position: first}}, top},
 		{"sortBy", nil, Problem{Position: stage, Message: "searchQuery.sortKey"}},
 		{"sortBy", []RawArg{title, title, title}, Problem{Position: stage, Message: "searchQuery.sortKey"}},
 		{"sortBy", []RawArg{integer}, Problem{Position: first, Message: "searchQuery.sortKey"}},
+		{"sortBy", []RawArg{{IsInt: true, Text: "title", Position: first}}, Problem{Position: first, Message: "searchQuery.sortKey", Suggestion: "title"}},
 		{"sortBy", []RawArg{{Text: "titl", Position: first}}, Problem{Position: first, Message: "searchQuery.sortKey", Suggestion: "title"}},
 		{"sortBy", []RawArg{title, {Text: "up", Position: second}}, Problem{Position: second, Message: "searchQuery.sortDirection"}},
 		{"sortBy", []RawArg{title, {IsInt: true, Number: 1, Position: second}}, Problem{Position: second, Message: "searchQuery.sortDirection"}},
+		{"sortBy", []RawArg{title, {IsInt: true, Text: "asc", Position: second}}, Problem{Position: second, Message: "searchQuery.sortDirection"}},
 		{"rerank", []RawArg{title, {IsInt: true, Position: second}}, window},
 		{"rerank", []RawArg{title, {IsInt: true, Number: 501, Position: second}}, window},
 		{"rerank", []RawArg{integer, title}, Problem{Position: first, Message: "searchQuery.rerankUse"}},
@@ -83,5 +86,9 @@ func TestNormalizeReportsStageAndArgumentErrorsAtTheOffendingToken(t *testing.T)
 			{Name: tc.name, Args: tc.args, Position: stage},
 		}}
 		requireQueryProblems(t, raw, tc.want)
+		n := normalizer{limits: DefaultLimits()}
+		if _, isValid := n.convertStage(raw.Stages[0], ""); isValid {
+			t.Errorf("accepted %s with arguments %+v", tc.name, tc.args)
+		}
 	}
 }

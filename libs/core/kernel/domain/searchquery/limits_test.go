@@ -25,3 +25,10 @@ func TestDefaultLimitsValues(t *testing.T) {
 		t.Errorf("DefaultLimits() = %+v, want %+v", got, want)
 	}
 }
+
+func TestDefaultStageLimits(t *testing.T) {
+	want := StageLimits{RerankWindow: 60, MaxReranked: 300, MaxRerankedBytes: 4096}
+	if got := DefaultStageLimits(); got != want {
+		t.Errorf("DefaultStageLimits() = %+v, want %+v", got, want)
+	}
+}

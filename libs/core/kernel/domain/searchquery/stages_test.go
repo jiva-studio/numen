@@ -39,6 +39,12 @@ func TestSelectRerankUnitsReturnsTheChunksOfTheWindowInResultOrderUpToTheMost(t 
 	if len(units) != 5 || units[4] != (searchquery.RerankUnit{ResultIndex: 3, ChunkIndex: -1}) {
 		t.Errorf("units %+v, want the whole file of c.md last", units)
 	}
+	if got := searchquery.SelectRerankUnits(r, 0, 10); len(got) != 0 {
+		t.Errorf("units outside the empty window: %+v", got)
+	}
+	if got := searchquery.SelectRerankUnits(r, 2, 1); !slices.Equal(got, want[:1]) {
+		t.Errorf("first unit = %+v, want %+v", got, want[:1])
+	}
 }
 
 func TestApplyRerankKeepsTheWindowScoresAMergedResultByItsBestChunkAndSorts(t *testing.T) {
@@ -61,6 +67,11 @@ func TestApplyRerankKeepsTheWindowScoresAMergedResultByItsBestChunkAndSorts(t *t
 	}
 	if *first.Score != 0.5 || *first.RerankScore != 0.5 {
 		t.Errorf("the merged result scores %v, want its best chunk 0.5", *first.Score)
+	}
+	units = append(units, searchquery.RerankUnit{ResultIndex: 3, ChunkIndex: 0})
+	got = searchquery.ApplyRerank(r, 2, units, []float64{-1, -2, -3, 1})
+	if len(got.Results) != 2 || *got.Results[0].Score != -1 || *got.Results[1].Score != -3 {
+		t.Errorf("results = %+v, want only the best negative scores inside the window", got.Results)
 	}
 }
 
@@ -89,7 +100,7 @@ func TestTruncateTextNeverSplitsARune(t *testing.T) {
 	text := "ёёё"
 	for most := range len(text) + 1 {
 		cut := searchquery.TruncateText(text, most)
-		if !utf8.ValidString(cut) || len(cut) > most {
+		if !utf8.ValidString(cut) || cut != text[:most-most%2] {
 			t.Errorf("TruncateText(%d) = %q", most, cut)
 		}
 	}
