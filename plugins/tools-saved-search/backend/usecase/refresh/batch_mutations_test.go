@@ -402,6 +402,9 @@ func TestRunBatchErrorsCancellationAndRunQueuedSearch(t *testing.T) {
 		}
 
 		// No longer due skips search and dequeues key.
+		if err := rig.batch.tasks.start(t.Context(), unitVault, 1); err != nil {
+			t.Fatal(err)
+		}
 		fresh := newEmptyRecord(unitPathA)
 		fresh.QueryHash = resultcache.HashText(unitQueryA)
 		fresh.ComputedAt = getUnitTime()
@@ -414,6 +417,13 @@ func TestRunBatchErrorsCancellationAndRunQueuedSearch(t *testing.T) {
 		}
 		if rig.view.IsRunning(unitVault, unitPathA) || len(rig.search.started) != 0 {
 			t.Errorf("running=%v started=%d, want dequeued and no search", rig.view.IsRunning(unitVault, unitPathA), len(rig.search.started))
+		}
+		reports := rig.tasks.reports
+		if len(reports) != 2 || reports[1].CompletedCount != 1 {
+			t.Errorf("reports = %+v, want the fresh search counted as complete", reports)
+		}
+		if err := rig.batch.tasks.finish(t.Context(), unitVault); err != nil {
+			t.Fatal(err)
 		}
 
 		// Canceled parent ctx with errYielded on runCtx does not report yielded.
@@ -586,6 +596,37 @@ func TestTheBatchQueuesOnlyDueSearchesWithoutAGoodRun(t *testing.T) {
 	}
 	if rig.view.IsRunning(unitVault, unitPathA) || rig.view.IsRunning(unitVault, unitPathB) || !rig.view.IsRunning(unitVault, unitPathC) {
 		t.Error("only the uncached search should be running before its turn")
+	}
+}
+
+func TestTheBatchReturnsTheErrorFinishingARemovedSearch(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+	failure := errors.New("search unavailable")
+	rig.search.startErr = failure
+	if err := rig.batch.RunDue(t.Context(), unitVault); !errors.Is(err, failure) {
+		t.Fatal(err)
+	}
+	delete(rig.notes.files, unitPathA)
+	rig.tasks.finishErr = errors.New("task list unavailable")
+	if err := rig.batch.RunDue(t.Context(), unitVault); !errors.Is(err, rig.tasks.finishErr) {
+		t.Errorf("RunDue = %v, want %v", err, rig.tasks.finishErr)
+	}
+}
+
+func TestCheckQueryPrioritizesCancellationOverHostErrors(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	failure := errors.New("query checker unavailable")
+	rig.search.onCheck = func(context.Context, string) ([]host.SearchProblem, error) {
+		return nil, failure
+	}
+	if problems, err := rig.interactive.CheckQuery(t.Context(), unitVault, unitQueryA); !errors.Is(err, failure) || problems != nil {
+		t.Errorf("CheckQuery = (%v, %v), want nil and %v", problems, err, failure)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if problems, err := rig.interactive.CheckQuery(ctx, unitVault, unitQueryA); !errors.Is(err, context.Canceled) || problems != nil {
+		t.Errorf("CheckQuery = (%v, %v), want nil and cancellation", problems, err)
 	}
 }
 
