@@ -6,8 +6,11 @@ const SETTING = 'section.connection-rows'
 const SETTING_NAME = '.island-card__title'
 const ROW = 'li.connection-rows__row'
 const CONNECTION = 'Connection'
-/** How long the service may take to list the values of a field; the field is busy until it has. */
-const LISTING_LIMIT_MS = 10_000
+/**
+ * How long a field stays busy while its values are listed: the longest the core gives a read of them, which is
+ * that of a provider that holds a grant and starts other plugins to answer (GrantedReadTimeout).
+ */
+const LISTING_LIMIT_MS = 70_000
 /** The note in place of the rows when no value matches and the field takes no typed text. */
 const NOTHING_FOUND = '.searchable-list__status'
 
