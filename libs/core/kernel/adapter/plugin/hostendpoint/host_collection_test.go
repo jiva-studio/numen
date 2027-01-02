@@ -38,9 +38,9 @@ func TestCollectionServiceRequiresAnAvailableVaultAndCollectionIndex(t *testing.
 		t.Errorf("without a collection index: %v", err)
 	}
 	callers.Lent = NewServices(func() Lent {
-		return Lent{Collections: pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes {
+		return Lent{Collections: pluginindex.CollectionAccess{Sources: pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes {
 			return chunking.NewCutNotes(0)
-		}, nil)}
+		}, nil)}}
 	})
 	if _, err := endpoint.SetCollectionEnabled(t.Context(), req); connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Errorf("without a vault: %v", err)
@@ -72,7 +72,7 @@ func TestCollectionServiceChecksProviderAndSelectedVault(t *testing.T) {
 	host.callers.Manifests = collectionManifests{}
 	for _, id := range []domain.VaultID{"", "v2"} {
 		host.callers.Lent = NewServices(func() Lent {
-			return Lent{Vault: &vault.Access{Switch: collectionSwitch{current: domain.Vault{ID: id}}}, Collections: sources}
+			return Lent{Vault: &vault.Access{Switch: collectionSwitch{current: domain.Vault{ID: id}}}, Collections: pluginindex.CollectionAccess{Sources: sources}}
 		})
 		if _, err := endpoint.PublishCollectionSource(t.Context(), request); connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("vault %q: %v, want not found", id, err)
@@ -86,7 +86,7 @@ func TestCollectionServiceCancellation(t *testing.T) {
 	callers := host.asCallers()
 	callers.Manifests = collectionManifests{}
 	callers.Lent = NewServices(func() Lent {
-		return Lent{Vault: host.vault, Collections: pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes { return chunking.NewCutNotes(0) }, nil)}
+		return Lent{Vault: host.vault, Collections: pluginindex.CollectionAccess{Sources: pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes { return chunking.NewCutNotes(0) }, nil)}}
 	})
 	endpoint := &collectionEndpoint{endpoint: &Endpoint{callers: callers}}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -108,7 +108,7 @@ func TestCollectionServiceRequiresItsOwnerAndNamedVault(t *testing.T) {
 		return chunking.NewCutNotes(0)
 	}, nil)
 	callers.Lent = NewServices(func() Lent {
-		return Lent{Vault: host.vault, Collections: sources}
+		return Lent{Vault: host.vault, Collections: pluginindex.CollectionAccess{Sources: sources}}
 	})
 	endpoint := &Endpoint{callers: callers}
 	mux := http.NewServeMux()

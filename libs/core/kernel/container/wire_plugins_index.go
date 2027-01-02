@@ -9,10 +9,10 @@ import (
 func createSourceRemoval(lender *hostendpoint.Lender) *pluginindex.Removal {
 	return pluginindex.NewRemoval(func() (*pluginindex.PluginSources, []domain.Vault, error) {
 		lent := lender.Get()
-		if lent.Collections == nil || lent.Vault == nil {
+		if lent.Collections.Sources == nil || lent.Vault == nil {
 			return nil, nil, nil
 		}
 		vaults, err := lent.Vault.Switch.GetVaults()
-		return lent.Collections, vaults, err
+		return lent.Collections.Sources, vaults, err
 	})
 }

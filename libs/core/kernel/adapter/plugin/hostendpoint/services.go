@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
@@ -176,11 +175,6 @@ type AccountCalls struct {
 
 func (c AccountCalls) isServed() bool {
 	return c.Account != nil || c.Setup != nil || c.Link != nil || c.Chain != nil
-}
-
-// LogWriter records a structured log entry reported by a plugin backend.
-type LogWriter interface {
-	Execute(entry logs.Entry) error
 }
 
 // Manifests tells what the manifest of a plugin declares: the files it takes, by their types, and whether it is a

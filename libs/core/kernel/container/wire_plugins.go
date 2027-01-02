@@ -28,6 +28,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhelp"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginprocess"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
@@ -160,9 +161,9 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	audio := audiosession.New()
 	reader := collectionbridge.NewReader(management.Activation, management.Registry)
 	lender := hostendpoint.NewLenderWith(hostendpoint.Lent{
-		Audio:            audiousecase.NewSessions(audio, audio),
-		CollectionReader: reader.Read,
-		Help:             newHelpUseCases(management),
+		Audio:       audiousecase.NewSessions(audio, audio),
+		Collections: pluginindex.CollectionAccess{Sources: nil, Read: reader.Read},
+		Help:        newHelpUseCases(management),
 	})
 	lendHostEndpoint(management, roles, lender)
 	types := providerbridge.NewConnectionTypes(management.Registry, management.Config)
