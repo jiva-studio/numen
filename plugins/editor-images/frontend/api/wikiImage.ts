@@ -26,7 +26,7 @@ function getDistance(note: string, path: string): number {
   return from.length + to.length - 2 * common
 }
 
-function getNearest(note: string, paths: readonly string[]): string | undefined {
+function getNearestPath(note: string, paths: readonly string[]): string | undefined {
   let nearest: string | undefined
   let distance = Infinity
   for (const path of paths) {
@@ -85,7 +85,7 @@ export function createImageIndex(files: VaultAttachments) {
     try {
       const byName = await scan
       if (scan !== index) return find(note, name)
-      return getNearest(note, byName.get(name) ?? [])
+      return getNearestPath(note, byName.get(name) ?? [])
     } catch (error) {
       if (scan === index) invalidate()
       throw error

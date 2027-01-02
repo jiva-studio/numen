@@ -39,12 +39,13 @@ function showLocalImage(
     if (url) URL.revokeObjectURL(url)
     url = undefined
   }
+  const isOvertaken = () => isDisposed || signal.aborted || needsRefresh
   const load = async () => {
     const path = typeof source.path === 'string' ? source.path : await source.path()
-    if (isDisposed || signal.aborted || needsRefresh) return
+    if (isOvertaken()) return
     if (!path) throw new Error(t('error.read'))
     const result = await files.readBytes(path)
-    if (isDisposed || signal.aborted || needsRefresh) return
+    if (isOvertaken()) return
     if (!result.ok) throw new Error(t('error.read'))
     release()
     const bytes = new Uint8Array(result.value)
@@ -65,7 +66,7 @@ function showLocalImage(
     }
     runInBackground(
       load().then(finish, (error: unknown) => {
-        if (!needsRefresh && !isDisposed && !signal.aborted) throw error
+        if (!isOvertaken()) throw error
         finish()
       }),
       () => {
@@ -130,12 +131,12 @@ export function createPictures(files: VaultAttachments | undefined) {
       return showLocalImage(files, source, { picture, signal, source: input.source }, refreshes)
     },
   }
-  const refresh = (paths?: readonly string[]) => {
-    const changed = paths?.filter((path) => !isNotePath(path))
-    if (paths?.length && !changed?.length) return
+  const refresh = (paths: readonly string[] = []) => {
+    const changed = paths.filter((path) => !isNotePath(path))
+    if (paths.length && !changed.length) return
     index?.invalidate(changed)
-    const keys = new Set(changed?.flatMap((path) => [path, getFileName(path)]))
-    const refreshAll = !changed?.length || changed.some((path) => !getImageType(path))
+    const keys = new Set(changed.flatMap((path) => [path, getFileName(path)]))
+    const refreshAll = !changed.length || changed.some((path) => !getImageType(path))
     for (const [key, listeners] of refreshes) {
       if (refreshAll || keys.has(key)) {
         for (const listener of listeners) listener()

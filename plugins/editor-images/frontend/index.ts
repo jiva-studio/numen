@@ -20,15 +20,24 @@ function registerUnusedCommand(plugin: PluginContext, host: HostServices): void 
   })
 }
 
-export function activate(plugin: PluginContext, host: HostServices): void {
+function watchChanges(host: HostServices, refresh: ReturnType<typeof createPictures>['refresh']) {
   const { attachments, vaults } = host.vault
-  const { renderer, refresh } = createPictures(attachments)
   let vaultId = vaults?.getState().current?.id
   vaults?.watch(({ current }) => {
     if (current?.id === vaultId) return
     vaultId = current?.id
     refresh()
   })
+  host.events.onVaultChange((event) => {
+    const renamed = event.renamed?.flatMap(({ from, to }) => [from, to]) ?? []
+    refresh(event.vaultPath ? undefined : [...(event.paths ?? []), ...renamed])
+  })
+  attachments?.watchDownloads?.(refresh)
+}
+
+export function activate(plugin: PluginContext, host: HostServices): void {
+  const { attachments, vaults } = host.vault
+  const { renderer, refresh } = createPictures(attachments)
   const canWrite = plugin.identity.hasPermission?.('vault:write') !== false
   const insertion =
     attachments && canWrite
@@ -43,11 +52,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     renderers: [renderer],
     ...(insertion && { extension: insertion.extension }),
   })
-  host.events.onVaultChange((event) => {
-    const renamed = event.renamed?.flatMap(({ from, to }) => [from, to]) ?? []
-    refresh(event.vaultPath ? undefined : [...(event.paths ?? []), ...renamed])
-  })
-  attachments?.watchDownloads?.(refresh)
+  watchChanges(host, refresh)
   if (insertion) {
     plugin.register.addCommand({
       id: 'image.insert',
