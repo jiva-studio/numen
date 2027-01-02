@@ -7,6 +7,14 @@
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "callouts",
+        "title": "Callouts: warning, tip and note boxes",
+        "description": "A quote with [!type]: types, titles, folding and limits",
+        "file": "help/callouts.md"
+      }
+    ],
     "editor": {
       "extensions": [
         {

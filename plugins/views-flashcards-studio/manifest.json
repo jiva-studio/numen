@@ -15,6 +15,20 @@
     }
   ],
   "contributes": {
+    "help": [
+      {
+        "id": "decks",
+        "title": "Flashcards: decks, cards and card models",
+        "description": "How to write a deck and a card model as notes; values are HTML; review keys",
+        "file": "help/decks.md"
+      },
+      {
+        "id": "presets",
+        "title": "Flashcards: presets and scheduling",
+        "description": "Frontmatter keys of a preset: goal, daily limits, retention, load; how a deck names it",
+        "file": "help/presets.md"
+      }
+    ],
     "tabKinds": [
       {
         "kind": "deck",

@@ -7,6 +7,14 @@
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "saved-searches",
+        "title": "Saved searches and the query language",
+        "description": "A note of type search with a numen-query block: words, meaning, filters and stages",
+        "file": "help/saved-searches.md"
+      }
+    ],
     "category": "tools",
     "noteTypes": [
       {
