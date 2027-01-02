@@ -16,6 +16,12 @@ function getDisplays(text: string): string[] {
 }
 
 describe('display math ranges', () => {
+  it.each(['costs $$ 5', '$$', 'Before $$x'])('preserves Markdown blocks below %s', (line) => {
+    const text = line + '\n- item\n```js\nconst x = 1\n```\n# Heading'
+    const tree = parser.configure([GFM, mathSyntax]).parse(text)
+    expect(tree.toString()).toBe(parser.configure(GFM).parse(text).toString())
+  })
+
   it('keeps the prose before and after each formula outside the range', () => {
     expect(getDisplays('Before $$x$$ and $$y$$ after.')).toEqual(['$$x$$', '$$y$$'])
   })

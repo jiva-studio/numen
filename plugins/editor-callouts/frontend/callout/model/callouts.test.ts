@@ -24,6 +24,20 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).marks.size).toBe(2)
   })
 
+  it('moves Enter at the end of a folded title past its body', () => {
+    const text = '> [!note]- Title\n> Body\n\nNext'
+    const at = text.indexOf('\n')
+    const state = openNote(text).update({ selection: { anchor: at } }).state
+    const next = state.update({
+      changes: { from: at, insert: '\n> ' },
+      selection: { anchor: at + 3 },
+      userEvent: 'input',
+    }).state
+    expect(next.doc.toString()).toBe('> [!note]- Title\n> Body\n\n\nNext')
+    expect(next.selection.main.head).toBe(text.indexOf('Body') + 5)
+    expect(next.field(calloutState).hidden.size).toBe(1)
+  })
+
   it.each(['', '\n'])(
     'keeps text typed after the last folded line outside the body %s',
     (ending) => {

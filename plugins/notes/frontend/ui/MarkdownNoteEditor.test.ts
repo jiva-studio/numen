@@ -165,6 +165,18 @@ describe('MarkdownNoteEditor over a note with unsaved text', () => {
     expect(takeFile).not.toHaveBeenCalled()
   })
 
+  it('retries a blocked write through the host with the local draft', async () => {
+    const keepMine = vi.fn()
+    const state = createState({
+      errorMessage: ref('write failed'),
+      hasUnsavedText: ref(true),
+      keepMine,
+    })
+    const wrapper = mountEditor({ props: { state } })
+    await wrapper.get('[role="alert"] button').trigger('click')
+    expect(keepMine).toHaveBeenCalledOnce()
+  })
+
   it('offers to recreate a removed file or to use the disk version', async () => {
     const takeFile = vi.fn()
     const wrapper = mountEditor({

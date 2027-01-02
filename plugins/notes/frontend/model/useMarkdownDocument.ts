@@ -88,6 +88,7 @@ export function useMarkdownDocument(
   })
 
   function onUpdateModelValue(value: string) {
+    if (value === docContent.value) return
     const observed = rejectedBaseline.value ?? docContent.value
     docContent.value = value
     if (getNoteState(props)?.updateBody(value, observed) === false) {

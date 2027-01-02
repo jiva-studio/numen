@@ -22,7 +22,7 @@ export function createProjectedNote(
     if (previous?.source === source) return previous
     return readSection(source, title, local.value ?? previous)
   })
-  const body = computed(() => section.value?.body ?? '')
+  const body = computed<string>((previous) => section.value?.body ?? previous ?? '')
   const isBlocked = computed(
     () => isReadOnly.value || note.isReadOnly?.value === true || !section.value,
   )

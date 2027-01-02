@@ -79,6 +79,14 @@ function onKeep() {
   props.state?.keepMine?.()
 }
 
+function onRetry() {
+  if (hasUnsavedText.value && props.state?.keepMine) {
+    props.state.keepMine()
+    return
+  }
+  onSave()
+}
+
 function onTake() {
   if (hasRejectedEdit.value) {
     restoreBody()
@@ -117,7 +125,13 @@ function onOpen(url: string) {
       <Button v-if="hasRejectedEdit" size="small" @click="onTake">
         {{ t('conflict.restore') }}
       </Button>
-      <Button v-else-if="state" size="small" @click="onSave">{{ t('conflict.retry') }}</Button>
+      <Button
+        v-else-if="state && (!state.isReadOnly?.value || hasUnsavedText)"
+        size="small"
+        @click="onRetry"
+      >
+        {{ t('conflict.retry') }}
+      </Button>
       <Button v-if="hasUnsavedText && !hasRejectedEdit" size="small" @click="onTake">
         {{ t('conflict.take') }}
       </Button>

@@ -64,9 +64,25 @@ function getQuoteDepth(line: Line): number {
   return line.text.slice(0, line.basePos).match(/>/gu)?.length ?? 0
 }
 
+function hasClosingDelimiter(context: BlockContext, line: Line): boolean {
+  const { input } = context
+  const depth = getQuoteDepth(line)
+  let start = context.lineStart + line.text.length + 1
+  while (start < input.length) {
+    const chunk = input.chunk(start)
+    const newline = chunk.indexOf('\n')
+    const text = newline < 0 ? chunk : chunk.slice(0, newline)
+    const prefix = /^(?:[ \t]*> ?)*[ \t]*/u.exec(text)?.[0] ?? ''
+    if ((prefix.match(/>/gu)?.length ?? 0) !== depth || prefix.length === text.length) return false
+    if (findDelimiter(text, prefix.length) >= 0) return true
+    start += text.length + 1
+  }
+  return false
+}
+
 function parseDisplayBlock(context: BlockContext, line: Line): boolean {
   const opening = findOpening(context, line)
-  if (opening < 0) return false
+  if (opening < 0 || !hasClosingDelimiter(context, line)) return false
   const from = context.lineStart + line.pos
   const prefix = line.text.slice(line.pos, opening)
   const depth = getQuoteDepth(line)
@@ -104,7 +120,8 @@ export const mathSyntax: MarkdownConfig = {
     {
       name: 'MathDisplay',
       before: 'SetextHeading',
-      endLeaf: (context, line) => findOpening(context, line) >= 0,
+      endLeaf: (context, line) =>
+        findOpening(context, line) >= 0 && hasClosingDelimiter(context, line),
       parse: parseDisplayBlock,
     },
   ],

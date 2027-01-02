@@ -127,6 +127,33 @@ function insertLineAfterCallout(tr: Transaction) {
   return [tr, { changes: { from: end, insert: '\n' }, sequential: true }]
 }
 
+function moveBreakAfterBody(tr: Transaction) {
+  if (!tr.docChanged || !tr.isUserEvent('input') || tr.isUserEvent('input.paste')) return tr
+  const { selection } = tr.startState
+  if (!selection.main.empty || selection.ranges.length !== 1) return tr
+  const at = selection.main.head
+  const body = tr.startState.field(calloutState).hidden.iter(at + 1)
+  if (body.from !== at + 1 || !tr.changes.touchesRange(at)) return tr
+  const inserted = tr.newDoc.sliceString(at, tr.changes.mapPos(at, 1))
+  if (!/^\n(?:> ?)?$/u.test(inserted)) return tr
+  return {
+    changes: { from: body.to, insert: '\n' },
+    selection: { anchor: body.to + 1 },
+    userEvent: 'input',
+    scrollIntoView: true,
+  }
+}
+
+function onCompositionStart(_event: CompositionEvent, view: EditorView) {
+  const { doc, selection, readOnly } = view.state
+  if (readOnly || !selection.main.empty || selection.main.head !== doc.length) return
+  if (!hasFoldedEnd(view.state)) return
+  view.dispatch({
+    changes: { from: doc.length, insert: '\n' },
+    selection: { anchor: doc.length + 1 },
+  })
+}
+
 function revealBeforeDelete(tr: Transaction) {
   if (!tr.isUserEvent('delete') || tr.startState.selection.ranges.some((range) => !range.empty)) {
     return tr
@@ -165,6 +192,8 @@ export const calloutState = StateField.define<Callouts>({
     Prec.high(EditorView.decorations.from(field, (state) => state.marks)),
     EditorView.atomicRanges.of((view) => view.state.field(field).hidden),
     EditorState.transactionFilter.of(revealBeforeDelete),
+    EditorState.transactionFilter.of(moveBreakAfterBody),
+    EditorView.domEventHandlers({ compositionstart: onCompositionStart }),
     EditorState.transactionFilter.of(insertLineAfterCallout),
   ],
 })

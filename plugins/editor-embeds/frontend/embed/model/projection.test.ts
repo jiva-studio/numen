@@ -56,8 +56,14 @@ describe('an embedded note', () => {
     expect(body.value).toBe('Forecast\n\n## Wind\n## Storm\n## Rain\nNone')
     state.updateBody('## Rain\nNone')
     expect(part.isReadOnly?.value).toBe(true)
+    expect(part.body.value).toBe('## Storm')
+    expect(part.errorMessage.value).toContain('Wind')
     part.updateBody('Cold', '## Storm')
     expect(body.value).toBe('## Rain\nNone')
+    state.updateBody('## Wind\nWarm')
+    expect(part.isReadOnly?.value).toBe(false)
+    expect(part.body.value).toBe('Warm')
+    expect(part.errorMessage.value).toBe('')
   })
 
   it('keeps a separator in the file when the last newline is removed in the editor', () => {
