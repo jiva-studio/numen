@@ -1,10 +1,29 @@
 package chunk
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
+
+func TestPrefixUpperBound(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		prefix string
+		want   any
+	}{
+		{"", []byte{0xff}},
+		{"\xff", []byte{0xff}},
+		{"a\xff\xff", "b"},
+		{"\xfe", "\xff"},
+		{"ab", "ac"},
+	} {
+		if got := getUpperBound(c.prefix); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("upper bound for %q: %v, want %v", c.prefix, got, c.want)
+		}
+	}
+}
 
 func TestFormatInt64s(t *testing.T) {
 	t.Parallel()
