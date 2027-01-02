@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-updated: 30 December 2026
+updated: 2 January 2027
 ---
 
 ## Summary
@@ -31,11 +31,11 @@ updated: 30 December 2026
 
 **2.5** Numen Notes for Android and for iPhone comes with the features of these services built in. Each sends data only when you use it, with the exceptions of clauses 2.3 and 2.3.1:
 
-- **Numen Compute**: the sound of dictation and the recordings you transcribe, in the cases of clause 2.3.2, the messages to the Numen agent with the text of the notes it reads, and, once you turn on search by meaning, the text of your notes to index and your search queries. Numen Compute returns the result and keeps none of them. See the [Privacy Policy of Numen Compute](/compute/privacy).
+- **Numen Compute**: the sound of dictation and the recordings you transcribe, in the cases of clause 2.3.2, the messages to the Numen agent with the text of the notes it reads, and, while search by meaning is on with the source Numen Compute, the text of your notes to index and your search queries. Numen Compute returns the result and keeps none of them. See the [Privacy Policy of Numen Compute](/compute/privacy).
 - **Numen Sync**: the files of the vaults you choose to sync, encrypted on your device so that we cannot read them. See the [Privacy Policy of Numen Sync](/sync/privacy).
 - **The account server**: the public key of your Identity and the keys of your devices, as clause 3 describes.
 
-Search by meaning is off on the phone until you turn it on. The Numen agent uses Numen Compute unless you choose another connection. Dictation and Transcribe use it in the cases of clause 2.3.2.
+Search by meaning is off on the phone until you turn it on. Its source on the phone is Numen Compute, shown as “Numen Pro” in the settings, unless you choose “Local”. With “Local” it runs on the phone and sends none of your notes or search queries. On a computer it runs on the computer unless you choose a connection for it. The Numen agent uses Numen Compute unless you choose another connection. Dictation and Transcribe use it in the cases of clause 2.3.2.
 
 ## 3. The Identity and the account server
 
