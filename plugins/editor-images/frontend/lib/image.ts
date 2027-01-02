@@ -65,6 +65,8 @@ function addWikiImage(note: string, source: string, used: Set<string>, names: Se
   if (!address) return
   if (!address.includes('/')) {
     names.add(address)
+    const base = address.split('#')[0]
+    if (base && getImageType(base)) names.add(base)
     const decoded = resolvePath('', address.replaceAll('#', '%23'))
     if (decoded.ok) names.add(decoded.value)
   }

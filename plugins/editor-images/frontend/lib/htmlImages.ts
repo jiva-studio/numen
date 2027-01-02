@@ -1,9 +1,13 @@
 const entities = new Map([
   ['amp', '&'],
+  ['AMP', '&'],
   ['quot', '"'],
+  ['QUOT', '"'],
   ['apos', "'"],
   ['lt', '<'],
+  ['LT', '<'],
   ['gt', '>'],
+  ['GT', '>'],
   ['num', '#'],
   ['lowbar', '_'],
   ['nbsp', '\u00a0'],
@@ -11,7 +15,7 @@ const entities = new Map([
 
 export function decodeEntities(value: string): string {
   return value.replace(/&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/giu, (entity, name: string) => {
-    if (!name.startsWith('#')) return entities.get(name.toLowerCase()) ?? entity
+    if (!name.startsWith('#')) return entities.get(name) ?? entity
     const number = Number(name.slice(1).replace(/^x/iu, '0x'))
     return number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : entity
   })

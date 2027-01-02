@@ -10,6 +10,8 @@ it('keeps escaped, encoded and responsive image references in use', async () => 
   const names = [
     'lake&hill.png',
     'lake&amp;hill.png',
+    'lake&aMp;hill.png',
+    'lake#4.png',
     'lake_view.png',
     'lake#2.png',
     'lake#3.png',
@@ -28,6 +30,7 @@ it('keeps escaped, encoded and responsive image references in use', async () => 
   const body = [
     '![Lake](lake&amp;hill.png) ![View](lake\\_view.png)',
     '![Literal](lake\\&amp;hill.png)',
+    '![Literal](lake&aMp;hill.png) ![[lake#4.png#preview.png]]',
     '![Two](lake#2.png) ![[lake#3.png]]',
     '![Edge](краи\u0306.png)',
     '<picture>',

@@ -138,12 +138,13 @@ function moveBreakAfterBody(tr: Transaction) {
   const inserted = tr.newDoc.sliceString(at, tr.changes.mapPos(at, 1))
   if (!/^\n(?:> ?)?$/u.test(inserted)) return tr
   const tail = tr.startState.sliceDoc(at, line.to)
+  const separator = /^\s*>/u.test(tail) ? '\n\n' : '\n'
   return {
     changes: [
       { from: at, to: line.to },
-      { from: body.to, insert: '\n' + tail },
+      { from: body.to, insert: separator + tail },
     ],
-    selection: { anchor: body.to + 1 - tail.length },
+    selection: { anchor: body.to + separator.length - tail.length },
     userEvent: 'input',
     scrollIntoView: true,
   }

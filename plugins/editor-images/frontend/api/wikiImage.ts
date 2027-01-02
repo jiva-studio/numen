@@ -73,9 +73,12 @@ export function createImageIndex(files: VaultAttachments) {
       folders = new Map()
       return
     }
-    folders = new Map(folders)
+    const previous = folders
+    folders = new Map(previous)
     for (const path of paths) {
-      folders.delete(getFolder(path))
+      let parent = getFolder(path)
+      while (parent && !previous.has(parent)) parent = getFolder(parent)
+      folders.delete(parent)
       if (getImageType(path)) continue
       for (const folder of folders.keys()) {
         if (folder === path || folder.startsWith(path + '/')) folders.delete(folder)

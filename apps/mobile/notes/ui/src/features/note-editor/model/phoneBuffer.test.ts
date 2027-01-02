@@ -92,6 +92,30 @@ describe('mounted note views on the phone', () => {
     await buffer.close('new')
   })
 
+  it('follows a rename in both views after the original file is recreated', async () => {
+    const { buffer, readNote, writeNote, onChange } = createViews()
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    const missing = { ok: false, error: 'Missing', isMissing: true }
+    writeNote.mockResolvedValueOnce(missing)
+    await buffer.flushPending('embed')
+    readNote.mockResolvedValue(missing)
+    buffer.open('next', 'Water.md')
+    await flushPromises()
+    writeNote.mockResolvedValueOnce(missing)
+    buffer.keep('embed')
+    await flushPromises()
+    expect(buffer.hasUnsavedText('embed')).toBe(false)
+    readNote.mockResolvedValue({ ok: true, value: { prose: 'Draft', stamp: null } })
+    onChange({ paths: ['Lake.md'], renamed: [{ from: 'Water.md', to: 'Lake.md' }] })
+    await flushPromises()
+    expect(buffer.getOpenNote('embed').path).toBe('Lake.md')
+    expect(buffer.getOpenNote('next').path).toBe('Lake.md')
+    await buffer.close('embed')
+    await buffer.close('next')
+  })
+
   it('retries a failed write with the same draft and the baseline shared by the embeds', async () => {
     const { buffer, writeNote } = createViews()
     writeNote.mockResolvedValueOnce({ ok: false, error: 'Cannot write' })

@@ -8,7 +8,7 @@ import { createPauseSaver } from './createPauseSaver'
 
 type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
-export function createEntry(notes: NoteFiles, path: string, timer: Timer) {
+export function createEntry(notes: NoteFiles, vault: string, path: string, timer: Timer) {
   const target = ref(path)
   const missingError = ref('')
   const note = createOpenNote(notes, target, missingError)
@@ -54,7 +54,7 @@ export function createEntry(notes: NoteFiles, path: string, timer: Timer) {
 
   return {
     ids,
-    target,
+    target: { vault, path: target },
     note: {
       ...note,
       keep: () => run(note.keep),

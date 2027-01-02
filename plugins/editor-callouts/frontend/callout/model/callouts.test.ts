@@ -53,6 +53,21 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\nnotes'))
   })
 
+  it('keeps a quoted title suffix visible after a folded body', () => {
+    const text = '> [!note]- Compare > baseline\n> Body'
+    const at = text.indexOf('> baseline')
+    const state = openNote(text).update({ selection: { anchor: at } }).state
+    const next = state.update({
+      changes: { from: at, insert: '\n> ' },
+      selection: { anchor: at + 3 },
+      userEvent: 'input',
+    }).state
+    const expected = '> [!note]- Compare \n> Body\n\n> baseline'
+    expect(next.doc.toString()).toBe(expected)
+    expect(next.selection.main.head).toBe(expected.indexOf('> baseline'))
+    expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\n\n'))
+  })
+
   it.each(['', '\n'])(
     'keeps text typed after the last folded line outside the body %s',
     (ending) => {
