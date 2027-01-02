@@ -30,9 +30,9 @@ func TestDisablingACollectionRemovesItsNamesTextsAndVectors(t *testing.T) {
 	chats := source.PluginKey{Owner: "md.numen.test", Collection: "chats", GroupID: "one", SourceID: "message"}
 	letters := source.PluginKey{Owner: "md.numen.test", Collection: "letters", GroupID: "one", SourceID: "message"}
 	reader.text = source.PluginText{Title: "Wolves in winter", Text: "Wolves follow the trail along the river."}
-	publishPluginExample(t, sources, v, chats, reader.text)
+	publishPluginExample(ctx, t, sources, v, chats, reader.text)
 	reader.text = source.PluginText{Title: "Wolves in spring", Text: "Wolves return to the forest after the snow."}
-	publishPluginExample(t, sources, v, letters, reader.text)
+	publishPluginExample(ctx, t, sources, v, letters, reader.text)
 	saved := saveDisableVectors(t, db, v)
 
 	both := []string{"/plugin/md.numen.test/chats/one", "/plugin/md.numen.test/letters/one"}

@@ -43,7 +43,7 @@ func TestInvalidPublicationsPreserveTheCollection(t *testing.T) {
 	t.Parallel()
 	f := newPublicationFixture(t)
 	ctx := t.Context()
-	first := publishPluginExample(t, f.sources, f.vault, f.key, f.reader.text)
+	first := publishPluginExample(ctx, t, f.sources, f.vault, f.key, f.reader.text)
 	if generation, err := f.sources.SetEnabled(ctx, f.vault, f.key.Owner, "../texts", true); generation != 0 || !errors.Is(err, source.ErrPluginSourceUnavailable) {
 		t.Errorf("invalid collection = %d, %v", generation, err)
 	}
@@ -102,7 +102,7 @@ func TestPluginReadRejectsAReplacementGeneration(t *testing.T) {
 	t.Parallel()
 	f := newPublicationFixture(t)
 	ctx := t.Context()
-	first := publishPluginExample(t, f.sources, f.vault, f.key, f.reader.text)
+	first := publishPluginExample(ctx, t, f.sources, f.vault, f.key, f.reader.text)
 	path, err := source.BuildPluginPath(f.key)
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestPluginReadRejectsAReplacementGeneration(t *testing.T) {
 		if _, err := f.sources.SetEnabled(ctx, f.vault, f.key.Owner, f.key.Collection, false); err != nil {
 			t.Fatal(err)
 		}
-		next := publishPluginExample(t, f.sources, f.vault, f.key, f.reader.text)
+		next := publishPluginExample(ctx, t, f.sources, f.vault, f.key, f.reader.text)
 		if next.Generation == first.Generation || next.Hash != first.Hash {
 			t.Fatalf("replacement publication = %+v", next)
 		}
@@ -129,7 +129,7 @@ func TestPluginReadRequiresAnActiveCollectionAtCompletion(t *testing.T) {
 	t.Parallel()
 	f := newPublicationFixture(t)
 	ctx := t.Context()
-	first := publishPluginExample(t, f.sources, f.vault, f.key, f.reader.text)
+	first := publishPluginExample(ctx, t, f.sources, f.vault, f.key, f.reader.text)
 	path, err := source.BuildPluginPath(f.key)
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestPluginReadRequiresAnActiveCollectionAtCompletion(t *testing.T) {
 	if _, err := sources.SetEnabled(ctx, f.vault, f.key.Owner, f.key.Collection, false); err != nil {
 		t.Fatal(err)
 	}
-	publishPluginExample(t, f.sources, f.vault, f.key, f.reader.text)
+	publishPluginExample(ctx, t, f.sources, f.vault, f.key, f.reader.text)
 	if _, err := sources.ReadPluginSource(ctx, f.vault, path, first.Hash); !errors.Is(err, source.ErrPluginSourceUnavailable) || reads != 2 {
 		t.Errorf("disabled read = %v, owner calls = %d", err, reads)
 	}
@@ -172,7 +172,7 @@ func TestPluginReadValidatesPathHashAndContent(t *testing.T) {
 	t.Parallel()
 	f := newPublicationFixture(t)
 	ctx := t.Context()
-	first := publishPluginExample(t, f.sources, f.vault, f.key, f.reader.text)
+	first := publishPluginExample(ctx, t, f.sources, f.vault, f.key, f.reader.text)
 	path, err := source.BuildPluginPath(f.key)
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +205,7 @@ func TestCanceledPublicationDoesNotAdvanceTheRevision(t *testing.T) {
 	t.Parallel()
 	f := newPublicationFixture(t)
 	ctx := t.Context()
-	first := publishPluginExample(t, f.sources, f.vault, f.key, f.reader.text)
+	first := publishPluginExample(ctx, t, f.sources, f.vault, f.key, f.reader.text)
 	canceled, cancel := context.WithCancel(ctx)
 	defer cancel()
 	f.reader.text.Text = "A different passage"
@@ -236,7 +236,7 @@ func TestOwnerRemovalInvalidatesOnlyMatchingCollections(t *testing.T) {
 	independent.Owner = "md.numen.other"
 	for _, v := range []domain.Vault{f.vault, other} {
 		for _, key := range []source.PluginKey{f.key, second, independent} {
-			publishPluginExample(t, f.sources, v, key, f.reader.text)
+			publishPluginExample(ctx, t, f.sources, v, key, f.reader.text)
 		}
 	}
 	if err := f.sources.RemoveOwner(ctx, f.vault, f.key.Owner); err != nil {
