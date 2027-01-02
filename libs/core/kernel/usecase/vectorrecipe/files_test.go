@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -146,6 +147,117 @@ func TestADamagedFileIsReportedOnceAndSkipped(t *testing.T) {
 	}
 }
 
+func saveVectorFile(t *testing.T, d device, name string, recipe vector.Recipe, texts ...string) {
+	t.Helper()
+	data, err := vectorfile.Codec{}.AppendToFile(t.Context(), nil, vector.File{Recipe: recipe, Vectors: makeVectors(texts...)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	putFile(t, d, name, data)
+}
+
+func listFileStates(t *testing.T, d device) []vector.FileState {
+	t.Helper()
+	states, err := d.states.ListFiles(t.Context(), d.vault.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return states
+}
+
+func TestReadFilesReimportsChangesAndForgetsMissingFiles(t *testing.T) {
+	d := openDevice(t)
+	const name = "embeddings/atlas.db"
+	saveVectorFile(t, d, name, getGarden(), "heat")
+	epoch := testsupport.GetEpoch()
+	if err := os.Chtimes(filepath.Join(d.vault.Path, ".numen", name), epoch, epoch); err != nil {
+		t.Fatal(err)
+	}
+	d.receive(t)
+	saveVectorFile(t, d, name, getGarden(), "heat", "frost")
+	d.receive(t)
+	if *d.imported != 2 || len(*d.skipped) != 0 {
+		t.Fatalf("imports = %d, skipped = %v, want two imports", *d.imported, *d.skipped)
+	}
+	if err := (derivedfile.DataFiles{}).Remove(t.Context(), d.vault, name); err != nil {
+		t.Fatal(err)
+	}
+	d.receive(t)
+	if got := listFileStates(t, d); len(got) != 0 || *d.imported != 2 {
+		t.Errorf("states = %v, imports = %d, want no states and two imports", got, *d.imported)
+	}
+}
+
+func TestReadFilesReportsOnlyNewVectors(t *testing.T) {
+	d := openDevice(t)
+	saveVectorFile(t, d, "embeddings/atlas.db", getGarden(), "heat")
+	d.receive(t)
+	saveVectorFile(t, d, "embeddings/copy.db", getGarden(), "heat")
+	d.receive(t)
+	if got := listFileStates(t, d); len(got) != 2 || *d.imported != 1 {
+		t.Errorf("states = %v, imports = %d, want two states and one import", got, *d.imported)
+	}
+}
+
+func TestReadFilesChecksWidthForTheActiveRecipe(t *testing.T) {
+	d := openDevice(t)
+	other := getGarden()
+	other.Key = "other"
+	saveVectorFile(t, d, "embeddings/other.db", other, "heat")
+	other.Key = getGarden().Key
+	other.Width = 2
+	data, err := vectorfile.Codec{}.AppendToFile(t.Context(), nil, vector.File{
+		Recipe: other, Vectors: []vector.SharedVector{{Hash: makeVectors("frost")[0].Hash, Value: []byte{1, 2}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	putFile(t, d, "embeddings/short.db", data)
+	d.receive(t)
+	if *d.imported != 1 || len(*d.skipped) != 1 || !errors.Is((*d.skipped)[0], vector.ErrDamagedFile) {
+		t.Errorf("imports = %d, skipped = %v, want one import and one damaged file", *d.imported, *d.skipped)
+	}
+}
+
+func TestReadFilesSkipsOversizedFilesOnce(t *testing.T) {
+	d := openDevice(t)
+	putFile(t, d, "embeddings/atlas.db", make([]byte, 4*vector.FileSizeLimit+1))
+	d.receive(t)
+	d.receive(t)
+	if len(*d.skipped) != 1 || !errors.Is((*d.skipped)[0], vector.ErrDamagedFile) || *d.imported != 0 {
+		t.Errorf("skipped = %v, imports = %d, want one damaged file", *d.skipped, *d.imported)
+	}
+}
+
+func TestDeleteRecipeUsesPriorStateForDamagedFiles(t *testing.T) {
+	d := openDevice(t)
+	const name = "embeddings/atlas.db"
+	saveVectorFile(t, d, name, getGarden(), "heat")
+	other := getGarden()
+	other.Key = "other"
+	saveVectorFile(t, d, "embeddings/other.db", other, "frost")
+	d.receive(t)
+	putFile(t, d, name, []byte("damaged"))
+	files := derivedfile.DataFiles{}
+	var reports []domain.VaultID
+	deletion := vectorrecipe.NewDeleteVectorRecipe(newRecipes()).WithFiles(vectorrecipe.DeleteVectorRecipeDeps{
+		Vaults: vaultList{d.vault}, Lock: vectorrecipe.NewFilesLock(files), Files: files,
+		Format: vectorfile.Codec{}, States: d.states, Report: func(id domain.VaultID) { reports = append(reports, id) },
+	})
+	if err := deletion.Execute(t.Context(), getGarden().Key); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.listFiles(t); !slices.Equal(got, []string{"embeddings/other.db"}) {
+		t.Errorf("files = %v, want other.db", got)
+	}
+	if got := listFileStates(t, d); len(got) != 1 || got[0].Recipe != other.Key {
+		t.Errorf("states = %v, want the other recipe", got)
+	}
+	if !slices.Equal(reports, []domain.VaultID{d.vault.ID}) {
+		t.Errorf("reports = %v, want the changed vault once", reports)
+	}
+}
+
 func TestTheFileOfARecipeThatIsDeletedIsRemoved(t *testing.T) {
 	d := openDevice(t)
 	data, err := vectorfile.Codec{}.AppendToFile(t.Context(), nil, vector.File{Recipe: getGarden(), Vectors: makeVectors("heat")})
@@ -252,6 +364,68 @@ func TestCleanFiles_RemovesTheFileOfRemovedTexts(t *testing.T) {
 		if slices.Contains(written, name) {
 			t.Errorf("the file %s of texts that are gone is left", name)
 		}
+	}
+}
+
+func TestCleanFilesRetainsHalfAndRewritesLessThanHalf(t *testing.T) {
+	d := openDevice(t)
+	saveBook(t, d, "heat flows", "frost falls", "stone rests", "rain falls")
+	d.flush(t)
+	before := listFileStates(t, d)
+	if len(before) != 1 {
+		t.Fatalf("states = %v, want one file", before)
+	}
+	saveBook(t, d, "heat flows", "frost falls")
+	if err := d.clean.Execute(t.Context(), d.vault); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.listFiles(t); !slices.Equal(got, []string{before[0].Name}) {
+		t.Fatalf("files at half usage = %v, want the original file", got)
+	}
+	saveBook(t, d, "heat flows")
+	if err := d.clean.Execute(t.Context(), d.vault); err != nil {
+		t.Fatal(err)
+	}
+	after := listFileStates(t, d)
+	if len(after) != 1 || after[0].Name == before[0].Name || !after[0].IsOwn || !after[0].IsCurrent {
+		t.Fatalf("states = %v, want one new current file", after)
+	}
+	used, total, err := d.states.ListUsedHashes(t.Context(), d.vault.ID, after[0].Name)
+	if err != nil || len(used) != 1 || total != 1 {
+		t.Errorf("used = %d of %d, %v, want one of one", len(used), total, err)
+	}
+}
+
+func TestCleanFilesPreservesAnotherDevicesFile(t *testing.T) {
+	d := openDevice(t)
+	const name = "embeddings/atlas.db"
+	saveVectorFile(t, d, name, getGarden(), "heat")
+	d.receive(t)
+	if err := d.clean.Execute(t.Context(), d.vault); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.listFiles(t); !slices.Equal(got, []string{name}) {
+		t.Errorf("files = %v, want the imported file", got)
+	}
+}
+
+func TestWriteFilesAppendsToTheCurrentFile(t *testing.T) {
+	d := openDevice(t)
+	saveBook(t, d, "heat flows")
+	d.flush(t)
+	before := listFileStates(t, d)
+	if len(before) != 1 {
+		t.Fatalf("states = %v, want one file", before)
+	}
+	saveBook(t, d, "heat flows", "frost falls")
+	d.flush(t)
+	after := listFileStates(t, d)
+	if len(after) != 1 || after[0].Name != before[0].Name || !after[0].IsCurrent || !after[0].IsOwn {
+		t.Fatalf("states = %v, want an expanded current file", after)
+	}
+	used, total, err := d.states.ListUsedHashes(t.Context(), d.vault.ID, after[0].Name)
+	if err != nil || len(used) != 2 || total != 2 {
+		t.Errorf("used = %d of %d, %v, want two of two", len(used), total, err)
 	}
 }
 
