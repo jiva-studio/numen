@@ -43,8 +43,8 @@ func TestStatsCachesCountsForOneSecondAndSizesForHalfAMinute(t *testing.T) {
 	ctx := t.Context()
 
 	for range 3 {
-		if _, err := stats.Get(ctx, "01VAULT", "r"); err != nil {
-			t.Fatal(err)
+		if snapshot, err := stats.Get(ctx, "01VAULT", "r"); err != nil || snapshot.Counts.Chunks != 3 || snapshot.Sizes.Database != 100 {
+			t.Fatalf("snapshot = %+v, %v, want 3 chunks and 100 bytes", snapshot, err)
 		}
 	}
 	if source.countsReads != 1 || source.sizesReads != 1 {
@@ -52,17 +52,22 @@ func TestStatsCachesCountsForOneSecondAndSizesForHalfAMinute(t *testing.T) {
 	}
 
 	source.counts = index.Counts{Chunks: 4}
-	now.Advance(1500 * time.Millisecond)
+	now.Advance(time.Second)
 	snapshot, err := stats.Get(ctx, "01VAULT", "r")
 	if err != nil || snapshot.Counts.Chunks != 4 || source.countsReads != 2 || source.sizesReads != 1 {
-		t.Errorf("after 1.5 s: counts %+v (%v), read %d and %d times", snapshot.Counts, err, source.countsReads, source.sizesReads)
+		t.Errorf("after 1 s: counts %+v (%v), read %d and %d times", snapshot.Counts, err, source.countsReads, source.sizesReads)
 	}
 
 	source.sizes = index.Sizes{Database: 200}
-	now.Advance(30 * time.Second)
+	now.Advance(29*time.Second - time.Nanosecond)
+	snapshot, err = stats.Get(ctx, "01VAULT", "r")
+	if err != nil || snapshot.Sizes.Database != 100 || source.sizesReads != 1 {
+		t.Errorf("before 30 s: sizes %+v (%v), read %d times", snapshot.Sizes, err, source.sizesReads)
+	}
+	now.Advance(time.Nanosecond)
 	snapshot, err = stats.Get(ctx, "01VAULT", "r")
 	if err != nil || snapshot.Sizes.Database != 200 || source.sizesReads != 2 {
-		t.Errorf("after 31.5 s: sizes %+v (%v), read %d times", snapshot.Sizes, err, source.sizesReads)
+		t.Errorf("after 30 s: sizes %+v (%v), read %d times", snapshot.Sizes, err, source.sizesReads)
 	}
 }
 

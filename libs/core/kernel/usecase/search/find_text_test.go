@@ -2,6 +2,7 @@ package search_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
@@ -29,7 +30,8 @@ func TestTextSearchListsANoteOnceAndSeveralMessagesOfAChat(t *testing.T) {
 	}
 	finds := search.New(fixedWords{found: hits}, vaultreader.Readers{}, nil, nil, search.SourceStatus{}).
 		WithPluginReader(func() sourceport.PluginReader { return messageReader{} })
-	find := search.NewFindText(finds, c.db.Notes().Queries(), c.db.Notes().Queries(), &kindsOf{})
+	kindsOfNotes := &kindsOf{}
+	find := search.NewFindText(finds, c.db.Notes().Queries(), c.db.Notes().Queries(), kindsOfNotes)
 	kinds := []domain.SourceKind{domain.KindNote, domain.KindFile, domain.KindPlugin}
 
 	for _, tc := range []struct{ each, notes, messages int }{
@@ -47,6 +49,9 @@ func TestTextSearchListsANoteOnceAndSeveralMessagesOfAChat(t *testing.T) {
 			} else {
 				notes++
 			}
+		}
+		if paths := kindsOfNotes.requests[len(kindsOfNotes.requests)-1]; !slices.Equal(paths, []string{note}) {
+			t.Errorf("tab paths = %v, want only %s", paths, note)
 		}
 		if notes != tc.notes || messages != tc.messages {
 			t.Errorf("%d per source found %d passages of the note and %d messages, want %d and %d", tc.each, notes, messages, tc.notes, tc.messages)

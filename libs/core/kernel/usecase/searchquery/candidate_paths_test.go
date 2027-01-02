@@ -61,6 +61,15 @@ func TestCandidateListsAlternateAndDeduplicateByFileRange(t *testing.T) {
 	}
 }
 
+func TestCandidateListsSkipUnknownAndRepeatedRanges(t *testing.T) {
+	cache := placeCache{source: &candidatePlaces{}, found: map[domain.ChunkID]domain.SearchResult{}}
+	lists := [][]domain.ChunkID{{"missing", "a", "same", "next"}, {"b", "next"}}
+	results, truncated, err := cache.mergeLists(t.Context(), lists, 4)
+	if err != nil || truncated || len(results) != 3 || results[0].ChunkID != "b" || results[1].ChunkID != "a" || results[2].ChunkID != "next" {
+		t.Errorf("results = %v, truncated = %t, error = %v, want [b a next]", results, truncated, err)
+	}
+}
+
 func TestCandidateScopeLoadsOnlyKnownPathsAndChecksEachDocument(t *testing.T) {
 	t.Parallel()
 	var loaded []string
@@ -83,7 +92,7 @@ func TestCandidateLookupsPropagateIndexAndDocumentFailures(t *testing.T) {
 	failure := errors.New("lookup failed")
 	cache := placeCache{source: &candidatePlaces{err: failure}, found: map[domain.ChunkID]domain.SearchResult{}}
 	ids := []domain.ChunkID{"a"}
-	if _, _, err := cache.mergeLists(t.Context(), [][]domain.ChunkID{ids}, 1); !errors.Is(err, failure) {
+	if _, truncated, err := cache.mergeLists(t.Context(), [][]domain.ChunkID{ids}, 1); truncated || !errors.Is(err, failure) {
 		t.Errorf("merge = %v, want index failure", err)
 	}
 	if _, err := cache.filterScope(t.Context(), searchquery.Scope{}, ids); !errors.Is(err, failure) {

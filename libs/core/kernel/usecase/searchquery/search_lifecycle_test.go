@@ -51,6 +51,20 @@ func TestZeroWaitReturnsTheRunningRecord(t *testing.T) {
 	}
 }
 
+func TestSharedStartRefreshesAccessTime(t *testing.T) {
+	clock := testsupport.NewClock()
+	kept := NewSearches(nil, nil, clock, nil, searchrun.DefaultPolicy())
+	request := searchrun.Start{Owner: "reader", Query: `words("tide")`}
+	kept.Store.AddSearch(searchrun.Record{ID: "active", AccessedAt: clock.Now(), Start: request, IsRunning: true, Holders: 1})
+	clock.Advance(time.Minute)
+	start := StartSearch{kept: kept}
+	id, err := start.Execute(t.Context(), request)
+	record, _, found := kept.Store.FindSearch("active")
+	if err != nil || id != "active" || !found || !record.AccessedAt.Equal(clock.Now()) || record.Holders != 2 {
+		t.Errorf("shared start = %q, %v, record = %+v, want two holders and updated access time", id, err, record)
+	}
+}
+
 func TestReadOfStoppedSearchDoesNotWait(t *testing.T) {
 	t.Parallel()
 	clock := testsupport.NewClock()

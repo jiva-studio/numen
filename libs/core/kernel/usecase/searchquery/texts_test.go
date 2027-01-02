@@ -101,7 +101,7 @@ func TestReadTextsOfNoPathOpensNoVault(t *testing.T) {
 	t.Parallel()
 	readers := &stubVaultReaders{}
 	out, err := textReader{readers: readers}.readTexts(t.Context(), nil, nil)
-	if err != nil || len(out) != 0 || readers.opened != 0 {
+	if err != nil || out == nil || len(out) != 0 || readers.opened != 0 {
 		t.Fatalf("readTexts = (%v, %v) after %d openings", out, err, readers.opened)
 	}
 }
@@ -168,6 +168,7 @@ func TestGetSpanStaysWithinTheText(t *testing.T) {
 		{2, -3, ""},
 		{4, 10, "ef"},
 		{1, 3, "bcd"},
+		{0, 1, "a"},
 	} {
 		if got := getSpan("abcdef", c.start, c.length); got != c.want {
 			t.Errorf("getSpan(%d, %d) = %q, want %q", c.start, c.length, got, c.want)
@@ -199,6 +200,8 @@ func TestGetProseStartSkipsTheFrontmatter(t *testing.T) {
 		{"---\ntitle: Hi\n---\nbody\nline2", "body\nline2"},
 		{"\ufeff---\r\nkey: 1\r\n---\r\nprose", "prose"},
 		{"---\nkey: 1\n---", ""},
+		{"---\n\n---\nbody", "body"},
+		{"title\n---\nbody", "title\n---\nbody"},
 	} {
 		if got := c.text[getProseStart(c.text):]; got != c.want {
 			t.Errorf("the prose of %q = %q, want %q", c.text, got, c.want)
@@ -211,6 +214,7 @@ func TestGetLineCountsTheLinesOfTheProse(t *testing.T) {
 	text := "---\ntitle: Hi\n---\nbody\nline2"
 	for _, c := range []struct{ offset, want int }{
 		{5, 0},
+		{len("---\ntitle: Hi\n---\n"), 0},
 		{len(text) - len("line2"), 1},
 		{9999, 1},
 	} {

@@ -19,6 +19,29 @@ func newStubCalls(functions SearchFunctions) *functionCalls {
 	}, searchquery.Limits{MaxDocuments: 2}, "g1")
 }
 
+func TestWarningsDistinguishFunctionAndMessage(t *testing.T) {
+	calls := newStubCalls(nil)
+	calls.addWarning("fnA", "note")
+	calls.addWarning("fnB", "note")
+	calls.addWarning("fnA", "other")
+	calls.addWarning("fnA", "note")
+	if len(calls.warning) != 3 {
+		t.Errorf("warnings = %v, want three distinct pairs", calls.warning)
+	}
+}
+
+func TestFindSkipsNegativeCallsAndRetainsOverflowWarnings(t *testing.T) {
+	calls := newStubCalls(&stubSearchFunctions{findFn: func(_ context.Context, call searchquery.FunctionCall, _ int) (searchquery.FunctionAnswer, error) {
+		if call.Function == "fnB" {
+			t.Fatal("negative call was asked for documents")
+		}
+		return searchquery.FunctionAnswer{Paths: []string{"a", "b", "c"}, Warning: "partial"}, nil
+	}})
+	if err := calls.find(t.Context()); err != nil || len(calls.found) != 0 || len(calls.warning) != 1 || calls.warning[0].Message != "partial" {
+		t.Errorf("find = %v, paths = %v, warnings = %v", err, calls.found, calls.warning)
+	}
+}
+
 func TestFindNeedsThePluginFunctions(t *testing.T) {
 	t.Parallel()
 	if err := newStubCalls(nil).find(t.Context()); !errors.Is(err, ErrNoFunctions) {

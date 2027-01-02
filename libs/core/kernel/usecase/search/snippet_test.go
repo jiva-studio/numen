@@ -45,11 +45,12 @@ func TestSnippetIncludesBothCharactersAtSplitSurrogatePairs(t *testing.T) {
 }
 
 func TestReadAroundExtendsBothEdgesToWholeRunes(t *testing.T) {
-	middle := "😀" + strings.Repeat("x", 2*reach-4) + "😀"
+	const radius = 1920
+	middle := "😀" + strings.Repeat("x", 2*radius-4) + "😀"
 	text := "a" + middle + "b"
-	got, offset := readAround(text, 1+reach+2)
-	if got != middle || offset != reach+2 {
-		t.Fatalf("read %d bytes at offset %d, want %d bytes at %d", len(got), offset, len(middle), reach+2)
+	got, offset := readAround(text, 1+radius+2)
+	if got != middle || offset != radius+2 {
+		t.Fatalf("read %d bytes at offset %d, want %d bytes at %d", len(got), offset, len(middle), radius+2)
 	}
 }
 
@@ -345,6 +346,28 @@ func TestGetTextAroundOpensOnHitWhenNoWordMatched(t *testing.T) {
 	}
 	if len(retainedSpans) != 0 {
 		t.Errorf("kept %+v, want nothing marked: no word matched", retainedSpans)
+	}
+}
+
+func TestSnippetJoinsAdjacentHighlightsAndSkipsEmptySpans(t *testing.T) {
+	if got := findSpans("日本語", "日 本"); !slices.Equal(got, []domain.UnitRange{{Start: 0, End: 2}}) {
+		t.Errorf("spans = %v, want a single span of 2 units", got)
+	}
+	spans := []domain.UnitRange{{Start: 61, End: 62}, {Start: 241, End: 242}, {Start: 244, End: 245}}
+	text, got := getTextAround(strings.Repeat("a", 400), spans, 0)
+	if text != "…"+strings.Repeat("a", 240)+"…" || !slices.Equal(got, []domain.UnitRange{{Start: 61, End: 62}}) {
+		t.Errorf("text = %q, spans = %v, want only the first match", text, got)
+	}
+}
+
+func TestSnippetUnitCountsAtTheUnicodePlaneBoundary(t *testing.T) {
+	const text = "\uffff\U00010000 a"
+	if got := findSpans(text, "a"); !slices.Equal(got, []domain.UnitRange{{Start: 4, End: 5}}) {
+		t.Errorf("spans = %v, want [4,5)", got)
+	}
+	_, units := getRunes(text)
+	if !slices.Equal(units, []int{0, 1, 3, 4, 5}) {
+		t.Errorf("units = %v, want [0 1 3 4 5]", units)
 	}
 }
 

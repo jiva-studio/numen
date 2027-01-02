@@ -190,6 +190,57 @@ func TestPluginPassagesRequireTextAndTheCurrentHash(t *testing.T) {
 	}
 }
 
+func TestSearchSpanBounds(t *testing.T) {
+	for _, tc := range []struct {
+		start, length int
+		want          string
+	}{
+		{-1, 2, ""}, {0, 1, "a"}, {1, -1, ""}, {1, 0, ""}, {3, 1, ""}, {2, 5, "c"},
+	} {
+		if got := cutSpan("abc", tc.start, tc.length); got != tc.want {
+			t.Errorf("span %d:%d = %q, want %q", tc.start, tc.length, got, tc.want)
+		}
+	}
+}
+
+type failingReaders struct{ err error }
+
+func (r failingReaders) Open(domain.Vault) (vaultport.VaultReader, error) { return nil, r.err }
+
+type failingTextReaders struct{ err error }
+
+func (r failingTextReaders) Open(domain.Vault) (textport.VaultTexts, error) { return nil, r.err }
+
+func TestSearchOpeningErrorsStopBeforeReading(t *testing.T) {
+	failure := errors.New("open failure")
+	vault := &fakeVault{calls: map[string]int{}}
+	for _, runner := range []Search{
+		{readers: failingReaders{err: failure}, texts: noTextReaders{}},
+		{readers: fakeVaultReaders{reader: vault}, texts: failingTextReaders{err: failure}},
+	} {
+		results, err := runner.read(t.Context(), domain.Vault{}, []domain.SearchResult{{Path: "a.md"}})
+		if !errors.Is(err, failure) || len(results) != 0 || len(vault.calls) != 0 {
+			t.Errorf("results = %v, error = %v, reads = %v", results, err, vault.calls)
+		}
+	}
+}
+
+func TestSearchTextReadErrorsAndCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	hit := domain.SearchResult{Kind: domain.KindPlugin, Path: "file"}
+	if _, err := (Search{}).readForQuery(ctx, domain.Vault{}, "a", []domain.SearchResult{hit}); !errors.Is(err, context.Canceled) {
+		t.Errorf("query = %v, want cancellation", err)
+	}
+	if _, err := (sourceTexts{}).getSourceText(t.Context(), hit); !errors.Is(err, errUnreadable) {
+		t.Errorf("absent reader = %v, want unreadable", err)
+	}
+	reader := sourceTexts{readPlugin: func(string, string) (source.PluginText, error) { return source.PluginText{}, context.Canceled }}
+	if _, err := reader.getSourceText(ctx, hit); !errors.Is(err, context.Canceled) {
+		t.Errorf("plugin read = %v, want cancellation", err)
+	}
+}
+
 func TestReadCountsLinesAfterCompleteFrontMatter(t *testing.T) {
 	const header = "\ufeff---\r\ntitle: River\r\n---\r\n"
 	const body = "first\r\nsecond\r\nthird"
@@ -213,6 +264,7 @@ func TestProseOffsetRequiresCompleteSeparatorLines(t *testing.T) {
 		{"---\ntitle: River\n---extra\nfirst", 0},
 		{"title: River\n---\nfirst", 0},
 		{"---\n---", len("---\n---")},
+		{"---\n\n---\nfirst", len("---\n\n---\n")},
 		{"---\ntitle: River\n---\nfirst", len("---\ntitle: River\n---\n")},
 	} {
 		if got := countProseOpens(tc.text); got != tc.want {
@@ -230,6 +282,9 @@ func TestMatchOffsetPrefersIndexPositionThenEarliestQueryTerm(t *testing.T) {
 	hit.MatchOffset = 0
 	if got := getMatchOffset(hit, query); got != 4 {
 		t.Fatalf("first match: %d, want 4", got)
+	}
+	if got := getMatchOffset(hit, "the river"); got != 0 {
+		t.Errorf("match at the start = %d, want 0", got)
 	}
 	if got := getMatchOffset(hit, "missing"); got != 0 {
 		t.Fatalf("no matching words: %d, want 0", got)
