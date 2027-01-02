@@ -5,8 +5,38 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 )
+
+func TestParseChainDistinguishesCountAndEntryErrors(t *testing.T) {
+	t.Parallel()
+	for _, data := range [][]byte{nil, {0x80}, {0xff, 0xff, 0xff}} {
+		if _, err := ParseChain(data); !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "entry count") {
+			t.Errorf("ParseChain(%x) = %v, want an entry count error", data, err)
+		}
+	}
+	if _, err := ParseChain([]byte{1, 2, entryVersion + 1}); !errors.Is(err, ErrMalformed) {
+		t.Errorf("truncated entry = %v, want ErrMalformed", err)
+	}
+}
+
+func TestReadBoundariesRetainsTheIncompleteEntry(t *testing.T) {
+	t.Parallel()
+	r := reader{b: []byte{1, 0}}
+	got := readBoundaries(&r)
+	if !errors.Is(r.err, ErrMalformed) || len(got) != 1 {
+		t.Errorf("boundaries = %d, error = %v, want one incomplete entry", len(got), r.err)
+	}
+}
+
+func TestReadWordsPreservesTheFirstError(t *testing.T) {
+	t.Parallel()
+	r := reader{b: make([]byte, entropySize), err: ErrUnsupportedVersion}
+	if got := readKeptWords(&r); got != nil || !errors.Is(r.err, ErrUnsupportedVersion) || len(r.b) != entropySize {
+		t.Error("readKeptWords must stop at the earlier error")
+	}
+}
 
 func TestReaderReadsEmptyAndSizedFieldsInOrder(t *testing.T) {
 	t.Parallel()
@@ -61,9 +91,14 @@ func TestReaderPreservesAnEarlierErrorWithUnconsumedBytes(t *testing.T) {
 
 func TestReaderRejectsAFieldMissingAtTheEndOfTheInput(t *testing.T) {
 	t.Parallel()
-	r := reader{b: []byte{1}}
-	if got := r.sized(); got != nil || !errors.Is(r.err, ErrMalformed) || r.done() {
-		t.Errorf("missing field = %v, error = %v, done = %t", got, r.err, r.done())
+	for _, data := range [][]byte{{1}, {2, 1}} {
+		r := reader{b: data}
+		if got := r.sized(); got != nil || !errors.Is(r.err, ErrMalformed) || r.done() {
+			t.Errorf("missing field = %v, error = %v, done = %t", got, r.err, r.done())
+		}
+		if got := r.takeOrZeros(1); !bytes.Equal(got, []byte{0}) {
+			t.Errorf("field after the failure = %v, want one zero byte", got)
+		}
 	}
 }
 
@@ -104,12 +139,5 @@ func TestReaderRejectsSizesOutsideTheRemainingBytes(t *testing.T) {
 		if got := r.take(size); got != nil || !errors.Is(r.err, ErrMalformed) {
 			t.Errorf("size %d: got %v, error = %v", size, got, r.err)
 		}
-	}
-	r := reader{b: []byte{2, 1}}
-	if got := r.sized(); got != nil || !errors.Is(r.err, ErrMalformed) {
-		t.Fatalf("short field = %v, error = %v", got, r.err)
-	}
-	if got := r.takeOrZeros(1); !bytes.Equal(got, []byte{0}) {
-		t.Errorf("field after the failure = %v, want one zero byte", got)
 	}
 }

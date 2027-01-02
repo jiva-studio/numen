@@ -7,6 +7,21 @@ import (
 	"time"
 )
 
+func TestRosterSkipsRotationsBeforeARestore(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	rotated, _, err := m.chain.RotateKeys(m.recovery, m.keys, rand.Reader, epoch().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	device := newDevice(t)
+	chain := mustAppend(t, rotated, m.recovery, device.Public(), "Desktop", epoch().Add(2*time.Hour))
+	roster := chain.GetRoster()
+	if !roster.IsAddedByRestore(device.Public().Sign) || len(roster.ListDeviceAdditions()) != 1 {
+		t.Error("the rotation interrupted the device history")
+	}
+}
+
 func TestRosterReportsRevocationsAfterEachDeviceSnapshot(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)

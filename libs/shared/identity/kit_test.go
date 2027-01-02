@@ -112,6 +112,30 @@ func TestRestoreSecret_RefusesFewerThanTwoSheets(t *testing.T) {
 	}
 }
 
+func TestRestoreSecretRejectsShortShares(t *testing.T) {
+	t.Parallel()
+	shares, err := slip39.Split(streamOf(0x21), make([]byte, 16), 2, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheets := make([]identity.Sheet, len(shares))
+	for i, share := range shares {
+		sheet, err := identity.ParseSheet(share.Words())
+		if err != nil {
+			t.Fatal(err)
+		}
+		sheets[i] = sheet
+	}
+	secret, err := identity.RestoreSecret(sheets)
+	if !errors.Is(err, identity.ErrSheetInvalid) || secret != (identity.RecoverySecret{}) {
+		t.Errorf("short shares: error = %v, want ErrSheetInvalid and an empty secret", err)
+	}
+	var sheetErr *identity.SheetError
+	if !errors.As(err, &sheetErr) || sheetErr.Position != 2 {
+		t.Errorf("short shares: error = %v, want the position of the second sheet", err)
+	}
+}
+
 func TestRestoreSecret_RefusesTheSameSheetTwice(t *testing.T) {
 	t.Parallel()
 	kit := newKit(t, 0x21, abandonWords(t))

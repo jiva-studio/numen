@@ -96,6 +96,10 @@ func TestKeyHistory_TracksARotationBeforeTheFirstDevice(t *testing.T) {
 	if _, ok := history.GetWrappedFor(device.Public().Sign); ok {
 		t.Error("the rotation granted keys to a device that joined later")
 	}
+	opened, err := history.Open(keys)
+	if err != nil || opened.Epoch() != 1 || opened.BoxPublicKey() != keys.BoxPublicKey() {
+		t.Errorf("opening the first rotation after pairing: epoch %d, error = %v", opened.Epoch(), err)
+	}
 	wrapped, err := keys.WrapForDevice(device.Public())
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +125,11 @@ func TestKeyHistory_KeepsTheLastGrantForARevokedDevice(t *testing.T) {
 	if !ok {
 		t.Fatal("the rotation gave the phone no keys")
 	}
+	joined := mustAppend(t, rotated, m.first, newDeviceOf(t).Public(), "Tablet", epoch().Add(90*time.Minute))
+	afterPairing, ok := joined.GetKeyHistory().GetWrappedFor(phone)
+	if !ok || !bytes.Equal(afterPairing.Bytes(), before.Bytes()) {
+		t.Error("a later pairing hid the phone's grant")
+	}
 	revoked, _, err := rotated.RevokeDevice(m.first, keys, phone, nil, rand.Reader, epoch().Add(2*time.Hour))
 	if err != nil {
 		t.Fatal(err)
@@ -139,6 +148,10 @@ func TestKeyHistory_KeepsTheLastGrantForARevokedDevice(t *testing.T) {
 	}
 	if state.Status != identity.StatusRevoked || state.KeyEpoch() != 1 {
 		t.Errorf("phone status = %v, epoch = %d, want revoked at epoch 1", state.Status, state.KeyEpoch())
+	}
+	opened, err := state.OpenAccountKeys()
+	if err != nil || opened.Epoch() != 1 || opened.BoxPublicKey() != keys.BoxPublicKey() {
+		t.Errorf("revoked phone: epoch %d, error = %v, want the account keys from the first rotation", opened.Epoch(), err)
 	}
 }
 

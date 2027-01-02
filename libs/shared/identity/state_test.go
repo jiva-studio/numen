@@ -29,6 +29,9 @@ func (m team) secondRecord(tb testing.TB) identity.Record {
 
 func TestNewState_JoinsTheRecordToItsChain(t *testing.T) {
 	t.Parallel()
+	if identity.StatusActive != 1 || identity.StatusRevoked != 2 {
+		t.Errorf("status values = %d, %d, want 1, 2", identity.StatusActive, identity.StatusRevoked)
+	}
 	m := newTeam(t)
 	state, err := identity.NewState(m.firstRecord(t), m.chain)
 	if err != nil {
@@ -49,6 +52,16 @@ func TestNewStateReportsTheErrorOfAnEmptyChain(t *testing.T) {
 	}
 	if state.Status == identity.StatusActive || state.Status == identity.StatusRevoked || state.Chain.Len() != 0 {
 		t.Error("a failed join returned a device state")
+	}
+}
+
+func TestAdoptDistinguishesUnknownDeviceFromFork(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	state := identity.State{Chain: m.chain, Record: identity.Record{Device: newDevice(t)}}
+	_, err := state.Adopt(m.chain)
+	if !errors.Is(err, identity.ErrMalformed) || errors.Is(err, identity.ErrDeviceVoided) {
+		t.Errorf("Adopt() = %v, want an unknown device error on the same chain", err)
 	}
 }
 
@@ -74,6 +87,20 @@ func TestNewState_RefusesWrappedKeysOfAnotherAccount(t *testing.T) {
 	}
 	if _, err := identity.NewState(identity.Record{Device: m.first, Wrapped: wrapped}, m.chain); !errors.Is(err, identity.ErrMalformed) {
 		t.Errorf("error = %v, want ErrMalformed", err)
+	}
+}
+
+func TestNewStatePreservesTheCauseOfAnUnreadableRecord(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	record := m.firstRecord(t)
+	record.Wrapped = m.secondRecord(t).Wrapped
+	state, err := identity.NewState(record, m.chain)
+	if !errors.Is(err, identity.ErrMalformed) || !errors.Is(err, identity.ErrUnwrap) || state.Chain.Len() != 0 {
+		t.Errorf("NewState() = %v, chain length %d, want ErrMalformed with ErrUnwrap and an empty chain", err, state.Chain.Len())
+	}
+	if _, err := (identity.State{Record: record, Chain: m.chain}).OpenAccountKeys(); !errors.Is(err, identity.ErrUnwrap) {
+		t.Errorf("OpenAccountKeys() = %v, want ErrUnwrap", err)
 	}
 }
 
@@ -271,5 +298,9 @@ func TestKeyEpoch_IsTheChainEpochForAnActiveDeviceAndTheLastGivenEpochForARevoke
 	}
 	if got := phone.KeyEpoch(); got != 0 {
 		t.Errorf("KeyEpoch() of the revoked phone = %d, want 0", got)
+	}
+	opened, err := phone.OpenAccountKeys()
+	if err != nil || opened.Epoch() != 0 || opened.BoxPublicKey() != m.keys.BoxPublicKey() {
+		t.Errorf("revoked phone: epoch %d, error = %v, want the original account keys", opened.Epoch(), err)
 	}
 }
