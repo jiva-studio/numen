@@ -125,6 +125,13 @@ func TestAReviewInvalidatesSearchesWhenTheIndexChanges(t *testing.T) {
 			reset := head
 			reset.IsReset = true
 			rig.setIndexFeed(&indexFeed{pages: []host.FileChangePage{reset, head, page, head}})
+			if test.oldFeed == "" {
+				v := rig.batch.open(unitVault)
+				v.GetEmbeddingState = func(context.Context) (host.EmbeddingState, error) {
+					return host.EmbeddingState{}, host.ErrNoSearchSource
+				}
+				rig.batch.open = func(domain.VaultID) Vault { return v }
+			}
 			before := rig.runs.records.getGeneration(unitVault)
 			if err := rig.batch.Follow(t.Context(), unitVault); err != nil {
 				t.Fatal(err)

@@ -23,20 +23,34 @@ func TestTheVaultRunsOnlyOneBatchAtATime(t *testing.T) {
 }
 
 func TestTheVaultFollowsOnlyOneFeedAtATime(t *testing.T) {
-	locks := newVaultLocks()
-	release, err := locks.lockFeed(t.Context(), unitVault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if unlock, err := locks.lockFeed(ctx, unitVault); !errors.Is(err, context.Canceled) {
-		if unlock != nil {
-			unlock()
+	synctest.Test(t, func(t *testing.T) {
+		locks := newVaultLocks()
+		release, err := locks.lockFeed(t.Context(), unitVault)
+		if err != nil {
+			t.Fatal(err)
 		}
-		t.Errorf("second feed lock returned %v, want cancellation", err)
-	}
+		defer release()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() {
+			unlock, err := locks.lockFeed(ctx, unitVault)
+			if unlock != nil {
+				unlock()
+			}
+			done <- err
+		}()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			t.Fatalf("second feed returned %v before the first completed", err)
+		default:
+		}
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Errorf("second feed lock returned %v, want cancellation", err)
+		}
+	})
 }
 
 func TestCanceledWaitersDoNotBlockLaterRuns(t *testing.T) {
