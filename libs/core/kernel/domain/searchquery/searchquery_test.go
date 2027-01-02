@@ -156,6 +156,15 @@ func TestFuseScoresTheChunkFirstInBothRankingsOneAndAChunkFirstInOneHalf(t *test
 	if math.Abs(*half[0].Score-0.5) > 1e-9 {
 		t.Errorf("the chunk first by meaning and absent from words scored %v, want 0.5", *half[0].Score)
 	}
+	if got := *results[1].Score; math.Abs(got-61.0/62) > 1e-9 {
+		t.Errorf("second place in both rankings scored %v, want 61/62", got)
+	}
+	searchquery.SetScores(results, searchquery.ScoreNone)
+	for _, result := range results {
+		if result.Score != nil {
+			t.Errorf("score retained for %s with scoring disabled", result.Document.Path)
+		}
+	}
 }
 
 func newChunkResult(path string, start, length int, value float64) searchquery.SearchResult {
