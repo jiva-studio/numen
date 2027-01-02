@@ -194,10 +194,9 @@ func TestRunDueStartsBackgroundSearchesAndRunNowInteractiveOnes(t *testing.T) {
 
 func TestCanceledRunRemovesItsSearch(t *testing.T) {
 	w := newWorld(t, 0)
-	release := w.searches.HoldSearch(stormsQuery)
-	defer release()
 	ctx, cancel := context.WithCancel(t.Context())
-	w.host.setHook(func() { time.AfterFunc(50*time.Millisecond, cancel) })
+	defer cancel()
+	w.host.setHook(cancel)
 
 	_, err := w.interactive.RunNow(ctx, testVault, stormsPath)
 

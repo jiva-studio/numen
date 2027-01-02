@@ -69,7 +69,12 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 			"p3": {Results: []host.SearchResult{{Path: "C.md"}}},
 		}
 		rig.search.onGet = func(_ context.Context, _ string, read host.SearchRead, _ int) (host.SearchState, error) {
-			return pages[read.PageToken], nil
+			page, ok := pages[read.PageToken]
+			if !ok {
+				t.Fatalf("unexpected or repeated page token %q", read.PageToken)
+			}
+			delete(pages, read.PageToken)
+			return page, nil
 		}
 
 		rec, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
@@ -127,7 +132,10 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		wantErr := errors.New("get failed")
-		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
+		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, call int) (host.SearchState, error) {
+			if call != 1 {
+				t.Fatal("polling continued after a search error")
+			}
 			return host.SearchState{IsRunning: true}, wantErr
 		}
 
@@ -143,7 +151,10 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	t.Run("errors on first page stop pagination", func(t *testing.T) {
 		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
-		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
+		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, call int) (host.SearchState, error) {
+			if call != 1 {
+				t.Fatal("pagination continued after a query error")
+			}
 			return host.SearchState{
 				Errors:        []host.SearchProblem{{Line: 1, Column: 1, Message: "bad"}},
 				NextPageToken: "p2",
