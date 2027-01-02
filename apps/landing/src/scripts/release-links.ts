@@ -1,4 +1,4 @@
-import { FEEDS, type Shelf as Channel } from '../components/page/site'
+import { FEEDS, LATEST_DOWNLOADS, type Shelf as Channel } from '../components/page/site'
 import { EN } from './i18n-en'
 
 interface Shelf {
@@ -37,17 +37,16 @@ function describeVersion(shelf: Shelf & { version: string }): string {
 }
 
 function rememberRow(row: HTMLElement): void {
-  const link = row.querySelector<HTMLAnchorElement>('.builds__link')
   const weight = row.querySelector('.builds__size')
-  row.dataset['stableHref'] ??= link?.getAttribute('href') ?? ''
   row.dataset['stableSize'] ??= weight?.textContent ?? ''
 }
 
 function restoreRow(row: HTMLElement): void {
   const link = row.querySelector<HTMLAnchorElement>('.builds__link')
   const weight = row.querySelector('.builds__size')
-  row.hidden = false
-  if (link) link.setAttribute('href', row.dataset['stableHref'] ?? '')
+  const file = row.dataset['file']
+  row.hidden = !file
+  if (link) link.setAttribute('href', `${LATEST_DOWNLOADS}/${file ?? ''}`)
   if (weight) weight.textContent = row.dataset['stableSize'] ?? ''
 }
 
@@ -96,12 +95,28 @@ async function showChannel(channel: Channel): Promise<void> {
   writeNote(shelf.version ? describeVersion({ ...shelf, version: shelf.version }) : '')
 }
 
+/** Points the Linux rows at the files of one architecture, and hides a row that has none. */
+async function showArch(arch: string): Promise<void> {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.arches button')) {
+    button.setAttribute('aria-pressed', String(button.dataset['arch'] === arch))
+  }
+  for (const row of document.querySelectorAll<HTMLElement>('.builds tr[data-x86]')) {
+    row.dataset['file'] = (arch === 'arm64' ? row.dataset['arm64'] : row.dataset['x86']) ?? ''
+  }
+  await showChannel(shownChannel)
+}
+
 /** Points the download links at the latest release, and at the newest nightly build when asked to. */
 export async function initReleaseLinks(): Promise<void> {
   if (document.querySelector('.builds tr[data-file]') === null) return
   for (const button of document.querySelectorAll<HTMLButtonElement>('.channels button')) {
     button.addEventListener('click', () => {
       showChannel(button.dataset['channel'] === 'nightly' ? 'nightly' : 'latest').catch(() => undefined)
+    })
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.arches button')) {
+    button.addEventListener('click', () => {
+      showArch(button.dataset['arch'] ?? 'x86_64').catch(() => undefined)
     })
   }
   await showChannel('latest')

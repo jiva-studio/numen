@@ -61,8 +61,16 @@ export const PRO_PROMO_VIDEO = getPromoVideoUrl(
   'numen-pro-promo.mp4',
 )
 
+/** One download: its file, and the file of the ARM64 build where the system offers one. */
+interface Take {
+  name: string
+  note: string
+  file: string
+  arm64?: string
+}
+
 /** The downloads of each operating system, as files of the newest stable release. */
-export const BUILDS = [
+export const BUILDS: readonly { id: string; name: string; takes: readonly Take[] }[] = [
   {
     id: 'macos',
     name: 'macOS',
@@ -80,10 +88,30 @@ export const BUILDS = [
     id: 'linux',
     name: 'Linux',
     takes: [
-      { name: 'Debian / Ubuntu', note: '.deb', file: 'numen-linux-amd64.deb' },
-      { name: 'Fedora / RHEL', note: '.rpm', file: 'numen-linux-amd64.rpm' },
-      { name: 'Flatpak', note: 'any distro', file: 'numen-linux-amd64.flatpak' },
-      { name: 'Snap', note: 'Ubuntu', file: 'numen-linux-amd64.snap' },
+      {
+        name: 'Debian / Ubuntu',
+        note: '.deb',
+        file: 'numen-linux-amd64.deb',
+        arm64: 'numen-linux-arm64.deb',
+      },
+      {
+        name: 'Fedora / RHEL',
+        note: '.rpm',
+        file: 'numen-linux-amd64.rpm',
+        arm64: 'numen-linux-arm64.rpm',
+      },
+      {
+        name: 'Flatpak',
+        note: 'any distro',
+        file: 'numen-linux-amd64.flatpak',
+        arm64: 'numen-linux-arm64.flatpak',
+      },
+      {
+        name: 'Snap',
+        note: 'Ubuntu',
+        file: 'numen-linux-amd64.snap',
+        arm64: 'numen-linux-arm64.snap',
+      },
       { name: 'Archive', note: '.tar.gz', file: 'numen-linux-amd64.tar.gz' },
     ],
   },
