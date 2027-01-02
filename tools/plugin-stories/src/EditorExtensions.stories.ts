@@ -297,7 +297,10 @@ export const RendersDiagramAndFormulas: Story = {
     loaded.state.updateBody(source)
     await waitFor(
       async () => {
-        await expect(editor.querySelector('svg foreignObject br')).toBeInTheDocument()
+        const lines = editor.querySelectorAll('svg text tspan')
+        await expect(lines[0]).toHaveTextContent('North')
+        await expect(lines[1]).toHaveTextContent('shore')
+        await expect(lines[0]?.getAttribute('y')).not.toBe(lines[1]?.getAttribute('y'))
         await expect(editor.querySelectorAll('.katex-display')).toHaveLength(2)
         await expect(editor.querySelectorAll('.katex')).toHaveLength(52)
       },

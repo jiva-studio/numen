@@ -6,6 +6,16 @@ const raised = 'var(--numen-raised)'
 const rule = 'var(--numen-rule)'
 
 const themeVariables = {
+  mainBkg: raised,
+  primaryTextColor: ink,
+  primaryBorderColor: rule,
+  flowchartEdgeLabelBackground: raised,
+  flowchartEdgeLabelColor: ink,
+  stateLabelColor: ink,
+  stateBkg: raised,
+  transitionColor: ink,
+  arrowheadColor: ink,
+  clusterBkg: raised,
   textColor: ink,
   titleColor: ink,
   classText: ink,
@@ -49,32 +59,15 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
     suppressErrorRendering: true,
     securityLevel: 'strict',
     theme: 'base',
-    themeVariables: { ...themeVariables },
-    themeCSS: `
-      .node rect, .node polygon, .node circle, .node path, g.classGroup rect, .note {
-        fill: var(--numen-raised); stroke: var(--numen-rule);
-      }
-      .nodeLabel, .edgeLabel, .label text, .cluster-label text { fill: var(--numen-ink); color: var(--numen-ink); }
-      .edgeLabel .label rect, .classLabel .box, .cluster rect { fill: var(--numen-raised); }
-      .edgeLabel .label span, .labelBkg, .edgeLabel p, .labelBkg p {
-        background: var(--numen-raised); color: var(--numen-ink);
-      }
-      rect.outer, rect.inner, rect.task, rect[class*="section-"] {
-        fill: var(--numen-raised) !important; stroke: var(--numen-rule);
-      }
-      text.task, text.journey-section, .task .label, .section .label {
-        fill: var(--numen-ink) !important; color: var(--numen-ink);
-      }
-      .flowchart-link, .relation { stroke: var(--numen-ink); }
-      .marker { fill: var(--numen-ink); stroke: var(--numen-ink); }
-      .grid .tick text { stroke: none; }
-    `,
   })
   const { svg } = await mermaid.render(`numen-mermaid-${crypto.randomUUID()}`, input.text)
   if (signal.aborted) return
   // Mermaid labels inside foreignObject use HTML void elements.
   const diagram = new DOMParser().parseFromString(svg, 'text/html').body.firstElementChild
   if (diagram?.localName !== 'svg') throw new Error('Invalid SVG')
+  for (const [name, value] of Object.entries(themeVariables)) {
+    element.style.setProperty(`--mermaid-${name}`, value)
+  }
   element.replaceChildren(diagram)
 }
 

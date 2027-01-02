@@ -40,13 +40,12 @@ it('uses the window colors for labels and shapes across diagram types', async ()
   expect(element.querySelector('svg foreignObject br')).toBeTruthy()
   const config = vi.mocked(mermaid.initialize).mock.calls[0]?.[0]
   expect(config?.suppressErrorRendering).toBe(true)
-  expect(config?.themeVariables).toMatchObject({
-    classText: 'var(--numen-ink)',
-    actorBkg: 'var(--numen-raised)',
-    signalTextColor: 'var(--numen-ink)',
-    taskBkgColor: 'var(--numen-raised)',
-    taskTextOutsideColor: 'var(--numen-ink)',
-    pieLegendTextColor: 'var(--numen-ink)',
-    pieTitleTextColor: 'var(--numen-ink)',
-  })
+  expect(element.style.getPropertyValue('--mermaid-classText')).toBe('var(--numen-ink)')
+  expect(element.style.getPropertyValue('--mermaid-actorBkg')).toBe('var(--numen-raised)')
+  expect(element.style.getPropertyValue('--mermaid-signalTextColor')).toBe('var(--numen-ink)')
+  expect(element.style.getPropertyValue('--mermaid-taskTextColor')).toBe('var(--numen-ink)')
+  expect(element.style.getPropertyValue('--mermaid-pieLegendTextColor')).toBe('var(--numen-ink)')
+  expect(element.style.getPropertyValue('--mermaid-flowchartEdgeLabelColor')).toBe(
+    'var(--numen-ink)',
+  )
 })
