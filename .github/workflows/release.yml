@@ -241,8 +241,7 @@ jobs:
       artifact_name: release-plugin-archives
 
   # The window links against WebKitGTK through cgo, so each architecture is
-  # built on a machine of its own. The arm64 build goes into the snap and the
-  # AppImage only.
+  # built on a machine of its own.
   linux:
     name: Linux ${{ matrix.arch }}
     needs: [naming, plugins]
@@ -389,9 +388,9 @@ jobs:
       # wherever nfpm is run. A dash before a prerelease becomes a tilde in the
       # package's own version, which is where both managers sort it earliest.
       - name: Build Debian and RPM packages
-        if: matrix.arch == 'amd64'
         env:
           VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
           go -C apps/desktop/build/tools install tool
 
@@ -410,7 +409,7 @@ jobs:
 
           cd "$staged"
           for kind in deb rpm; do
-            nfpm package -f nfpm.yaml -p "$kind" -t "$RUNNER_TEMP"
+            nfpm package -f nfpm.yaml -p "$kind" -t "$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.$kind"
           done
           ls -la "$RUNNER_TEMP"/*.deb "$RUNNER_TEMP"/*.rpm
 
@@ -511,6 +510,15 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.arch == 'arm64'
+        with:
+          name: numen-linux-arm64
+          path: |
+            ${{ runner.temp }}/*.deb
+            ${{ runner.temp }}/*.rpm
+          if-no-files-found: error
+
       # The two recipes stand on their own: they are read rather than run, and
       # they go up under names with no version in them.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -528,10 +536,20 @@ jobs:
   # packages hold. The toolkit and the browser come from the GNOME runtime, so
   # what is put inside is the two binaries and the marks beside them.
   flatpak:
-    name: Flatpak
+    name: Flatpak ${{ matrix.arch }}
     needs: [naming, linux]
     if: needs.naming.outputs.linux == 'true'
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            built: numen-linux-amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            built: linux-arm64
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
     timeout-minutes: 45
@@ -543,7 +561,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: numen-linux-amd64
+          name: ${{ matrix.built }}
           path: ${{ runner.temp }}/built
 
       - name: Install Flatpak dependencies
@@ -557,13 +575,15 @@ jobs:
       # What goes in stands beside the manifest, which is what its own sources
       # are read from.
       - name: Stage Flatpak artifacts
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           staged="$RUNNER_TEMP/staged"
           at=apps/desktop/build/linux
           mkdir -p "$staged"
 
-          tar xzf "$RUNNER_TEMP"/built/numen_*_linux_amd64.tar.gz \
+          tar xzf "$RUNNER_TEMP"/built/numen_*_linux_"$ARCH".tar.gz \
             -C "$staged" numen-notes numen-cards plugins
           cp -r "$at/icons" "$staged/"
           cp "$at"/flatpak/* "$staged/"
@@ -571,6 +591,7 @@ jobs:
       - name: Build Flatpak package
         env:
           VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           flatpak-builder --user --install-deps-from=flathub --force-clean \
@@ -578,7 +599,7 @@ jobs:
             "$RUNNER_TEMP/build" "$RUNNER_TEMP/staged/md.numen.Numen.yml"
 
           flatpak build-bundle "$RUNNER_TEMP/repo" \
-            "$RUNNER_TEMP/numen_${VERSION}_linux_amd64.flatpak" md.numen.Numen
+            "$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.flatpak" md.numen.Numen
 
       # The runtime has to hold the browser the window is linked against. A
       # name the loader cannot find stops the binary here, where it is asked
@@ -586,6 +607,7 @@ jobs:
       - name: Verify Flatpak sandbox
         env:
           VERSION: ${{ needs.naming.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           # A sandbox is built out of a namespace this machine hands out only
@@ -593,7 +615,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
           flatpak install --user --noninteractive --bundle \
-            "$RUNNER_TEMP/numen_${VERSION}_linux_amd64.flatpak"
+            "$RUNNER_TEMP/numen_${VERSION}_linux_${ARCH}.flatpak"
           said=$(flatpak run --command=numen-notes md.numen.Numen --version)
           echo "$said"
           case "$said" in
@@ -603,8 +625,8 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: numen-linux-amd64-flatpak
-          path: ${{ runner.temp }}/numen_*_linux_amd64.flatpak
+          name: numen-linux-${{ matrix.arch }}-flatpak
+          path: ${{ runner.temp }}/numen_*_linux_${{ matrix.arch }}.flatpak
           if-no-files-found: error
 
   # What the Ubuntu store hands out. The desktop platform behind it carries the
@@ -1401,9 +1423,12 @@ jobs:
             "Numen-*.exe|numen-windows-setup.exe|windows|amd64|exe"
             "numen_*_windows_amd64.zip|numen-windows-amd64.zip|windows|amd64|zip"
             "numen_*_linux_amd64.tar.gz|numen-linux-amd64.tar.gz|linux|amd64|tar.gz"
-            "*.deb|numen-linux-amd64.deb|linux|amd64|deb"
-            "*.rpm|numen-linux-amd64.rpm|linux|amd64|rpm"
-            "*.flatpak|numen-linux-amd64.flatpak|linux|amd64|flatpak"
+            "numen_*_linux_amd64.deb|numen-linux-amd64.deb|linux|amd64|deb"
+            "numen_*_linux_arm64.deb|numen-linux-arm64.deb|linux|arm64|deb"
+            "numen_*_linux_amd64.rpm|numen-linux-amd64.rpm|linux|amd64|rpm"
+            "numen_*_linux_arm64.rpm|numen-linux-arm64.rpm|linux|arm64|rpm"
+            "numen_*_linux_amd64.flatpak|numen-linux-amd64.flatpak|linux|amd64|flatpak"
+            "numen_*_linux_arm64.flatpak|numen-linux-arm64.flatpak|linux|arm64|flatpak"
             "numen_*_linux_amd64.snap|numen-linux-amd64.snap|linux|amd64|snap"
             "numen_*_linux_arm64.snap|numen-linux-arm64.snap|linux|arm64|snap"
             "numen_*_linux_amd64.AppImage|numen-linux-amd64.AppImage|linux|amd64|appimage"
