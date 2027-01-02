@@ -84,7 +84,7 @@ func (f *batchFiles) Read(context.Context, string) ([]byte, error) {
 func TestProducerSkipsDisplacedRangesAndReportsFirstSource(t *testing.T) {
 	files := &batchFiles{}
 	src := &extractor{files: files}
-	p := newProducer(Embed{}, func(path, hash string) bool { return path == "skipped" })
+	p := newProducer(Embed{}, func(path, _ string) bool { return path == "skipped" })
 	var reports []string
 	res := &vaultreading.EmbedResult{}
 	mu := &sync.Mutex{}
