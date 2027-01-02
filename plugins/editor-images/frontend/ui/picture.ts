@@ -7,17 +7,19 @@ import {
 import { runInBackground } from '@numen/ui'
 import { getImageType, resolvePath } from '../lib/paths'
 import { createImageIndex } from '../api/wikiImage'
-import { readImage, type Image } from '../lib/image'
+import { readImage, resolveWikiPath, type Image } from '../lib/image'
 import { t } from '../lib/t'
 
 type Refresh = () => void
 
 function getSource(image: Image, note: string, index: ReturnType<typeof createImageIndex>) {
   const { address, isWiki } = image
-  const path = resolvePath(isWiki && !address.startsWith('.') ? '' : note, address)
+  const path = isWiki
+    ? resolveWikiPath(address.startsWith('.') ? note : '', address)
+    : resolvePath(note, address)
   if (!path.ok) throw new Error(t('error.read'))
   if (isWiki && !address.includes('/')) {
-    return { key: address, path: () => index.find(note, address) }
+    return { key: path.value, path: () => index.find(note, path.value) }
   }
   return { key: path.value, path: path.value }
 }

@@ -52,11 +52,15 @@ export function readImage(source: string): Result<Image, 'invalid'> {
   return asValue({ address, alt, ...(size && { width: Number(size[1]) }) })
 }
 
+export function resolveWikiPath(note: string, address: string) {
+  return resolvePath(note, address.replaceAll('#', '%23'))
+}
+
 function addPath(note: string, address: string, used: Set<string>): void {
   const path = resolvePath(note, address)
   if (path.ok) used.add(path.value)
   if (!address.includes('#') || !getImageType(address)) return
-  const literal = resolvePath(note, address.replaceAll('#', '%23'))
+  const literal = resolveWikiPath(note, address)
   if (literal.ok) used.add(literal.value)
 }
 
@@ -69,7 +73,7 @@ function addWikiImage(note: string, source: string, used: Set<string>, names: Se
       const base = address.slice(0, hash.index)
       if (getImageType(base)) names.add(base)
     }
-    const decoded = resolvePath('', address.replaceAll('#', '%23'))
+    const decoded = resolveWikiPath('', address)
     if (decoded.ok) names.add(decoded.value)
   }
   addPath(note, address, used)

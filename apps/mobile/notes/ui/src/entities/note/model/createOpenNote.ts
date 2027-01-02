@@ -28,24 +28,8 @@ function createTextWriter(
     return answer
   }
 
-  async function checkRecreation(canCreate: boolean): Promise<Result<null>> {
-    if (!canCreate) return asFailure(missingError.value)
-    const current = await notes.readNote(toValue(path))
-    if (current.ok) {
-      const previous = text.getBaseline().stamp
-      const sameFile = previous && previous.hash === current.value.stamp?.hash
-      return sameFile && !text.isChanged(current.value)
-        ? asValue(null)
-        : asFailure(t('errors.changedOutside'))
-    }
-    return 'isMissing' in current ? asValue(null) : current
-  }
-
   return async (canCreate: boolean): Promise<Result<null>> => {
-    if (missingError.value) {
-      const check = await checkRecreation(canCreate)
-      if (!check.ok) return check
-    }
+    if (missingError.value && !canCreate) return asFailure(missingError.value)
     if (text.hasUnansweredText()) {
       const read = await notes.readNote(toValue(path))
       if (read.ok) text.applyReadAfterWrite(read.value)

@@ -51,7 +51,7 @@ describe('mounted note views on the phone', () => {
   })
 
   it('recreates a deleted note only after explicit confirmation', async () => {
-    const { buffer, readNote, writeNote } = createViews()
+    const { buffer, writeNote } = createViews()
     buffer.open('embed', 'Water.md')
     await flushPromises()
     buffer.setBody('embed', 'Draft')
@@ -59,7 +59,6 @@ describe('mounted note views on the phone', () => {
     await buffer.flushPending('embed')
     expect(buffer.getOpenNote('embed').state).toBe('gone')
     expect(writeNote).toHaveBeenCalledOnce()
-    readNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
     writeNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
     buffer.keep('embed')
     await flushPromises()
@@ -84,8 +83,6 @@ describe('mounted note views on the phone', () => {
     await flush()
     expect(buffer.getOpenNote('new').body).toBe('Replacement')
     expect(buffer.getOpenNote('embed').body).toBe('Draft')
-    buffer.keep('embed')
-    await flushPromises()
     expect(writeNote).not.toHaveBeenCalled()
     expect(buffer.hasUnsavedText('embed')).toBe(true)
     const missing = { ok: false, error: 'Missing', isMissing: true }
@@ -109,6 +106,44 @@ describe('mounted note views on the phone', () => {
     await buffer.close('embed')
     await buffer.close('new')
   })
+
+  it.each(['page', 'embed'])(
+    'saves the %s draft against its original baseline after replacement',
+    async (kind) => {
+      const { buffer, openNote, readNote, writeNote, onChange, flush } = createViews()
+      const page = kind === 'page' ? openNote('Water.md') : undefined
+      if (page) await page.read()
+      else {
+        buffer.open('embed', 'Water.md')
+        await flushPromises()
+      }
+      if (page) page.prose.value = 'Draft'
+      else buffer.setBody('embed', 'Draft')
+      readNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
+      onChange({ paths: ['Water.md'] })
+      await flushPromises()
+      readNote.mockResolvedValue({ ok: true, value: { prose: 'Replacement', stamp: null } })
+      buffer.open('new', 'Water.md')
+      await flushPromises()
+      await flush()
+      expect(writeNote).not.toHaveBeenCalled()
+      expect(buffer.getOpenNote('new').body).toBe('Replacement')
+      if (page) {
+        expect((await page.keep()).ok).toBe(true)
+        page.release()
+      } else {
+        buffer.keep('embed')
+        await flushPromises()
+        expect(buffer.hasUnsavedText('embed')).toBe(false)
+        await buffer.close('embed')
+      }
+      expect(writeNote).toHaveBeenCalledExactlyOnceWith('Water.md', 'Draft', {
+        prose: 'First',
+        stamp: null,
+      })
+      await buffer.close('new')
+    },
+  )
 
   it('follows a rename in both views after the original file is recreated', async () => {
     const { buffer, readNote, writeNote, onChange } = createViews()

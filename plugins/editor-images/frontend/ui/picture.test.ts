@@ -43,6 +43,22 @@ it('resolves a wiki image in another folder without reading unrelated files', as
   handle?.dispose()
 })
 
+it.each([
+  ['![[pics/lake#2.png]]', 'pics/lake#2.png'],
+  ['![[./pics/lake#2.png|300]]', 'Survey/pics/lake#2.png'],
+  ['![Lake](pics/lake.png#section)', 'Survey/pics/lake.png'],
+])('resolves the file named by %s', async (source, expected) => {
+  const files: VaultAttachments = {
+    list: vi.fn(),
+    readBytes: vi.fn(async () => asValue(new Uint8Array([1]))),
+    createBytes: vi.fn(),
+  }
+  const { result } = drawImage(files, source)
+  const handle = await result
+  await vi.waitFor(() => expect(files.readBytes).toHaveBeenCalledExactlyOnceWith(expected))
+  handle?.dispose()
+})
+
 it('refreshes a wiki image immediately when its folder is renamed', async () => {
   let folder = 'Images'
   const files: VaultAttachments = {

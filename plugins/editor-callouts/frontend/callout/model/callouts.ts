@@ -73,6 +73,12 @@ function getBodyEnd(state: EditorState, first: number, end: number) {
   return last
 }
 
+function getHeader(text: string) {
+  const prefix = /^\s*>\s*/u.exec(text)?.[0].length ?? 0
+  const header = readHeader(text.slice(prefix))
+  return header && { header, prefix }
+}
+
 function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callouts {
   if (!state.facet(editorLivePreview)) {
     return { marks: Decoration.none, hidden: Decoration.none, toggled }
@@ -84,10 +90,9 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
     enter(node) {
       if (node.name !== 'Blockquote') return
       const line = state.doc.lineAt(node.from)
-      const text = state.sliceDoc(node.from, line.to)
-      const prefix = /^>\s*/u.exec(text)?.[0].length ?? 0
-      const header = readHeader(text.slice(prefix))
-      if (!header) return
+      const match = getHeader(state.sliceDoc(node.from, line.to))
+      if (!match) return
+      const { header, prefix } = match
       const from = node.from + prefix
       const end = getBodyEnd(state, line.number, node.to)
       const isFoldable = header.isFoldable && end > line.to
@@ -127,24 +132,46 @@ function insertLineAfterCallout(tr: Transaction) {
   return [tr, { changes: { from: end, insert: '\n' }, sequential: true }]
 }
 
-function moveBreakAfterBody(tr: Transaction) {
-  if (!tr.docChanged || !tr.isUserEvent('input') || tr.isUserEvent('input.paste')) return tr
+function getBreakStart(tr: Transaction, at: number): number | undefined {
+  if (!tr.docChanged || !tr.isUserEvent('input') || tr.isUserEvent('input.paste')) return
   const { selection } = tr.startState
-  if (!selection.main.empty || selection.ranges.length !== 1) return tr
-  const at = selection.main.head
+  if (!selection.main.empty || selection.ranges.length !== 1) return
+  let start: number | undefined
+  tr.changes.iterChanges((from, to, _from, _to, inserted) => {
+    if (to !== at || !/^\n(?:> ?)?$/u.test(inserted.toString())) return
+    if (/^\s*$/u.test(tr.startState.sliceDoc(from, to))) start = from
+  })
+  return start
+}
+
+function moveBreakAfterBody(tr: Transaction) {
+  const at = tr.startState.selection.main.head
+  const start = getBreakStart(tr, at)
+  if (start === undefined) return tr
   const line = tr.startState.doc.lineAt(at)
   const body = tr.startState.field(calloutState).hidden.iter(line.to + 1)
-  if (body.from !== line.to + 1 || !tr.changes.touchesRange(at)) return tr
-  const inserted = tr.newDoc.sliceString(at, tr.changes.mapPos(at, 1))
-  if (!/^\n(?:> ?)?$/u.test(inserted)) return tr
+  if (body.from !== line.to + 1) return tr
+  const match = getHeader(line.text)
+  if (!match) return tr
+  const { header, prefix } = match
+  const markerEnd = line.from + prefix + header.marker.trimEnd().length
+  if (at < markerEnd) {
+    return {
+      changes: { from: line.from, insert: '\n' },
+      selection: { anchor: line.from },
+      userEvent: 'input',
+      scrollIntoView: true,
+    }
+  }
+  const split = Math.max(markerEnd, start)
   const tail = tr.startState.sliceDoc(at, line.to)
   const separator = /^\s*>/u.test(tail) ? '\n\n' : '\n'
   return {
     changes: [
-      { from: at, to: line.to },
+      { from: split, to: line.to },
       { from: body.to, insert: separator + tail },
     ],
-    selection: { anchor: body.to + separator.length - tail.length },
+    selection: { anchor: body.to + separator.length - (line.to - split) },
     userEvent: 'input',
     scrollIntoView: true,
   }

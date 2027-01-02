@@ -234,6 +234,28 @@ export const EditsFoldedTitle: Story = {
   },
 }
 
+export const SplitsFoldedTitle: Story = {
+  tags: ['behavior'],
+  play: async ({ canvasElement, loaded }) => {
+    if (!('__vitest_browser__' in window)) return
+    const { userEvent: browser } = await import('vitest/browser')
+    const editor = getEditor(canvasElement)
+    await checkExtensions(editor)
+    const line = editor.querySelector<HTMLElement>('.cm-callout')
+    if (!line) throw new Error('The callout is missing')
+    const original = loaded.host.readBody()
+    await browser.click(line)
+    await browser.keyboard('{End}{ArrowLeft>5/}{Enter}x')
+    const expected = original.replace(
+      'Field notes\n> The water was still at the start of the survey.',
+      'Field\n> The water was still at the start of the survey.\nxnotes',
+    )
+    await waitFor(() => expect(loaded.host.readBody()).toBe(expected))
+    await expect(editor).toHaveTextContent('xnotes')
+    await expect(editor).not.toHaveTextContent('The water was still')
+  },
+}
+
 /** The task stays editable inside the callout and keeps its state across folding. */
 export const ChecksTaskInCallout: Story = {
   tags: ['behavior'],

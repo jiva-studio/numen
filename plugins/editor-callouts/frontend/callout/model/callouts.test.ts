@@ -1,4 +1,4 @@
-import { markdown } from '@codemirror/lang-markdown'
+import { insertNewlineContinueMarkup, markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { editorLivePreview } from '@numen/plugin-sdk'
 import { describe, expect, it } from 'vitest'
@@ -6,6 +6,18 @@ import { calloutState } from './callouts'
 
 function openNote(text: string) {
   return EditorState.create({ doc: text, extensions: [markdown(), calloutState] })
+}
+
+function pressEnter(text: string, at: number) {
+  let state = openNote(text).update({ selection: { anchor: at } }).state
+  const handled = insertNewlineContinueMarkup({
+    state,
+    dispatch: (transaction) => {
+      state = transaction.state
+    },
+  })
+  expect(handled).toBe(true)
+  return state
 }
 
 describe('callouts in a note', () => {
@@ -38,19 +50,24 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).hidden.size).toBe(1)
   })
 
-  it('splits a folded title into visible text on both sides of the body', () => {
+  it.each([0, 4])('inserts a blank line above a folded callout at offset %i', (at) => {
+    const text = '> [!note]- Field notes\n> Body'
+    const next = pressEnter(text, at)
+    expect(next.doc.toString()).toBe('\n' + text)
+    expect(next.field(calloutState).hidden.size).toBe(1)
+  })
+
+  it.each([
+    ['Field notes', ''],
+    ['notes', ' Field'],
+    ['tes', ' Field no'],
+  ])('keeps %s visible after the folded body when Enter splits the title', (tail, title) => {
     const text = '> [!note]- Field notes\n> First\n> Second\n\nNext'
-    const at = text.indexOf('notes')
-    const state = openNote(text).update({ selection: { anchor: at } }).state
-    const next = state.update({
-      changes: { from: at, insert: '\n> ' },
-      selection: { anchor: at + 3 },
-      userEvent: 'input',
-    }).state
-    const expected = '> [!note]- Field \n> First\n> Second\nnotes\n\nNext'
+    const next = pressEnter(text, text.indexOf(tail))
+    const expected = `> [!note]-${title}\n> First\n> Second\n${tail}\n\nNext`
     expect(next.doc.toString()).toBe(expected)
-    expect(next.selection.main.head).toBe(expected.indexOf('notes'))
-    expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\nnotes'))
+    expect(next.selection.main.head).toBe(expected.indexOf(tail))
+    expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\n' + tail))
   })
 
   it('keeps a quoted title suffix visible after a folded body', () => {
