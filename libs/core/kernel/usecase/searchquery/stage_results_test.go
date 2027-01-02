@@ -143,7 +143,8 @@ func TestRerankFailuresPreserveTheConnectionAndReason(t *testing.T) {
 		{errors.New("timeout"), messageRerankFailed, "timeout"},
 	} {
 		got := newRerankFailure("test", test.err)
-		if got.ConnectionName != "test" || got.Message != test.message || got.Reason != test.reason || got.Params["name"] != "test" || (got.Message == messageRerankFailed && got.Params["reason"] != test.reason) {
+		if got.ConnectionName != "test" || got.Message != test.message || got.Reason != test.reason ||
+			got.Params["name"] != "test" || (got.Message == messageRerankFailed && got.Params["reason"] != test.reason) {
 			t.Errorf("failure = %+v, want %s, %s", got, test.message, test.reason)
 		}
 	}

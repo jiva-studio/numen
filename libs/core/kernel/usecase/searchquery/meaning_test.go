@@ -87,7 +87,8 @@ func TestCoarseSearchStopsOnShortPageOrBelowFloor(t *testing.T) {
 				return []source.StoredVector{{Chunk: "a", Vector: tc.vector}}, nil
 			},
 		}
-		m := &meaningSearch{vectors: vectors, req: &searchquery.Evaluation{Floor: 0.5, Limits: searchquery.Limits{CandidatesPerCondition: 2, CoarseOversample: 1, MaxCoarseCandidates: 8}}, warnings: &warnings{}}
+		limits := searchquery.Limits{CandidatesPerCondition: 2, CoarseOversample: 1, MaxCoarseCandidates: 8}
+		m := &meaningSearch{vectors: vectors, req: &searchquery.Evaluation{Floor: 0.5, Limits: limits}, warnings: &warnings{}}
 		scope := searchquery.Scope{Predicate: searchquery.Node{Operator: searchquery.OperatorAnd}}
 		got, err := m.searchCoarse(t.Context(), scope, []float32{1, 0})
 		if err != nil || len(got) != tc.want || len(vectors.coarseReq) != 1 || len(m.warnings.list) != 0 {
