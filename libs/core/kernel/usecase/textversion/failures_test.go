@@ -61,6 +61,35 @@ func TestVersionListingPreservesFailuresReadingProperties(t *testing.T) {
 	}
 }
 
+func TestVersionReplacementPropagatesReadFailures(t *testing.T) {
+	s, broken := newFaultyScene(t)
+	s.recordScan(t)
+	s.putPage(t, "first")
+	for _, operation := range []string{"open files", "read file", "get versions", "open reader"} {
+		broken.fail(operation)
+		params := s.getScanPut("next")
+		params.KeptSegmentCount = 1
+		if _, err := s.versions.PutVersion(t.Context(), s.vault, ocr, params); !errors.Is(err, errBroken) {
+			t.Errorf("%s: replacement error = %v", operation, err)
+		}
+		broken.clear()
+	}
+	s.requireLiveText(t, scanPath, "first")
+}
+
+func TestVersionReportsErrorsForMissingContent(t *testing.T) {
+	s, broken := newFaultyScene(t)
+	params := s.getScanPut("first")
+	delete(s.files, scanPath)
+	for _, operation := range []string{"list paths", "get versions under", "open lost", "set lost"} {
+		broken.fail(operation)
+		if _, err := s.versions.PutVersion(t.Context(), s.vault, ocr, params); !errors.Is(err, errBroken) {
+			t.Errorf("%s: replacement error = %v", operation, err)
+		}
+		broken.clear()
+	}
+}
+
 func TestANewVersionIsDatedByTheClock(t *testing.T) {
 	s := newScene(t)
 
