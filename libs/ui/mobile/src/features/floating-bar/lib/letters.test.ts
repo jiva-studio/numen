@@ -41,6 +41,10 @@ describe('the times at which letters start', () => {
     expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.1)
   })
 
+  it('keeps every earlier start when no letters arrive', () => {
+    expect(scheduleLetters([1010, 1040, 1090], 990, 1000)).toEqual([1010, 1040, 1090])
+  })
+
   it('never delay a letter that waits', () => {
     const waiting = Array.from({ length: 50 }, (_, index) => 1000 + (index + 1) * 6)
     const times = scheduleLetters([...waiting, NEW], 1000, 1000)

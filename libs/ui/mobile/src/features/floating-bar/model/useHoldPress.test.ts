@@ -30,6 +30,12 @@ afterEach(() => {
 })
 
 describe('a press lifted before the delay', () => {
+  it('takes a first click as a tap even without a pointer press', () => {
+    const { actions, click } = createPress()
+    click()
+    expect(actions.onTap).toHaveBeenCalledOnce()
+  })
+
   it('is a tap that arrives with the click', () => {
     const { manual, actions, pressDown, click } = createPress()
     pressDown()
@@ -90,6 +96,20 @@ describe('a press kept down past the delay', () => {
     endPointer(type)
     expect(actions.onHoldEnd).toHaveBeenCalledOnce()
   })
+
+  it.each(['pointerup', 'pointercancel'] as const)(
+    'ends on %s even when the button stops bubbling',
+    (type) => {
+      const { manual, actions, pressDown } = createPress()
+      const button = document.body.appendChild(document.createElement('button'))
+      button.addEventListener(type, (event) => event.stopPropagation())
+      pressDown()
+      manual.fire()
+      button.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true }))
+      button.remove()
+      expect(actions.onHoldEnd).toHaveBeenCalledOnce()
+    },
+  )
 
   it('goes on when another finger is lifted', () => {
     const { manual, actions, pressDown } = createPress()
