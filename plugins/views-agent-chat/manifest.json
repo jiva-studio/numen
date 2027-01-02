@@ -7,6 +7,14 @@
   "capabilities": [],
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
+    "help": [
+      {
+        "id": "chat",
+        "title": "Agent chat: ask AI about your notes",
+        "description": "Open the chat, choose agent, model and reasoning, ask about a note, follow citations, stop an answer.",
+        "file": "help/chat.md"
+      }
+    ],
     "tabKinds": [
       {
         "kind": "agent",

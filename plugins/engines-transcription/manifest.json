@@ -25,6 +25,14 @@
     }
   ],
   "contributes": {
+    "help": [
+      {
+        "id": "transcribe",
+        "title": "Transcribe audio recordings with Parakeet",
+        "description": "Speech to text for lectures, interviews and voice notes: WAV, MP3, FLAC, M4A, offline on the computer, automatic transcription.",
+        "file": "help/transcribe.md"
+      }
+    ],
     "textKinds": [{ "kind": "transcript", "title": "text.transcript" }],
     "category": "engines",
     "slots": [

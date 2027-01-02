@@ -6,6 +6,20 @@
   "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "play",
+        "title": "Play audio and video with transcripts",
+        "description": "Listen to recordings, watch link notes, follow and edit the transcript, jump to a timestamp.",
+        "file": "help/play.md"
+      },
+      {
+        "id": "record",
+        "title": "Record audio and voice notes",
+        "description": "Record from the microphone into a vault folder, pause, save; which recordings can be transcribed.",
+        "file": "help/record.md"
+      }
+    ],
     "tabKinds": [
       {
         "kind": "recording",

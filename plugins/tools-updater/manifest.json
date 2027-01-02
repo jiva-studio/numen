@@ -6,6 +6,14 @@
   "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "update",
+        "title": "Update Numen: check for a new version",
+        "description": "Update notice, Check for updates, release channel stable or nightly, how to install a new build.",
+        "file": "help/update.md"
+      }
+    ],
     "category": "tools",
     "slots": [
       {

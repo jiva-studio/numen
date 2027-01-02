@@ -21,6 +21,26 @@
     }
   ],
   "contributes": {
+    "help": [
+      {
+        "id": "import-links",
+        "title": "Save a web page or YouTube video as a link note",
+        "description": "Import a link, URL, bookmark or web article into the vault with Import link, drag and drop, or url_import.",
+        "file": "help/import-links.md"
+      },
+      {
+        "id": "captions",
+        "title": "Captions, subtitles and article text of a link",
+        "description": "Download captions of a YouTube video or the text of an article, choose caption languages and automatic captions.",
+        "file": "help/captions.md"
+      },
+      {
+        "id": "download",
+        "title": "Download a video or only its audio for offline playback",
+        "description": "Download the video or the sound of a YouTube link note, delete downloads, size limit, yt-dlp and ffmpeg, certificate errors.",
+        "file": "help/download.md"
+      }
+    ],
     "textKinds": [
       {
         "kind": "article",

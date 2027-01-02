@@ -29,6 +29,14 @@
     }
   ],
   "contributes": {
+    "help": [
+      {
+        "id": "recognize",
+        "title": "Recognize text in scanned PDFs and images (OCR)",
+        "description": "OCR a scan, photo or image PDF so it can be searched and read; choose the recognition model, language and resolution, or recognize automatically.",
+        "file": "help/recognize.md"
+      }
+    ],
     "textKinds": [{ "kind": "recognition", "title": "text.recognition" }],
     "category": "engines",
     "icon": "scan-text",

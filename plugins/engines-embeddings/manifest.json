@@ -6,7 +6,26 @@
   "description": "plugin.description",
   "capabilities": ["search.source"],
   "targets": ["desktop.notes", "mobile.notes"],
-  "contributes": { "category": "engines", "icon": "sparkles" },
+  "contributes": {
+    "help": [
+      {
+        "id": "semantic-search",
+        "title": "Search by meaning (semantic search, embeddings)",
+        "description": "Find notes that say the same in other words; local or connection model, chunk size, indexing problems on the computer.",
+        "targets": ["desktop.notes"],
+        "file": "help/desktop/semantic-search.md"
+      },
+      {
+        "id": "semantic-search",
+        "title": "Search by meaning (semantic search, embeddings)",
+        "description": "Turn search by meaning on or off on the phone and choose where it runs.",
+        "targets": ["mobile.notes"],
+        "file": "help/mobile/semantic-search.md"
+      }
+    ],
+    "category": "engines",
+    "icon": "sparkles"
+  },
   "permissions": ["vault:read", "index:read", "dependency:fetch"],
   "compute": { "accelerator": true, "threads": true },
   "dependencies": [

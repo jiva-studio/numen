@@ -7,6 +7,22 @@
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "plex",
+        "title": "Plex graph: view and link notes as a map",
+        "description": "Open the plex, move between parent, child, jump and sibling notes, create and link notes by dragging with a mouse, remove links.",
+        "targets": ["desktop.notes"],
+        "file": "help/desktop/plex.md"
+      },
+      {
+        "id": "plex",
+        "title": "Plex graph: view and link notes as a map",
+        "description": "Use the plex on the phone: tap, hold to link or create notes, settings.",
+        "targets": ["mobile.notes"],
+        "file": "help/mobile/plex.md"
+      }
+    ],
     "tabKinds": [
       {
         "kind": "plex",

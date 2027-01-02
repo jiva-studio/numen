@@ -7,6 +7,22 @@
   "capabilities": [],
   "targets": ["desktop.notes", "desktop.cards", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "themes",
+        "title": "Change the color theme, dark mode and light mode",
+        "description": "44 preset themes such as Dracula, Nord, Solarized or GitHub on the computer; switch light or dark.",
+        "targets": ["desktop.notes", "desktop.cards"],
+        "file": "help/desktop/themes.md"
+      },
+      {
+        "id": "themes",
+        "title": "Change the color theme, dark mode and light mode",
+        "description": "Pick a preset theme and dark mode on the phone.",
+        "targets": ["mobile.notes"],
+        "file": "help/mobile/themes.md"
+      }
+    ],
     "feature": "plugin.feature",
     "category": "themes",
     "themes": [
