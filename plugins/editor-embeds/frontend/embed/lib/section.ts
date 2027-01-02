@@ -18,7 +18,6 @@ function getHeading(source: string, name: string): string {
     .trim()
 }
 
-/** The text below a heading, up to the next heading at its level or above. */
 function findSection(text: string, title: string): Section | undefined {
   const root = parser.parse(text).topNode
   let start: number | undefined
