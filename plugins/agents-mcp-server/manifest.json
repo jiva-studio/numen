@@ -7,6 +7,14 @@
   "capabilities": [],
   "targets": ["desktop.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "mcp-server",
+        "title": "Connect an external app over MCP",
+        "description": "Connect an MCP client, such as Cursor or Claude Desktop, to the vault: address, port and token of the server.",
+        "file": "help/mcp-server.md"
+      }
+    ],
     "category": "agents",
     "icon": "server",
     "listeners": [{ "name": "mcp", "portSetting": "port" }]
