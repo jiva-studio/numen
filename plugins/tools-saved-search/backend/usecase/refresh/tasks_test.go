@@ -66,7 +66,7 @@ func TestTheTaskWaitsForTheBatchToFinishBeforePublishingRecovery(t *testing.T) {
 	}
 }
 
-func TestTheBackgroundRunnerLeavesFailureReportingToTheBatch(t *testing.T) {
+func TestTheBatchReportsFailuresForBackgroundRuns(t *testing.T) {
 	rig := newFakeRig(t, 0)
 	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 	rig.search.startErr = errors.New("search failed")

@@ -57,7 +57,7 @@ func TestAReviewStartsAtTheBeginningOfTheFeed(t *testing.T) {
 	}
 }
 
-func TestAReviewFailureLeavesTheCursorAndIndexUnchanged(t *testing.T) {
+func TestAReviewFailurePreservesTheCursorAndIndex(t *testing.T) {
 	failure := errors.New("feed unavailable")
 	reset := host.FileChangePage{IsReset: true, Next: host.FileChangeCursor{FeedID: "first", Seq: 1}}
 	head := host.FileChangePage{Next: reset.Next}

@@ -614,7 +614,7 @@ func TestTheBatchReturnsTheErrorFinishingARemovedSearch(t *testing.T) {
 	}
 }
 
-func TestCheckQueryReturnsHostErrorsAndGivesCancellationPriority(t *testing.T) {
+func TestCheckQueryPrioritizesCancellationOverHostErrors(t *testing.T) {
 	rig := newFakeRig(t, 0)
 	failure := errors.New("query checker unavailable")
 	rig.search.onCheck = func(context.Context, string) ([]host.SearchProblem, error) {
