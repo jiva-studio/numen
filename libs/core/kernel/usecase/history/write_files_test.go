@@ -90,6 +90,42 @@ func TestWritingHistoryKeepsTheNewestChangeAtTheSizeLimit(t *testing.T) {
 	}
 }
 
+func TestHistoryWriteExcludesTheNewestEntryOneByteOverTheLimit(t *testing.T) {
+	d := openDevice(t)
+	d.write(t.Context(), t, "Beds/Peppers.md", "Water at night.\n")
+	entry := d.fileEntries(t, "Beds/Peppers.md")[0]
+	size, err := d.objects.GetContentSize(t.Context(), entry.HashAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.limits.Limits.Size = 299 + size
+	d.flush(t)
+	if files := d.listFiles(t); len(files) != 0 {
+		t.Errorf("files = %v, want no file for an entry over the limit", files)
+	}
+	pending, err := d.writeDeps.Entries.ListUnwritten(t.Context(), d.vault.ID, d.clock.Now())
+	if err != nil || len(pending) != 0 {
+		t.Errorf("pending = %v, error = %v, want no entries left to write", pending, err)
+	}
+}
+
+func TestHistoryWriteWaitsForTheMergeWindowUnlessTheApplicationCloses(t *testing.T) {
+	d := openDevice(t)
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	if err := d.writeFiles.Execute(t.Context(), d.vault, false); err != nil {
+		t.Fatal(err)
+	}
+	if files := d.listFiles(t); len(files) != 0 {
+		t.Errorf("files during the merge window = %v, want none", files)
+	}
+	d.clock.Set(d.clock.Now().Add(-time.Hour))
+	d.flush(t)
+	_, file := d.currentFile(t)
+	if len(file.Entries) != 1 {
+		t.Errorf("saved %d entries, want the pending entry despite the clock change", len(file.Entries))
+	}
+}
+
 func TestWriteStoresEntryWithoutContent(t *testing.T) {
 	d := openDevice(t)
 	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
@@ -197,5 +233,76 @@ func TestHistoryWriteWaitsForTheVaultAndReportsOtherLockFailures(t *testing.T) {
 	_, file := d.currentFile(t)
 	if len(file.Entries) != 1 {
 		t.Errorf("saved %d entries, want the deferred one", len(file.Entries))
+	}
+}
+
+type failingHistoryContents struct {
+	historyusecase.KeptContents
+	sizeError error
+	readError error
+}
+
+func (c failingHistoryContents) GetContentSize(ctx context.Context, hash string) (int64, error) {
+	if c.sizeError != nil {
+		return 0, c.sizeError
+	}
+	return c.KeptContents.GetContentSize(ctx, hash)
+}
+
+func (c failingHistoryContents) ReadContent(ctx context.Context, hash string) ([]byte, error) {
+	if c.readError != nil {
+		return nil, c.readError
+	}
+	return c.KeptContents.ReadContent(ctx, hash)
+}
+
+func TestHistoryWritePreservesEntriesAfterReadFailures(t *testing.T) {
+	for _, stage := range []string{"size", "content", "state listing", "current file"} {
+		t.Run(stage, func(t *testing.T) {
+			d := openDevice(t)
+			ctx := t.Context()
+			d.write(ctx, t, "Beds/Tomatoes.md", "Water at noon.\n")
+			d.flush(t)
+			d.clock.Advance(time.Minute)
+			d.write(ctx, t, "Beds/Peppers.md", "Water at night.\n")
+			deps := d.writeDeps
+			switch stage {
+			case "size":
+				deps.Contents = failingHistoryContents{KeptContents: deps.Contents, sizeError: errHistoryAccess}
+			case "content":
+				deps.Contents = failingHistoryContents{KeptContents: deps.Contents, readError: errHistoryAccess}
+			case "state listing":
+				deps.States = &historyStates{FileStates: deps.States, listFailure: 1}
+			case "current file":
+				deps.Files = &historyFiles{Files: deps.Files, openError: errHistoryAccess}
+			}
+			deps.Report = func(domain.VaultID) { t.Error("reported an unsuccessful write") }
+			if err := historyusecase.NewWriteFiles(deps).Execute(ctx, d.vault, true); !errors.Is(err, errHistoryAccess) {
+				t.Fatalf("write = %v, want %v", err, errHistoryAccess)
+			}
+			_, before := d.currentFile(t)
+			if len(before.Entries) != 1 {
+				t.Fatalf("before retry = %+v, want only the first entry", before.Entries)
+			}
+			d.flush(t)
+			_, after := d.currentFile(t)
+			if len(after.Entries) != 2 || after.Entries[1].Entry.Path != "Beds/Peppers.md" {
+				t.Errorf("after retry = %+v, want both entries", after.Entries)
+			}
+		})
+	}
+}
+
+func TestHistoryWriteReportsFailureListingTheNewFile(t *testing.T) {
+	d := openDevice(t)
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	deps := d.writeDeps
+	deps.Files = &historyFiles{Files: deps.Files, listFailure: 1}
+	deps.Report = func(domain.VaultID) { t.Error("reported a write without saving the file state") }
+	if err := historyusecase.NewWriteFiles(deps).Execute(t.Context(), d.vault, true); !errors.Is(err, errHistoryAccess) {
+		t.Errorf("write = %v, want %v", err, errHistoryAccess)
+	}
+	if files := d.listFiles(t); len(files) != 1 {
+		t.Errorf("files = %v, want the file saved before the failed listing", files)
 	}
 }
