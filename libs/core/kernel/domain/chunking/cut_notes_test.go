@@ -1,6 +1,7 @@
 package chunking
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,60 @@ func TestNotesKeepCJKPunctuationAndSkipBlankText(t *testing.T) {
 	}
 	if len(got[1].Chunks) != 0 {
 		t.Errorf("a blank note produced %+v", got[1].Chunks)
+	}
+}
+
+func TestNoteTitleAndBodyOffsets(t *testing.T) {
+	notes := []domain.Note{
+		{Title: "River", Body: "stream", FileStat: domain.FileStat{Size: 6}},
+		{Title: "Lake", Body: "   ", FileStat: domain.FileStat{Size: 7}},
+	}
+	got := (CutNotes{}).Execute(notes)
+	if chunks := got[0].Chunks; len(chunks) != 1 || chunks[0].Start != 0 || chunks[0].Text != "River\nstream" || len(chunks[0].Small) != 1 || chunks[0].Small[0].Text != "stream" {
+		t.Errorf("body chunks = %+v, want title only in the large chunk", chunks)
+	}
+	if chunks := got[1].Chunks; len(chunks) != 1 || chunks[0].Start != 4 || chunks[0].Length != 3 || chunks[0].Text != "Lake" {
+		t.Errorf("blank body chunks = %+v, want title at byte 4", chunks)
+	}
+}
+
+func TestHeadingIDsUseOnlyASCIIAlphanumericsAndHyphens(t *testing.T) {
+	var note domain.Note
+	var want []string
+	for _, word := range []string{"0", "9", "a", "z", "A", "Z", "-", "a-Z9"} {
+		note.Headings = append(note.Headings, domain.Heading{Level: 2, Text: "River ^" + word})
+		want = append(want, "River")
+	}
+	for _, heading := range []string{"River ^a_b", "River ^é", "River ^", "River plain", "River tag^abc"} {
+		note.Headings = append(note.Headings, domain.Heading{Level: 2, Text: heading})
+		want = append(want, heading)
+	}
+	note.Headings = append(note.Headings, domain.Heading{Level: 2, Text: "^abc"}, domain.Heading{Level: 2, Text: " ^abc"}, domain.Heading{Level: 1, Text: "Intro ^0"})
+	want = append(want, "Intro ^0")
+	headings := getIndexedHeadings(note, domain.NoteProfile{IDHeadingLevels: []int{2}})
+	var got []string
+	for _, heading := range headings {
+		got = append(got, heading.Text)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("headings = %q, want %q", got, want)
+	}
+	headings = getIndexedHeadings(note, domain.NoteProfile{HeadingLevels: []int{1}})
+	if len(headings) != 1 || headings[0].Text != "Intro ^0" {
+		t.Errorf("level one = %+v, want Intro ^0", headings)
+	}
+}
+
+func TestVersionHeadingsOnlyOnLargeChunks(t *testing.T) {
+	doc := domain.NewVersionText(domain.TextVersion{}, []domain.TextSegment{{Heading: "Intro", Text: "first "}, {Heading: "Next", Text: "second"}})
+	chunks := CutVersion(doc, Sizes{}, Legibility{})
+	if len(chunks) != 2 {
+		t.Fatalf("chunks = %+v, want two sections", chunks)
+	}
+	for i, title := range []string{"Intro", "Next"} {
+		if !slices.Equal(chunks[i].Opens, []string{title}) || len(chunks[i].Small) != 1 || len(chunks[i].Small[0].Opens) != 0 {
+			t.Errorf("section %q = %+v, want its heading only on the large chunk", title, chunks[i])
+		}
 	}
 }
 
