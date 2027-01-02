@@ -61,7 +61,7 @@ func createLogPositions(count int) []identity.LogPosition {
 	return positions
 }
 
-func TestChain_RefusesADeviceEntryThatMakesItLongerThanTheDeviceLimit(t *testing.T) {
+func TestChainDeviceLimit(t *testing.T) {
 	t.Parallel()
 	if identity.MaxChainBytes != 192*1024 {
 		t.Fatalf("MaxChainBytes = %d, want %d", identity.MaxChainBytes, 192*1024)
@@ -73,6 +73,19 @@ func TestChain_RefusesADeviceEntryThatMakesItLongerThanTheDeviceLimit(t *testing
 	if !errors.Is(err, identity.ErrChainTooLong) {
 		t.Fatalf("error = %v, want ErrChainTooLong", err)
 	}
+	t.Run("RejectOversizedDeviceEntry", func(t *testing.T) {
+		checkDeviceLimit(t, full)
+	})
+	t.Run("AllowRecoveryRevocation", func(t *testing.T) {
+		checkRecoveryRevocation(t, full)
+	})
+	t.Run("RejectDeviceEntryAfterRecovery", func(t *testing.T) {
+		checkRecoveryReserve(t, full)
+	})
+}
+
+func checkDeviceLimit(t *testing.T, full fullChain) {
+	t.Helper()
 	limit := identity.MaxChainBytes - identity.RecoveryReserveBytes
 	if size := len(full.chain.Bytes()); size > limit || size < limit-2048 {
 		t.Errorf("the last chain that fits has %d bytes, want just under %d", size, limit)
@@ -82,12 +95,8 @@ func TestChain_RefusesADeviceEntryThatMakesItLongerThanTheDeviceLimit(t *testing
 	}
 }
 
-func TestChain_RecoveryKeyRemovesTheDeviceThatFilledTheChain(t *testing.T) {
-	t.Parallel()
-	full, err := fillChain(t)
-	if !errors.Is(err, identity.ErrChainTooLong) {
-		t.Fatalf("error = %v, want ErrChainTooLong", err)
-	}
+func checkRecoveryRevocation(t *testing.T, full fullChain) {
+	t.Helper()
 	at := epoch().Add(24 * time.Hour)
 	revoked, keys, err := full.chain.RevokeDevice(full.recovery, full.keys, full.device.Public().Sign, nil, rand.Reader, at)
 	if err != nil {
@@ -104,12 +113,8 @@ func TestChain_RecoveryKeyRemovesTheDeviceThatFilledTheChain(t *testing.T) {
 	}
 }
 
-func TestChain_RefusesADeviceEntryAfterTheRecoveryKeyUsedTheReserve(t *testing.T) {
-	t.Parallel()
-	full, err := fillChain(t)
-	if !errors.Is(err, identity.ErrChainTooLong) {
-		t.Fatalf("error = %v, want ErrChainTooLong", err)
-	}
+func checkRecoveryReserve(t *testing.T, full fullChain) {
+	t.Helper()
 	at := epoch().Add(24 * time.Hour)
 	chain := full.chain
 	for i := 0; len(chain.Bytes()) <= identity.MaxChainBytes-identity.RecoveryReserveBytes; i++ {

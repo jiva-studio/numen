@@ -18,6 +18,16 @@ func repeating(b byte) io.Reader {
 	return iotest.OneByteReader(bytes.NewReader(bytes.Repeat([]byte{b}, 1<<16)))
 }
 
+type splitStream struct{ t *rapid.T }
+
+func (s splitStream) Read(p []byte) (int, error) {
+	return copy(p, rapid.SliceOfN(rapid.Byte(), len(p), len(p)).Draw(s.t, "stream")), nil
+}
+
+func drawStream(t *rapid.T, prefix []byte) io.Reader {
+	return io.LimitReader(io.MultiReader(bytes.NewReader(prefix), splitStream{t}), 4096)
+}
+
 func mustSplit(tb testing.TB, random io.Reader, secret []byte, threshold, count int) []slip39.Share {
 	tb.Helper()
 	shares, err := slip39.Split(random, secret, threshold, count)
@@ -386,8 +396,7 @@ func TestCombine_RestoresTheSecretOfAnySplit(t *testing.T) {
 		secret := rapid.SliceOfN(rapid.Byte(), size, size).Draw(t, "secret")
 		count := rapid.IntRange(2, 16).Draw(t, "count")
 		threshold := rapid.IntRange(2, count).Draw(t, "threshold")
-		stream := rapid.SliceOfN(rapid.Byte(), 4096, 4096).Draw(t, "stream")
-		shares, err := slip39.Split(bytes.NewReader(stream), secret, threshold, count)
+		shares, err := slip39.Split(drawStream(t, nil), secret, threshold, count)
 		if err != nil {
 			t.Fatalf("Split(%d of %d) error = %v", threshold, count, err)
 		}
@@ -442,13 +451,14 @@ func TestSplit_SeparatesTwoSplitsOfOneSecret(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		secret := rapid.SliceOfN(rapid.Byte(), 32, 32).Draw(t, "secret")
-		a := rapid.SliceOfN(rapid.Byte(), 4096, 4096).Draw(t, "first stream")
-		b := rapid.SliceOfN(rapid.Byte(), 4096, 4096).Filter(func(b []byte) bool { return !bytes.Equal(a[:64], b[:64]) }).Draw(t, "second stream")
-		first, err := slip39.Split(bytes.NewReader(a), secret, 2, 3)
+		prefix := rapid.SliceOfN(rapid.Byte(), 64, 64)
+		a := prefix.Draw(t, "first prefix")
+		b := prefix.Filter(func(b []byte) bool { return !bytes.Equal(a, b) }).Draw(t, "second prefix")
+		first, err := slip39.Split(drawStream(t, a), secret, 2, 3)
 		if err != nil {
 			t.Fatal(err)
 		}
-		second, err := slip39.Split(bytes.NewReader(b), secret, 2, 3)
+		second, err := slip39.Split(drawStream(t, b), secret, 2, 3)
 		if err != nil {
 			t.Fatal(err)
 		}
