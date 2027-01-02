@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -140,4 +141,48 @@ func TestAWatchGetsTheListAgainWhenOnlyAParamOfAnItemChanges(t *testing.T) {
 	if list := receiveItems(t, watch); len(list) != 1 || list[0].Params["count"] != "4" {
 		t.Errorf("list = %+v, want the item with the count 4", list)
 	}
+}
+
+func TestHealthWatchesIgnoreDuplicateReportsAndRemoval(t *testing.T) {
+	items := supervision.NewHealthList()
+	watch := items.WatchReports(t.Context())
+	receiveItems(t, watch)
+	item := plugindomain.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugindomain.HealthWarning}
+	items.Set(item)
+	receiveItems(t, watch)
+	items.Set(item)
+	items.RemovePlugin(gazetteID)
+	select {
+	case list := <-watch:
+		t.Errorf("unexpected update = %+v", list)
+	default:
+	}
+	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "first"})
+	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "second"})
+	if got := receiveItems(t, watch); len(got) != 3 {
+		t.Errorf("latest update = %+v, want all three items", got)
+	}
+}
+
+func TestHealthCancellationOnlyClosesTheRequestedWatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		items := supervision.NewHealthList()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		other, stop := context.WithCancel(t.Context())
+		defer stop()
+		first := items.Watch(ctx)
+		second := items.Watch(other)
+		<-first
+		<-second
+		cancel()
+		synctest.Wait()
+		if _, ok := <-first; ok {
+			t.Fatal("the canceled watch is still open")
+		}
+		items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "tiles"})
+		if got := <-second; len(got) != 1 {
+			t.Errorf("second watch = %+v, want the new item", got)
+		}
+	})
 }
