@@ -88,3 +88,22 @@ func TestDependencyLogRecordsOnlyTerminalStates(t *testing.T) {
 		t.Errorf("ready = %+v", entries[1])
 	}
 }
+
+func TestLoggingCallbacksAcceptAMissingRecorder(t *testing.T) {
+	RecordDependencyStatus(nil, "model", plugin.DependencyStatus{State: plugin.DependencyStateReady})
+	RecordPluginStop(nil, mapsID, time.Second)
+	ReportPluginFailure(nil)(plugin.Failure{PluginID: mapsID})
+	rec := &outputRecorder{}
+	ReportPluginFailure(rec.Record)(plugin.Failure{PluginID: mapsID, Reason: "failed"})
+	if got := rec.List(); len(got) != 1 || got[0].Level != domainlogs.LevelError || got[0].Properties["plugin"] != strconv.Quote(mapsID) {
+		t.Errorf("failure log = %+v", got)
+	}
+}
+
+func TestPluginExitWithoutAStatusHasOnlyThePluginID(t *testing.T) {
+	rec := &outputRecorder{}
+	RecordPluginExit(rec.Record, mapsID, nil)
+	if got := rec.List(); len(got) != 1 || got[0].Level != domainlogs.LevelError || len(got[0].Properties) != 1 || got[0].Properties["plugin"] != strconv.Quote(mapsID) {
+		t.Errorf("exit log = %+v", got)
+	}
+}

@@ -57,6 +57,21 @@ func TestRequirements_AnUnevaluableConditionKeepsTheRequirement(t *testing.T) {
 	}
 }
 
+func TestMissingRequirementsUseTheFirstDeclaration(t *testing.T) {
+	var requirements *plugin.Requirements
+	if got := requirements.GetUnmet(catalogmanifest.Backend{}, "call"); got != "" {
+		t.Errorf("empty requirements = %q", got)
+	}
+	backend := catalogmanifest.Backend{Requires: []catalogmanifest.BackendRequirement{{Name: catalogmanifest.RequirementIdentity}}}
+	if got := requirements.GetUnmet(backend, "call"); got != catalogmanifest.RequirementIdentity || requirements.IsMet(got) {
+		t.Errorf("unmet = %q, want identity", got)
+	}
+	backend.Requires[0].When = "["
+	if got := plugin.NewRequirements("desktop.notes").GetUnmet(backend, "call"); got != catalogmanifest.RequirementIdentity {
+		t.Errorf("invalid condition = %q, want identity", got)
+	}
+}
+
 type requiringHost struct{ keptHost }
 
 func newRequiringHost(t *testing.T) requiringHost {

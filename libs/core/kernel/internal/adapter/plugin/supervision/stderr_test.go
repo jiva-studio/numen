@@ -158,6 +158,19 @@ func TestStartDetailReservesSpaceForTheSeparatorAndNewestRune(t *testing.T) {
 	}
 }
 
+func TestStartDetailCountsSeparatorsAtTheExactLimit(t *testing.T) {
+	cause := strings.Repeat("x", startDetailRunes-5)
+	if got := fitStartDetail(cause, []string{"a", "b"}); got != cause+"\n\na\nb" {
+		t.Errorf("exact fit = %q", strings.TrimPrefix(got, cause))
+	}
+	if got := fitStartDetail(cause+"x", []string{"a", "b"}); got != cause+"x\n\nb" {
+		t.Errorf("one rune short = %q", strings.TrimPrefix(got, cause))
+	}
+	if got := fitStartDetail("error", nil); got != "error" {
+		t.Errorf("detail without lines = %q", got)
+	}
+}
+
 func TestTheStartDetailKeepsTheErrorAndTheNewestLinesWithinTheLimit(t *testing.T) {
 	asciiCause := strings.Repeat("e", 98)
 	cyrillicCause := strings.Repeat("е", 98)

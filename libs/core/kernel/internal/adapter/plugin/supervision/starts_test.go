@@ -1,6 +1,7 @@
 package supervision
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -146,6 +147,58 @@ func TestAReleaseDuringTheStartLetsTheStartGoOn(t *testing.T) {
 	start.attach(t, sups, mapsToken)
 	if usage, _ := start.sup.GetUsage(); !reflect.DeepEqual(usage.Holders, []plugindomain.Holder{getUseLease().Holder}) {
 		t.Errorf("the leases are of %+v, want only the caller of the start", usage.Holders)
+	}
+}
+
+func TestReleasingAnUnknownLeasePreservesOtherLeases(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	start := beginStart(sups, mapsToken)
+	defer start.end()
+	own := getOwnLease()
+	sups.AcquireOwn(mapsID, mapsToken, own.Holder, getStartTime())
+	other := own
+	other.Holder.Why = "other"
+	sups.Release(mapsID, mapsToken, other, getStartTime())
+	start.attach(t, sups, mapsToken)
+	if usage, _ := start.sup.GetUsage(); usage.LeaseCount != 2 {
+		t.Errorf("lease count = %d, want two", usage.LeaseCount)
+	}
+}
+
+func TestLateAttachmentsCannotReplaceTheCurrentStart(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	start := beginStart(sups, mapsToken)
+	defer start.end()
+	start.sup.SetDormant(nil)
+	next := start.sup.SetActivating(plugindomain.Holder{})
+	if err := sups.AttachInProcess(mapsID, start.sup, start.signal, transport.Endpoint{}, getUseLease(), getStartTime()); !errors.Is(err, lifecycle.ErrActivationAborted) {
+		t.Errorf("late in-process attachment = %v", err)
+	}
+	if err := sups.AttachProcess(t.Context(), ProcessAttachment{PluginID: mapsID, Supervisor: start.sup, Start: start.signal}); !errors.Is(err, lifecycle.ErrActivationAborted) {
+		t.Errorf("late process attachment = %v", err)
+	}
+	if err := sups.AttachProcess(t.Context(), ProcessAttachment{PluginID: mapsID, Supervisor: start.sup, Start: next}); err == nil {
+		t.Error("attached a nil process")
+	}
+}
+
+func TestSupervisorsDistinguishUnknownAndDormantPlugins(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: mapsID}})
+	for _, id := range []string{mapsID, "unknown"} {
+		if sups.IsActive(id) {
+			t.Errorf("inactive plugin %q reported as active", id)
+		}
+		if got := takeIdleTarget(sups, id, 0, getStartTime()); len(got) != 0 {
+			t.Errorf("idle targets = %+v", got)
+		}
+		if got := takeReleasedTarget(sups, id, getStartTime()); len(got) != 0 {
+			t.Errorf("release targets = %+v", got)
+		}
+	}
+	sups.Forget(mapsID)
+	if _, ok := sups.Get(mapsID); ok {
+		t.Error("the forgotten plugin is still registered")
 	}
 }
 

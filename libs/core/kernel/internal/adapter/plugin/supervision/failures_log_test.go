@@ -49,8 +49,26 @@ func TestActivationFailureIsReportedOnceUntilCleared(t *testing.T) {
 	}
 	failures.ClearFailure(mapsID)
 	failures.ClearFailure(mapsID)
+	failures.ClearFailure("unknown")
+	if failures.IsPluginSuspended("unknown") || failures.Get("unknown", "Unknown") != nil {
+		t.Error("unknown plugin reported a failure")
+	}
 	if failures.Get(mapsID, "Maps") != nil || failures.IsPluginSuspended(mapsID) || len(health.ListItems()) != 0 || !slices.Equal(cleared, []string{mapsID}) {
 		t.Errorf("cleared = %v, health = %+v", cleared, health.ListItems())
+	}
+}
+
+func TestClearingAFailureResetsTheListenerReport(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: mapsID}})
+	failures := NewFailures(sups, failureClock{}, &errsink.Sink{}, NewHealthList())
+	failure := errors.New("listener failed")
+	if failures.MarkTargetResult(mapsID, failure) || !failures.MarkTargetResult(mapsID, failure) {
+		t.Fatal("the second failure should be a duplicate")
+	}
+	failures.ClearFailure(mapsID)
+	if failures.MarkTargetResult(mapsID, failure) {
+		t.Error("a previous failure suppressed the next listener report")
 	}
 }
 

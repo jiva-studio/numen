@@ -199,6 +199,9 @@ func TestDetailsFollowTheRunningProcess(t *testing.T) {
 	if !processes.SetDetails(mapsID, mapsID, 1, nil) {
 		t.Fatal("live process token rejected")
 	}
+	if !processes.SetDetails(mapsID, mapsID, 2, nil) {
+		t.Fatal("duplicate revision was rejected")
+	}
 	if got := processes.ListProcesses()[0].Details; !slices.Equal(got, current) {
 		t.Fatalf("providers = %v", got)
 	}
@@ -210,5 +213,89 @@ func TestDetailsFollowTheRunningProcess(t *testing.T) {
 		if len(p.Details) != 0 {
 			t.Fatal("stopped process kept model providers")
 		}
+	}
+}
+
+func TestInvalidTokensCannotAcquireOrReleaseLeases(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	startInProcess(t, sups, mapsID)
+	sup, _ := sups.Get(mapsID)
+	for _, token := range []string{"", "prior"} {
+		if sups.AcquireOwn(mapsID, token, getOwnLease().Holder, getStartTime()) {
+			t.Errorf("accepted invalid token %q", token)
+		}
+		sups.Release(mapsID, token, getUseLease(), getStartTime())
+	}
+	sups.Release("unknown", mapsID, getUseLease(), getStartTime())
+	if sups.AcquireOwn("unknown", mapsID, getOwnLease().Holder, getStartTime()) {
+		t.Error("an unknown plugin acquired a lease")
+	}
+	if usage, _ := sup.GetUsage(); usage.LeaseCount != 1 {
+		t.Errorf("lease count = %d, want one", usage.LeaseCount)
+	}
+	if !sups.AcquireOwn(mapsID, mapsID, getOwnLease().Holder, getStartTime()) {
+		t.Fatal("own lease was rejected")
+	}
+	sups.Release(mapsID, mapsID, getOwnLease(), getStartTime())
+	if usage, _ := sup.GetUsage(); usage.LeaseCount != 1 {
+		t.Errorf("lease count = %d, want one", usage.LeaseCount)
+	}
+	sups.SetEndpoint(mapsID, transport.Endpoint{Host: "inprocess"})
+	if sups.AcquireOwn(mapsID, "", getOwnLease().Holder, getStartTime()) {
+		t.Error("an empty token acquired a lease")
+	}
+	sups.Release(mapsID, "", getUseLease(), getStartTime())
+	if usage, _ := sup.GetUsage(); usage.LeaseCount != 1 {
+		t.Errorf("empty token changed the lease count to %d", usage.LeaseCount)
+	}
+}
+
+func TestUseCancelsReleaseAndConcurrentCallsPreventRelease(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	startInProcess(t, sups, mapsID)
+	sup, _ := sups.Get(mapsID)
+	takeReleasedTarget(sups, mapsID, getStartTime())
+	if _, ok := sups.AcquireRunning(mapsID, sup, getUseLease(), getStartTime()); !ok {
+		t.Fatal("use lease was rejected")
+	}
+	if isReleasedLocked(sups, mapsID) {
+		t.Error("the new use did not cancel the release")
+	}
+	if got := takeReleasedTarget(sups, mapsID, getStartTime()); len(got) != 0 || isReleasedLocked(sups, mapsID) {
+		t.Errorf("two calls allowed release = %v", got)
+	}
+}
+
+func TestAcquisitionRequiresAUsableEndpointAndActiveProcess(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	startInProcess(t, sups, mapsID)
+	sup, _ := sups.Get(mapsID)
+	for _, endpoint := range []transport.Endpoint{{Token: mapsID}, {Host: "inprocess"}} {
+		sups.SetEndpoint(mapsID, endpoint)
+		if _, ok := sups.AcquireRunning(mapsID, sup, getUseLease(), getStartTime()); ok {
+			t.Errorf("acquired incomplete endpoint %+v", endpoint)
+		}
+	}
+	sups.SetEndpoint(mapsID, transport.Endpoint{Host: "inprocess", Token: mapsID})
+	sup.SetDormant(nil)
+	if _, ok := sups.AcquireRunning(mapsID, sup, getUseLease(), getStartTime()); ok {
+		t.Error("acquired a dormant plugin")
+	}
+}
+
+func TestTheLastLeaseTriggersEvictionAfterRelease(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	startInProcess(t, sups, mapsID)
+	signal := make(chan string, 1)
+	sups.stopIdle = func(id string) { signal <- id }
+	takeReleasedTarget(sups, mapsID, getStartTime())
+	sups.Release(mapsID, mapsID, getUseLease(), getStartTime())
+	select {
+	case got := <-signal:
+		if got != mapsID {
+			t.Errorf("evicted %q, want %q", got, mapsID)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("the last lease did not trigger eviction")
 	}
 }

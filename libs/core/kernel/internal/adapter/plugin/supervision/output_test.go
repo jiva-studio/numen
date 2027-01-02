@@ -93,6 +93,21 @@ func TestOutputSkipsBlankLinesAndTruncatesOnlyTheOversizedLine(t *testing.T) {
 	}
 }
 
+func TestOutputSkipsLongWhitespaceAndEmitsSingleBytes(t *testing.T) {
+	rec := &outputRecorder{}
+	raw := strings.Repeat(" ", maxOutputLineBytes+1) + "\nx\n"
+	forwardOutput(strings.NewReader(raw), rec.Record, "p", domainlogs.LevelInfo, nil)
+	if got := rec.List(); len(got) != 1 || got[0].Message != "x" {
+		t.Errorf("output = %+v, want only x", got)
+	}
+}
+
+func TestOutputQueueCapacity(t *testing.T) {
+	if outputQueueLines != 256 {
+		t.Errorf("queue capacity = %d, want 256", outputQueueLines)
+	}
+}
+
 func TestLongOutputLineIsTruncated(t *testing.T) {
 	rec := &outputRecorder{}
 	forwardOutput(strings.NewReader(strings.Repeat("x", 3*maxOutputLineBytes)+"\nnext\n"), rec.Record, "p", domainlogs.LevelInfo, nil)
