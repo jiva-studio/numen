@@ -3,7 +3,15 @@
  * The plugin frontends the page package carries: a real build and a real dev server of a small page over plugin
  * folders made in a temporary folder.
  */
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -23,6 +31,7 @@ afterEach(async () => {
 interface PluginFolder {
   readonly targets?: readonly string[]
   readonly isBuilt?: boolean
+  readonly frameOrigins?: readonly string[]
 }
 
 function createRoot(plugin: PluginFolder = {}) {
@@ -37,6 +46,7 @@ function createRoot(plugin: PluginFolder = {}) {
       name: 'Orchard',
       version: '1.0.0',
       targets: plugin.targets ?? ['desktop.notes', 'mobile.notes'],
+      contributes: { frameOrigins: plugin.frameOrigins },
       frontend: {},
     }),
   )
@@ -47,7 +57,10 @@ function createRoot(plugin: PluginFolder = {}) {
   }
   const page = join(root, 'page')
   mkdirSync(page)
-  writeFileSync(join(page, 'index.html'), '<!doctype html><script type="module" src="./main.js"></script>\n')
+  writeFileSync(
+    join(page, 'index.html'),
+    '<!doctype html><script type="module" src="./main.js"></script>\n',
+  )
   writeFileSync(join(page, 'main.js'), 'globalThis.shipped = import.meta.env.VITE_NUMEN_PLUGINS\n')
   return { root, page, pluginDir }
 }
@@ -100,6 +113,26 @@ describe('readShippedPlugins', () => {
 })
 
 describe('createShipPluginsPlugin', () => {
+  it('allows only the declared frame origins in the page policy', async () => {
+    const origin = 'https://player.example'
+    const { root, page } = createRoot({ frameOrigins: [origin, origin] })
+    writeFileSync(
+      join(page, 'index.html'),
+      '<meta http-equiv="Content-Security-Policy" content="frame-src \'none\'; object-src \'none\'">',
+    )
+    const outDir = await buildPage(root, page)
+    const html = readFileSync(join(outDir, 'index.html'), 'utf8')
+    expect(html).toContain(`frame-src ${origin}; object-src 'none'`)
+  })
+
+  it.each(['https://*.example', 'http://player.example', 'https://player.example/path'])(
+    'rejects the frame source %s',
+    async (origin) => {
+      const { root, page } = createRoot({ frameOrigins: [origin] })
+      await expect(buildPage(root, page)).rejects.toThrow('invalid frame origin')
+    },
+  )
+
   it('ships lazy modules and fonts alongside the plugin entry', async () => {
     const { root, page, pluginDir } = createRoot()
     const files = ['dist/render.js', 'dist/fonts/math.woff2']
@@ -136,7 +169,9 @@ describe('createShipPluginsPlugin', () => {
     const outDir = await buildPage(root, page)
 
     const scripts = readdirSync(join(outDir, 'assets')).filter((name) => name.endsWith('.js'))
-    const code = scripts.map((name) => readFileSync(join(outDir, 'assets', name), 'utf8')).join('\n')
+    const code = scripts
+      .map((name) => readFileSync(join(outDir, 'assets', name), 'utf8'))
+      .join('\n')
     expect(code).toContain(ORCHARD.id)
     expect(existsSync(join(outDir, 'plugin', ORCHARD.id))).toBe(true)
   })
@@ -155,7 +190,10 @@ describe('createShipPluginsPlugin under the dev server', () => {
     writeFileSync(join(pluginDir, 'dist/math.woff2'), 'font')
     const { address } = await servePage(root, page)
 
-    for (const [file, type] of [['render.js', 'text/javascript'], ['math.woff2', 'font/woff2']]) {
+    for (const [file, type] of [
+      ['render.js', 'text/javascript'],
+      ['math.woff2', 'font/woff2'],
+    ]) {
       const answer = await fetch(`${address}/plugin/${ORCHARD.id}/dist/${file}`)
       expect(answer.headers.get('Content-Type')).toBe(type)
     }
@@ -177,7 +215,10 @@ describe('createShipPluginsPlugin under the dev server', () => {
     writeFileSync(join(pluginDir, 'package.json'), '{"name":"orchard"}\n')
     const { address } = await servePage(root, page)
 
-    for (const path of [`/plugin/${ORCHARD.id}/package.json`, '/plugin/org.example.meadow/manifest.json']) {
+    for (const path of [
+      `/plugin/${ORCHARD.id}/package.json`,
+      '/plugin/org.example.meadow/manifest.json',
+    ]) {
       const answer = await fetch(`${address}${path}`)
       expect(answer.status, path).toBe(404)
     }

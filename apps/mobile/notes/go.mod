@@ -95,6 +95,7 @@ require (
 	github.com/jiva-studio/numen/plugins/editor-math v0.0.0
 	github.com/jiva-studio/numen/plugins/editor-callouts v0.0.0
 	github.com/jiva-studio/numen/plugins/editor-embeds v0.0.0
+	github.com/jiva-studio/numen/plugins/editor-web-embeds v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-embeddings v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-speech v0.0.0
 	github.com/jiva-studio/numen/plugins/notes v0.0.0
@@ -131,6 +132,8 @@ replace github.com/jiva-studio/numen/plugins/editor-math => ../../../plugins/edi
 replace github.com/jiva-studio/numen/plugins/editor-callouts => ../../../plugins/editor-callouts
 
 replace github.com/jiva-studio/numen/plugins/editor-embeds => ../../../plugins/editor-embeds
+
+replace github.com/jiva-studio/numen/plugins/editor-web-embeds => ../../../plugins/editor-web-embeds
 
 replace github.com/jiva-studio/numen/plugins/notes => ../../../plugins/notes
 

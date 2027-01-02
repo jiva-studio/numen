@@ -1,0 +1,8 @@
+{
+  "plugin.description": "Встраивание веб-страниц и видео в заметки",
+  "plugin.feature": "Веб-вставки",
+  "embed.open": "Открыть в браузере",
+  "embed.video": "Видео YouTube",
+  "embed.unavailable": "Эту страницу нельзя встроить.",
+  "embed.openFailed": "Не удалось открыть ссылку."
+}

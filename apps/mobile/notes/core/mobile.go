@@ -45,6 +45,7 @@ import (
 	editormath "github.com/jiva-studio/numen/plugins/editor-math"
 	editormermaid "github.com/jiva-studio/numen/plugins/editor-mermaid"
 	editortables "github.com/jiva-studio/numen/plugins/editor-tables"
+	editorwebembeds "github.com/jiva-studio/numen/plugins/editor-web-embeds"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	enginesspeech "github.com/jiva-studio/numen/plugins/engines-speech"
 	speechservice "github.com/jiva-studio/numen/plugins/engines-speech/backend/service"
@@ -289,6 +290,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(editormath.Manifest, nil, editormath.Files),
 				registrar.RegisterBuiltIn(editorcallouts.Manifest, nil, editorcallouts.Files),
 				registrar.RegisterBuiltIn(editorembeds.Manifest, nil, editorembeds.Files),
+				registrar.RegisterBuiltIn(editorwebembeds.Manifest, nil, editorwebembeds.Files),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, taxonomy.Files),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, embeddings.Files),

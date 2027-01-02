@@ -125,6 +125,7 @@ build_debug_apk() {
   (cd "${REPO}/plugins/editor-math" && npm run build)
   (cd "${REPO}/plugins/editor-callouts" && npm run build)
   (cd "${REPO}/plugins/editor-embeds" && npm run build)
+  (cd "${REPO}/plugins/editor-web-embeds" && npm run build)
   (cd "${REPO}/plugins/tools-taxonomy" && npm run build)
   (cd "${REPO}/plugins/tools-history" && npm run build)
   make -C "${MOBILE}" core TARGETS=android/arm64 ANDROID_NDK_HOME="${ANDROID_NDK_HOME}"

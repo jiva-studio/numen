@@ -18,6 +18,7 @@ const meta: Meta = {
           hasCopies: parameters.hasCopies === true,
           hasTasks: parameters.hasTasks === true,
           isCalloutOpen: parameters.isCalloutOpen === true,
+          sample: parameters.sample,
         },
       )
       return { host, ...(await host.openNote()) }
@@ -105,6 +106,42 @@ export const PhoneSurvey: Story = {
     await waitFor(() => expect(editor).not.toHaveTextContent('The water was still'))
     await userEvent.click(getTitle())
     await waitFor(() => expect(editor).toHaveTextContent('The water was still'))
+  },
+}
+
+/** A page outside the declared origins keeps its link and its editable source. */
+export const WebEmbedFallback: Story = {
+  tags: ['behavior'],
+  parameters: {
+    frame: { place: 'phone', tab: { title: 'Lake survey' }, isPhoneEditor: true },
+    sample: [
+      '# Lake survey',
+      '<iframe src="https://example.org/weather"></iframe>',
+      '![Lake](lake.png)',
+      '![[Survey log#Conditions]]',
+    ].join('\n\n'),
+  },
+  play: async ({ canvasElement, loaded }) => {
+    const editor = getEditor(canvasElement)
+    const original = loaded.host.readBody()
+    await waitFor(async () => {
+      await expect(editor.querySelector('.cm-picture img')).toBeInTheDocument()
+      await expect(editor.querySelector('.cm-embed .cm-content')).toHaveTextContent(
+        'wind picked up',
+      )
+      await expect(editor.querySelector('.cm-web-embed a')).toHaveAttribute(
+        'href',
+        'https://example.org/weather',
+      )
+    })
+    const embed = editor.querySelector<HTMLElement>('.cm-web-embed')
+    if (!embed) throw new Error('Missing web embed')
+    await expect(embed.querySelector('iframe')).toBeNull()
+    await userEvent.click(embed)
+    await waitFor(() =>
+      expect(editor).toHaveTextContent('<iframe src="https://example.org/weather"></iframe>'),
+    )
+    await expect(loaded.host.readBody()).toBe(original)
   },
 }
 

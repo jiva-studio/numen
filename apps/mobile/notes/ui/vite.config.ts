@@ -20,6 +20,7 @@ const SHIPPED_PLUGINS = [
   'editor-math',
   'editor-callouts',
   'editor-embeds',
+  'editor-web-embeds',
   'tools-taxonomy',
   'tools-history',
 ]

@@ -15,6 +15,7 @@ import (
 	editormath "github.com/jiva-studio/numen/plugins/editor-math"
 	editormermaid "github.com/jiva-studio/numen/plugins/editor-mermaid"
 	editortables "github.com/jiva-studio/numen/plugins/editor-tables"
+	editorwebembeds "github.com/jiva-studio/numen/plugins/editor-web-embeds"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	plexgraph "github.com/jiva-studio/numen/plugins/views-plex-graph"
@@ -137,6 +138,7 @@ func readPhonePlugins() (phonePlugins, error) {
 	for _, manifest := range [][]byte{
 		editortables.Manifest, editorimages.Manifest, editormermaid.Manifest,
 		editormath.Manifest, editorcallouts.Manifest, editorembeds.Manifest,
+		editorwebembeds.Manifest,
 	} {
 		id, err := readPluginID(manifest)
 		if err != nil {

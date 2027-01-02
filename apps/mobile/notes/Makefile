@@ -72,6 +72,7 @@ page:
 	cd ../../../plugins/editor-math && npm run build
 	cd ../../../plugins/editor-callouts && npm run build
 	cd ../../../plugins/editor-embeds && npm run build
+	cd ../../../plugins/editor-web-embeds && npm run build
 	cd ../../../plugins/tools-taxonomy && npm run build
 	cd ../../../plugins/tools-history && npm run build
 	cd ui && npm run build

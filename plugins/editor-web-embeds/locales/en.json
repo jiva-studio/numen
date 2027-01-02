@@ -1,0 +1,8 @@
+{
+  "plugin.description": "Embed web pages and videos in notes",
+  "plugin.feature": "Web Embeds",
+  "embed.open": "Open in browser",
+  "embed.video": "YouTube video",
+  "embed.unavailable": "This page cannot be embedded.",
+  "embed.openFailed": "Could not open this link."
+}

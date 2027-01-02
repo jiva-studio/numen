@@ -29,10 +29,26 @@ export interface ShippedPlugin {
 interface PluginManifest {
   readonly id: string
   readonly targets?: readonly string[]
+  readonly contributes?: { readonly frameOrigins?: readonly string[] }
 }
 
 const readManifest = (root: string, folder: string): PluginManifest =>
   JSON.parse(readFileSync(join(root, 'plugins', folder, 'manifest.json'), 'utf8')) as PluginManifest
+
+/** The packaged page has a fixed policy. Only shipped manifests can name frame origins. */
+function getFrameSources(root: string, plugins: readonly ShippedPlugin[]): string {
+  const origins = new Set<string>()
+  for (const { folder } of plugins) {
+    for (const origin of readManifest(root, folder).contributes?.frameOrigins ?? []) {
+      const url = new URL(origin)
+      if (url.origin !== origin || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/u.test(origin)) {
+        throw new Error(`plugins/${folder}: invalid frame origin`)
+      }
+      origins.add(origin)
+    }
+  }
+  return origins.size ? [...origins].join(' ') : "'none'"
+}
 
 /**
  * The plugins in `folders` of `root/plugins`, by the id of their manifest. Throws for a plugin that does not run on
@@ -62,7 +78,10 @@ function getPluginFiles(folder: string): ReadonlyMap<string, string> {
   return files
 }
 
-function createPluginFileServer(root: string, getShipped: () => readonly ShippedPlugin[]): Connect.NextHandleFunction {
+function createPluginFileServer(
+  root: string,
+  getShipped: () => readonly ShippedPlugin[],
+): Connect.NextHandleFunction {
   return (req, res, next) => {
     const matched = PLUGIN_PATH.exec(new URL(req.url ?? '/', 'http://localhost').pathname)
     if (matched === null) {
@@ -95,6 +114,9 @@ export function createShipPluginsPlugin(root: string, folders: readonly string[]
       shipped = readShippedPlugins(root, folders)
       const ids = JSON.stringify(shipped.map((plugin) => plugin.id))
       return { define: { 'import.meta.env.VITE_NUMEN_PLUGINS': JSON.stringify(ids) } }
+    },
+    transformIndexHtml(html) {
+      return html.replace("frame-src 'none'", `frame-src ${getFrameSources(root, shipped)}`)
     },
     configureServer(server) {
       server.middlewares.use(createPluginFileServer(root, () => shipped))
