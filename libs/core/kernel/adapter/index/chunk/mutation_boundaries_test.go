@@ -98,7 +98,7 @@ func TestQueriesRejectInvalidStoredSizes(t *testing.T) {
 
 func TestQueriesPreserveDatabaseErrors(t *testing.T) {
 	t.Parallel()
-	q := broken(t, func(db *index.DB) {}, "ALTER TABLE sources RENAME COLUMN producer TO maker", "ALTER TABLE chunks RENAME COLUMN parent_id TO parent")
+	q := broken(t, func(*index.DB) {}, "ALTER TABLE sources RENAME COLUMN producer TO maker", "ALTER TABLE chunks RENAME COLUMN parent_id TO parent")
 	ctx := t.Context()
 	_, _, err := q.GetSourceText(ctx, vaultA, "a.md")
 	wantSQLiteError(t, err, "producer")
