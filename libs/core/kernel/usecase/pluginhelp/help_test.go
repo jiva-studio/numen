@@ -29,7 +29,7 @@ func (i installed) ReadHelpFile(from manifest.DiscoveredPlugin, file string) (st
 	return text, nil
 }
 
-func createInstalled() installed {
+func createHost() installed {
 	topic := func(id, file string, targets ...string) manifest.HelpTopic {
 		return manifest.HelpTopic{ID: id, Title: "Title of " + id, Description: "About " + id, File: file, Targets: targets}
 	}
@@ -59,7 +59,7 @@ func createInstalled() installed {
 }
 
 func TestListTopicsNamesEveryInstalledPlugin(t *testing.T) {
-	host := createInstalled()
+	host := createHost()
 
 	got := pluginhelp.NewListTopics(host, host, "desktop.notes").Execute(t.Context())
 
@@ -73,7 +73,7 @@ func TestListTopicsNamesEveryInstalledPlugin(t *testing.T) {
 }
 
 func TestReadTopicReturnsTheTextForTheApplication(t *testing.T) {
-	host := createInstalled()
+	host := createHost()
 
 	for target, want := range map[string]string{"desktop.notes": "Click a port.", "mobile.notes": "Tap a port."} {
 		got, err := pluginhelp.NewReadTopic(host, host, target).Execute(t.Context(), "org.example.tides", "ports")
@@ -85,7 +85,7 @@ func TestReadTopicReturnsTheTextForTheApplication(t *testing.T) {
 }
 
 func TestReadTopicMarksADisabledPlugin(t *testing.T) {
-	host := createInstalled()
+	host := createHost()
 
 	got, err := pluginhelp.NewReadTopic(host, host, "desktop.notes").Execute(t.Context(), "org.example.birds", "nests")
 
@@ -95,7 +95,7 @@ func TestReadTopicMarksADisabledPlugin(t *testing.T) {
 }
 
 func TestReadTopicRejectsWhatNoPluginHas(t *testing.T) {
-	host := createInstalled()
+	host := createHost()
 	read := pluginhelp.NewReadTopic(host, host, "desktop.notes")
 
 	for _, one := range [][2]string{{"org.example.tides", "lost"}, {"org.example.tides", "nests"}, {"org.example.none", "ports"}} {

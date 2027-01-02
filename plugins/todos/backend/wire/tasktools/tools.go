@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	fieldsSentence   = "A task is a line `- [ ] text` of a note. Read the help topic md.numen.todos/tasks before writing its fields, such as a due date or a project."
+	fieldsSentence   = "A task is a line `- [ ] text` of a note, and you read the help topic md.numen.todos/tasks before writing its fields, such as a due date or a project."
 	lineSentence     = "A task is addressed by its note path and its line from task_list; a write is rejected when the line is no longer that task."
 	expectedSentence = "expectedText is required: pass the text of the task from task_list, so a line number gone stale never changes another task."
 	conflictSentence = "task_add, task_set_done, task_edit and task_remove write through the note with the conflict check of a tick in the editor, so a write to a note changed meanwhile is rejected or retried once."
