@@ -11,6 +11,8 @@ type fileFeed struct {
 	id      string
 	recipe  string
 	changes []host.FileChange
+
+	reranking string
 }
 
 func newFileFeed() *fileFeed {
@@ -30,6 +32,10 @@ func (f *fileFeed) getEmbeddingState(ctx context.Context) (host.EmbeddingState, 
 		return host.EmbeddingState{}, host.ErrNoSearchSource
 	}
 	return host.EmbeddingState{Recipe: f.recipe}, ctx.Err()
+}
+
+func (f *fileFeed) getRerankingRevision(ctx context.Context) (string, error) {
+	return f.reranking, ctx.Err()
 }
 
 func (f *fileFeed) ListFileChanges(ctx context.Context, query host.FileChangeQuery) (host.FileChangePage, error) {

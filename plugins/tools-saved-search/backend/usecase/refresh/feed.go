@@ -18,7 +18,8 @@ const (
 	indexFile  = "search.index"
 )
 
-// Follow invalidates cached results once per batch of indexed files and removals.
+// Follow invalidates cached results once per batch of indexed files and removals, and the reranked
+// results once per change of the Reranking setting.
 func (b *Batch) Follow(ctx context.Context, id domain.VaultID) error {
 	unlock, err := b.locks.lockFeed(ctx, id)
 	if err != nil {
@@ -47,11 +48,51 @@ func (b *Batch) Follow(ctx context.Context, id domain.VaultID) error {
 		if state.FeedID == next.FeedID && state.Seq != next.Seq {
 			isChanged = true
 		}
-		next.Recipe = state.Recipe
+		next.Recipe, next.Reranking = state.Recipe, state.Reranking
 		state = next
 		return b.saveIndexState(ctx, id, v, &state, isChanged)
 	}
-	return changes.Follow(ctx, from, getIndexEvents(), apply, review)
+	if err := changes.Follow(ctx, from, getIndexEvents(), apply, review); err != nil {
+		return err
+	}
+	return b.checkReranking(ctx, id, v, &state)
+}
+
+func (b *Batch) checkReranking(ctx context.Context, id domain.VaultID, v Vault, state *indexstate.State) error {
+	revision, err := v.GetRerankingRevision(ctx)
+	if errors.Is(err, host.ErrNoSearchSource) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the reranking setting: %w", err)
+	}
+	if revision == state.Reranking {
+		return nil
+	}
+	if err := b.markRerankedStale(ctx, id, v); err != nil {
+		return err
+	}
+	state.Reranking = revision
+	return writeIndexState(ctx, v, *state)
+}
+
+// markRerankedStale marks stale the searches whose results a reranking service ordered.
+func (b *Batch) markRerankedStale(ctx context.Context, id domain.VaultID, v Vault) error {
+	searches, err := listSearches(ctx, v)
+	if err != nil {
+		return err
+	}
+	var reranked []search
+	for _, one := range searches {
+		record, hasRecord, err := readRecord(ctx, v, one.name)
+		if err != nil {
+			return err
+		}
+		if hasRecord && record.Reranker != "" {
+			reranked = append(reranked, one)
+		}
+	}
+	return b.runs.markStale(ctx, id, v, reranked)
 }
 
 func getIndexEvents() []string {
@@ -91,7 +132,11 @@ func (b *Batch) saveIndexState(ctx context.Context, id domain.VaultID, v Vault, 
 		}
 	}
 	state.Recipe = embedding.Recipe
-	data, err := v.IndexStates.Encode(*state)
+	return writeIndexState(ctx, v, *state)
+}
+
+func writeIndexState(ctx context.Context, v Vault, state indexstate.State) error {
+	data, err := v.IndexStates.Encode(state)
 	if err != nil {
 		return fmt.Errorf("encode the search index state: %w", err)
 	}

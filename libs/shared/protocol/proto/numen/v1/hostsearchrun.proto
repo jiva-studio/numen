@@ -32,6 +32,17 @@ service HostSearchRunService {
 
   // CheckSearchQuery parses and checks a query against the current catalog without starting a search.
   rpc CheckSearchQuery(CheckSearchQueryRequest) returns (CheckSearchQueryResponse);
+
+  // GetRerankingRevision is the revision of the Reranking setting, which a rerank stage reads.
+  rpc GetRerankingRevision(GetRerankingRevisionRequest) returns (GetRerankingRevisionResponse);
+}
+
+message GetRerankingRevisionRequest {}
+
+message GetRerankingRevisionResponse {
+  ErrorCode error = 1;
+  // Changes whenever the reranking services in use, their order or their options do. Empty with no service.
+  string revision = 2;
 }
 
 message CheckSearchQueryRequest {

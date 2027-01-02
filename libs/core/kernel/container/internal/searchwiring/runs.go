@@ -14,6 +14,7 @@ import (
 func NewSearchRuns(
 	tasks *run.Tasks, generations *indexgeneration.Generations, find *queryusecase.FindSearchResults,
 	getPluginName func(pluginID string) string, manifests pluginmanifest.Manifests, clock vaultwiring.Clock,
+	rows queryusecase.RerankRows,
 ) *queryusecase.SearchRuns {
 	runs := queryusecase.NewSearchRuns(queryusecase.Deps{
 		Cancels:     searchcancel.NewSearches(clock),
@@ -27,6 +28,7 @@ func NewSearchRuns(
 		Names:       getPluginName,
 		GetCatalog:  GetSearchCatalog(manifests),
 		MaxResults:  find.Limits.MaxLimit,
+		Rows:        rows,
 	})
 	return &runs
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
@@ -26,6 +27,12 @@ type noTasks struct{}
 
 func (noTasks) Set(work.Task) {}
 func (noTasks) Remove(string) {}
+
+type oneRerankRow struct{}
+
+func (oneRerankRow) ListRows(string, string) ([]modelcall.Row, error) {
+	return []modelcall.Row{{ConnectionID: "local"}}, nil
+}
 
 // queriedVaults is the vaults the queries of a test ran over.
 type queriedVaults struct {
@@ -64,7 +71,7 @@ func newCallersRunning(run searchqueryusecase.RunQuery) *callers {
 	runs := searchqueryusecase.NewSearchRuns(searchqueryusecase.Deps{
 		Cancels: searchcancel.NewSearches(clock), Tasks: noTasks{}, Clock: clock, Entropy: testsupport.NewEntropy(),
 		Policy: searchrun.DefaultPolicy(), Generations: indexgeneration.New("epoch"), Run: run, Names: func(id string) string { return id },
-		GetCatalog: searchquery.GetBuiltinCatalog, MaxResults: 100,
+		GetCatalog: searchquery.GetBuiltinCatalog, MaxResults: 100, Rows: oneRerankRow{},
 	})
 	fakeCallers := newCallers()
 	fakeCallers.vault = vaultOf(newMemoryVault(nil))
@@ -82,7 +89,8 @@ func TestTheSearchCallsNeedIndexRead(t *testing.T) {
 	_, removeErr := client.DeleteSearch(ctx, connect.NewRequest(&v1.DeleteSearchRequest{Id: "x"}))
 	_, listErr := client.ListSearchFunctions(ctx, connect.NewRequest(&v1.ListSearchFunctionsRequest{}))
 	_, checkErr := client.CheckSearchQuery(ctx, connect.NewRequest(&v1.CheckSearchQueryRequest{Query: `words("tide")`}))
-	for name, err := range map[string]error{"start": startErr, "get": getErr, "remove": removeErr, "list": listErr, "check": checkErr} {
+	_, rerankErr := client.GetRerankingRevision(ctx, connect.NewRequest(&v1.GetRerankingRevisionRequest{}))
+	for name, err := range map[string]error{"start": startErr, "get": getErr, "remove": removeErr, "list": listErr, "check": checkErr, "reranking": rerankErr} {
 		if readCode(t, err) != connect.CodePermissionDenied {
 			t.Errorf("%s: %v, want PermissionDenied", name, err)
 		}
@@ -129,6 +137,17 @@ func TestASearchRoundTripsItsStateAndAnotherPluginCannotReadIt(t *testing.T) {
 	removed, err := client.DeleteSearch(ctx, connect.NewRequest(&v1.DeleteSearchRequest{Id: started.Msg.GetId()}))
 	if err != nil || removed.Msg.GetError() != 0 {
 		t.Errorf("remove %v (%v)", removed.Msg, err)
+	}
+}
+
+func TestAPluginReadsTheRevisionOfTheRerankingSetting(t *testing.T) {
+	fakeCallers, _ := newRunCallers(t)
+	client := newSearchRunClient(t, fakeCallers, "token-a")
+
+	got, err := client.GetRerankingRevision(t.Context(), connect.NewRequest(&v1.GetRerankingRevisionRequest{}))
+
+	if err != nil || got.Msg.GetError() != 0 || got.Msg.GetRevision() == "" {
+		t.Errorf("reranking %v (%v), want a revision", got, err)
 	}
 }
 

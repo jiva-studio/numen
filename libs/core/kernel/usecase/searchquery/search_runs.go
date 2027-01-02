@@ -18,6 +18,7 @@ type Deps struct {
 	Check       QueryCheck
 	Names       PluginNames
 	GetCatalog  func() searchquery.Catalog
+	Rows        RerankRows
 	MaxResults  int
 }
 
@@ -29,6 +30,7 @@ type SearchRuns struct {
 	Remove    *DeleteSearch
 	Functions *ListSearchFunctions
 	Check     QueryCheck
+	Reranking *GetRerankingRevision
 }
 
 // NewSearchRuns creates the use cases of the searches over deps.
@@ -42,5 +44,6 @@ func NewSearchRuns(deps Deps) SearchRuns {
 		Remove:    &DeleteSearch{kept: kept},
 		Functions: &ListSearchFunctions{getCatalog: deps.GetCatalog},
 		Check:     deps.Check,
+		Reranking: &GetRerankingRevision{rows: deps.Rows},
 	}
 }

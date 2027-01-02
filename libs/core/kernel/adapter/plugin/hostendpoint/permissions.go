@@ -92,6 +92,7 @@ func getIndexPermissions() map[string]string {
 		numenv1connect.HostSearchRunServiceDeleteSearchProcedure:             manifest.PermissionIndexRead,
 		numenv1connect.HostSearchRunServiceListSearchFunctionsProcedure:      manifest.PermissionIndexRead,
 		numenv1connect.HostSearchRunServiceCheckSearchQueryProcedure:         manifest.PermissionIndexRead,
+		numenv1connect.HostSearchRunServiceGetRerankingRevisionProcedure:     manifest.PermissionIndexRead,
 		numenv1connect.HostSearchServiceGetSearchFloorProcedure:              manifest.PermissionSearchPolicy,
 		numenv1connect.HostSearchServiceSetSearchFloorProcedure:              manifest.PermissionSearchPolicy,
 		numenv1connect.PluginToolServiceListToolsProcedure:                   manifest.PermissionVaultRead,

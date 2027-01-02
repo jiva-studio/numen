@@ -165,7 +165,8 @@ func newFixture(t *testing.T, refreshMinutes int) *fixture {
 			}
 			return refresh.Vault{
 				Feed: f.feed, IndexStates: recordjson.IndexCodec{}, GetEmbeddingState: f.feed.getEmbeddingState,
-				Notes: f.vault, Lookup: f.vault, Search: f.search, Store: f.store, Records: recordjson.Codec{},
+				GetRerankingRevision: f.feed.getRerankingRevision,
+				Notes:                f.vault, Lookup: f.vault, Search: f.search, Store: f.store, Records: recordjson.Codec{},
 			}
 		},
 		Window: f.window, Tasks: f.tasks,
