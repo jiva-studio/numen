@@ -18,6 +18,7 @@ const meta: Meta = {
           hasCopies: parameters.hasCopies === true,
           hasTasks: parameters.hasTasks === true,
           isCalloutOpen: parameters.isCalloutOpen === true,
+          sample: parameters.sample,
         },
       )
       return { host, ...(await host.openNote()) }
@@ -105,6 +106,56 @@ export const PhoneSurvey: Story = {
     await waitFor(() => expect(editor).not.toHaveTextContent('The water was still'))
     await userEvent.click(getTitle())
     await waitFor(() => expect(editor).toHaveTextContent('The water was still'))
+  },
+}
+
+const stations = Array.from({ length: 16 }, (_, index) => `Station ${index + 1}`)
+const readings = stations.map((_, index) => `x_{${index + 1}}`).join(' + ')
+
+export const WideContent: Story = {
+  tags: ['behavior'],
+  parameters: {
+    frame: { place: 'phone', tab: { title: 'Lake survey' }, isPhoneEditor: true },
+    sample: [
+      '# Lake survey',
+      '![Lake|1200](lake.png)',
+      `$$\n${readings}\n$$`,
+      `The sum is $${readings}$.`,
+      `\`\`\`mermaid\nflowchart LR\n  ${stations.map((_, index) => `s${index}`).join(' --> ')}\n\`\`\``,
+      [
+        `| ${stations.join(' | ')} |`,
+        `| ${stations.map(() => '---').join(' | ')} |`,
+        `| ${stations.map(() => 'Depth').join(' | ')} |`,
+      ].join('\n'),
+    ].join('\n\n'),
+  },
+  play: async ({ canvasElement }) => {
+    const editor = getEditor(canvasElement)
+    const page = editor.closest<HTMLElement>('.cm-scroller')
+    if (!page) throw new Error('The editor is missing its scroll area')
+    await waitFor(
+      async () => {
+        const image = editor.querySelector<HTMLImageElement>('.cm-picture img')
+        await expect(image?.naturalWidth).toBeGreaterThan(0)
+        await expect(image?.clientWidth).toBeLessThanOrEqual(editor.clientWidth)
+        const diagram = editor.querySelector('svg[id^="numen-mermaid-"]')
+        const blocks = [
+          editor.querySelector<HTMLElement>('.cm-table-scroll'),
+          editor.querySelector<HTMLElement>('.katex-display'),
+          editor.querySelector<HTMLElement>('.cm-inline-math'),
+          diagram?.parentElement,
+        ]
+        for (const block of blocks) {
+          if (!block) throw new Error('A wide block is missing')
+          await expect(block.scrollWidth).toBeGreaterThan(block.clientWidth)
+          block.scrollLeft = block.scrollWidth
+          await expect(block.scrollLeft).toBeGreaterThan(0)
+        }
+        await expect(page.scrollWidth).toBe(page.clientWidth)
+        await expect(page.scrollLeft).toBe(0)
+      },
+      { timeout: 10000 },
+    )
   },
 }
 
