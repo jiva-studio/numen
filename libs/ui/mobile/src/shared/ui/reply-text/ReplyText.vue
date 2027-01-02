@@ -2,7 +2,7 @@
 /**
  * What the agent answered in a chat: plain text, not in a bubble. Anything the answer lists goes in the default slot,
  * under the text. The `note` and then the changes the answer made, with the `actions` for them, close the answer.
- * The focus stays in the answer when the part that has it goes away.
+ * The `foot` slot is the last line of the answer. The focus stays in the answer when the part that has it goes away.
  */
 import { onBeforeUpdate, onUpdated, useTemplateRef } from 'vue'
 import type { AnswerAction } from '../answer-card'
@@ -50,6 +50,7 @@ function hasFocus(): boolean {
       @open="emit('open', $event)"
       @act="emit('act', $event)"
     />
+    <slot name="foot" />
   </div>
 </template>
 

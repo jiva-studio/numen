@@ -17,6 +17,7 @@ const DEV_CORE = {
   privacyUrl: 'https://example.com/privacy',
   computePrivacyUrl: 'https://example.com/compute/privacy',
   subscriptionsUrl: 'https://example.com/subscriptions',
+  appVersion: 'dev',
 }
 
 afterEach(() => {
@@ -46,6 +47,7 @@ describe('startCore in a desktop browser', () => {
       chatHistoryService,
       legal,
       subscriptionsUrl,
+      appVersion,
     } = await startCore()
     await createMobileClients(transport).identity.getIdentity({})
     await plugins.call(syncService, 'ListRemoteVaults', {})
@@ -59,6 +61,7 @@ describe('startCore in a desktop browser', () => {
       chatHistoryService,
       legal,
       subscriptionsUrl,
+      appVersion,
     }).toStrictEqual({
       port: DEV_CORE.port,
       dir: DEV_CORE.dir,
@@ -72,6 +75,7 @@ describe('startCore in a desktop browser', () => {
         computePrivacy: DEV_CORE.computePrivacyUrl,
       },
       subscriptionsUrl: DEV_CORE.subscriptionsUrl,
+      appVersion: DEV_CORE.appVersion,
     })
     expect(request).toEqual([
       `http://127.0.0.1:${DEV_CORE.port}/numen.v1.IdentityService/GetIdentity`,

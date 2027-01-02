@@ -23,6 +23,7 @@ export const STARTED_CORE = {
   privacyUrl: 'https://example.com/privacy',
   computePrivacyUrl: 'https://example.com/compute/privacy',
   subscriptionsUrl: 'https://play.google.com/store/account/subscriptions',
+  appVersion: '1.4.0',
 } as const
 
 export const PHONE_IDENTITY = {

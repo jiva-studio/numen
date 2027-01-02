@@ -1,4 +1,5 @@
 import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
+import type { Result } from '@numen/result'
 import type { AiPermissionApi } from '@/entities/ai-permission'
 import type { FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
@@ -9,6 +10,7 @@ import type { UsageApi } from '@/entities/usage'
 import type { SyncApi } from '@/entities/synced-vault'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
 import type { Agent, ChatHistoryApi } from '@/features/agent-chat'
+import type { FeedbackApi } from '@/features/feedback'
 import type { FileTextApi } from '@/features/file-text'
 import type { StartedPlugins } from '../NotePage/NotePage.types'
 
@@ -42,7 +44,7 @@ interface VaultMenu {
 
 /**
  * What the home screen is drawn from: the vault the core opened, the calls that read and change it, and the agent with
- * the permission it needs.
+ * the permission it needs, the clipboard its replies are copied to and where the feedback on them goes.
  */
 export interface HomeScreenProps {
   readonly vault: Vault
@@ -58,6 +60,8 @@ export interface HomeScreenProps {
   readonly agent: Agent & {
     readonly createChatHistory: () => ChatHistoryApi
     readonly permission: AiPermissionApi
+    readonly copyText: (text: string) => Promise<Result<undefined, string>>
+    readonly feedback: FeedbackApi
   }
   readonly plugins: StartedPlugins
   readonly requested?: NoteRequest | null

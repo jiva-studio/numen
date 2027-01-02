@@ -2,6 +2,7 @@ import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { useChatArchive } from './model/useChatArchive'
 
 export { createAgentApi } from './api/agent'
+export { copyText } from './api/clipboard'
 export { createChatHistoryApi } from './api/history'
 export { createChatSettingsApi, type ChatSettingsApi, type VaultChats } from './api/chatSettings'
 export type ChatHistoryApi = chathistory.ChatHistoryApi
@@ -10,6 +11,7 @@ export type ChatArchive = ReturnType<typeof useChatArchive>
 export type { Agent, AgentScreenContext, Chat } from './lib/chat'
 export { readReplyDestination, type ChatTarget } from './lib/replyLinks'
 export { createAgentModel } from './model/createAgentModel'
+export { useReplyIcons } from './model/useReplyIcons'
 export { useChatDays } from './model/useChatDays'
 export { useChatSubscription } from './model/useChatSubscription'
 export { useChats } from './model/useChats'

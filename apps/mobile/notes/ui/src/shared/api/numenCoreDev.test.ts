@@ -17,6 +17,7 @@ const DEV_CORE = {
   privacyUrl: 'https://example.com/privacy',
   computePrivacyUrl: 'https://example.com/compute/privacy',
   subscriptionsUrl: 'https://example.com/subscriptions',
+  appVersion: 'dev',
 }
 const DEV_CORE_LINE = JSON.stringify(DEV_CORE)
 const NOT_RUNNING = 'the dev core is not running: start the page with npm run dev'
@@ -80,6 +81,14 @@ describe('createDevNumenCore share and copy', () => {
     await core.shareText({ text: 'anemone birch clover' })
 
     expect(clipboard.writeText).toHaveBeenCalledWith('anemone birch clover')
+  })
+
+  it('writes an ordinary text to the clipboard', async () => {
+    const { core, clipboard } = createCore(DEV_CORE_LINE)
+
+    await core.copyText({ text: 'Peas go out in March.' })
+
+    expect(clipboard.writeText).toHaveBeenCalledWith('Peas go out in March.')
   })
 
   it('writes sensitive text to the clipboard', async () => {

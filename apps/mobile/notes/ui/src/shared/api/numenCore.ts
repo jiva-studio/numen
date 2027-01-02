@@ -25,6 +25,7 @@ export interface NumenCorePlugin {
     privacyUrl: string
     computePrivacyUrl: string
     subscriptionsUrl: string
+    appVersion: string
   }>
   /**
    * Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass, with
@@ -32,6 +33,7 @@ export interface NumenCorePlugin {
    */
   checkScreenLock(request: { title: string; description: string }): Promise<void>
   shareText(request: { text: string }): Promise<void>
+  copyText(request: { text: string }): Promise<void>
   /** Copies the text marked sensitive; `label` is the name Android knows the clip by. */
   copySensitiveText(request: { text: string; label: string }): Promise<void>
   /** Shows the file at the absolute `path` in the app of the phone for its kind; rejects with `NO_APP` when none takes it. */

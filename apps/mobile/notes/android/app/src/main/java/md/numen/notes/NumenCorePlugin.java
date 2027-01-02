@@ -3,6 +3,8 @@ package md.numen.notes;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -103,6 +105,7 @@ public class NumenCorePlugin extends Plugin {
                 said.put("privacyUrl", core.getLegalURL("privacy"));
                 said.put("computePrivacyUrl", core.getLegalURL("computePrivacy"));
                 said.put("subscriptionsUrl", core.getSubscriptionsURL());
+                said.put("appVersion", getAppVersion(getContext()));
                 call.resolve(said);
             } catch (Exception why) {
                 call.reject(why.getMessage(), why);
@@ -360,6 +363,25 @@ public class NumenCorePlugin extends Plugin {
         });
     }
 
+    /** Copies the text to the clipboard. */
+    @PluginMethod
+    public void copyText(PluginCall call) {
+        String text = call.getString("text", "");
+        getActivity().runOnUiThread(() -> {
+            ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard == null) {
+                call.reject("the phone has no clipboard");
+                return;
+            }
+            try {
+                clipboard.setPrimaryClip(ClipData.newPlainText("", text));
+                call.resolve();
+            } catch (RuntimeException why) {
+                call.reject(why.getMessage(), why);
+            }
+        });
+    }
+
     /** Copies the text marked sensitive under the label of the call and clears the clipboard a minute later. */
     @PluginMethod
     public void copySensitiveText(PluginCall call) {
@@ -437,6 +459,16 @@ public class NumenCorePlugin extends Plugin {
     static String getBuild(Context context) {
         try {
             return String.valueOf(context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime);
+        } catch (PackageManager.NameNotFoundException why) {
+            Log.w(TAG, "the package of the app is not installed", why);
+            return "";
+        }
+    }
+
+    static String getAppVersion(Context context) {
+        try {
+            String name = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            return name == null ? "" : name;
         } catch (PackageManager.NameNotFoundException why) {
             Log.w(TAG, "the package of the app is not installed", why);
             return "";

@@ -15,15 +15,19 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/datafile"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/environment"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/hostidentity"
+	serveradapter "github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/supervisor"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/errorwire"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/feedbackwire"
 )
 
 const (
 	requestTimeout = 30 * time.Second
 	settingServer  = "server"
+	feedbackServer = "https://feedback.numen.md"
 )
 
 var errNoServer = session.ErrNoServer
@@ -97,6 +101,7 @@ func (a *App) Mount(s *server.Server) error {
 	})
 	service := s.NewAPI(api.Service)
 	mountMethods(service, a.runtime)
+	mountFeedback(service, a.runtime.failures, newFeedback())
 	if err := service.Err(); err != nil {
 		return err
 	}
@@ -124,6 +129,12 @@ func mountCall[G, Q, R any](service *server.API, r *runtime, method string, grou
 	server.Handle(service, method, func(ctx context.Context, request Q) (R, error) {
 		return handle(ctx, r, method, func(b *Backend) (R, error) { return call(group(b), ctx, request) })
 	})
+}
+
+func newFeedback() *feedbackwire.Feedback {
+	address := environment.GetFeedbackServer(feedbackServer)
+	remote := serveradapter.New(serveradapter.Config{Address: func() string { return address }, HTTP: newHTTPClient(), Now: clock.System{}.Now})
+	return feedbackwire.New(serveradapter.NewFeedback(remote))
 }
 
 func newHTTPClient() *http.Client { return &http.Client{Timeout: requestTimeout} }

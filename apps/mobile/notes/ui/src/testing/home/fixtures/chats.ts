@@ -1,9 +1,10 @@
 /** Two chats with the agent about the notebook, and an agent that answers from a few made-up rules with two models. */
 import { browserTimer, type Timer } from '@numen/mobile-ui'
-import { asValue } from '@numen/result'
+import { asValue, type Result } from '@numen/result'
 import type { AiPermissionApi } from '@/entities/ai-permission'
 import { createStoryAiPermission } from '@/testing/aiPermission'
 import type { Agent, Chat, ChatHistoryApi } from '@/features/agent-chat'
+import type { FeedbackApi } from '@/features/feedback'
 import { createChatsArchive } from './chatsArchive'
 
 type Reply = Extract<Awaited<ReturnType<Agent['ask']>>, { ok: true }>['value']
@@ -153,7 +154,14 @@ export const createChatAgent = (
 ): Agent & {
   readonly createChatHistory: () => ChatHistoryApi
   readonly permission: AiPermissionApi
+  readonly copyText: (text: string) => Promise<Result<undefined, string>>
+  readonly feedback: FeedbackApi
 } => ({
+  copyText: () => Promise.resolve(asValue(undefined)),
+  feedback: {
+    device: { platform: 'android', appVersion: '1.4.0' },
+    send: () => Promise.resolve(asValue(undefined)),
+  },
   permission: createStoryAiPermission(),
   createChatHistory: () => createChatsArchive(CHATS, CHAT_DAYS),
   ask: (question, show) => {

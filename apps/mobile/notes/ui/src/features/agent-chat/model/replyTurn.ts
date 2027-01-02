@@ -7,12 +7,14 @@ export function getReplyTurn(
   result: Reply,
   answerId: string | undefined,
   saved: Result<undefined, chathistory.HistoryError> | undefined,
+  replyText = '',
 ): ChatTurn {
   return {
     ...result,
     isMine: false,
     ...(answerId ? { messageId: answerId } : {}),
     ...(saved && !saved.ok ? { hasSaveError: true } : {}),
+    ...(saved?.ok && replyText ? { replyText } : {}),
   }
 }
 

@@ -1,14 +1,20 @@
 <script setup lang="ts">
 /**
- * A box of several lines to type or paste in on a settings page, such as the 12 recovery words. The words wrap, and
- * the phone neither capitalizes, corrects nor spell-checks them.
+ * A box of several lines to type or paste in, such as the 12 recovery words. The words wrap, and the phone neither
+ * capitalizes, corrects nor spell-checks them, unless `isProse` says they are sentences. `maxLength` stops the typing.
  */
 
 /* --------------------------------- Props ---------------------------------- */
-withDefaults(defineProps<{ label: string; placeholder?: string; rows?: number }>(), {
-  placeholder: '',
-  rows: 4,
-})
+withDefaults(
+  defineProps<{
+    label: string
+    placeholder?: string
+    rows?: number
+    isProse?: boolean
+    maxLength?: number
+  }>(),
+  { placeholder: '', rows: 4, isProse: false },
+)
 
 const text = defineModel<string>({ default: '' })
 </script>
@@ -21,10 +27,11 @@ const text = defineModel<string>({ default: '' })
       :aria-label="label"
       :placeholder="placeholder"
       :rows="rows"
-      autocapitalize="off"
+      :maxlength="maxLength"
+      :autocapitalize="isProse ? 'sentences' : 'off'"
       autocomplete="off"
-      autocorrect="off"
-      :spellcheck="false"
+      :autocorrect="isProse ? 'on' : 'off'"
+      :spellcheck="isProse"
     />
   </label>
 </template>

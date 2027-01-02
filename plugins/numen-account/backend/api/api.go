@@ -23,6 +23,7 @@ const (
 	MethodGetBackup            = "GetBackup"
 	MethodMarkBackedUp         = "MarkBackedUp"
 	MethodGetOrCreateIdentity  = "GetOrCreateIdentity"
+	MethodSendFeedback         = "SendFeedback"
 )
 
 // Phase is where the subscription of the account stands, as the account server tells it.
@@ -329,3 +330,31 @@ type GetOrCreateIdentityRequest struct {
 type GetOrCreateIdentityResponse struct {
 	IsBackedUp bool `json:"isBackedUp"`
 }
+
+// FeedbackRating is what the person thinks of a reply. It is empty for feedback without a rating.
+type FeedbackRating string
+
+const (
+	// FeedbackRatingUp is a good reply.
+	FeedbackRatingUp FeedbackRating = "up"
+	// FeedbackRatingDown is a bad reply.
+	FeedbackRatingDown FeedbackRating = "down"
+)
+
+// SendFeedbackRequest is one item of feedback. ID is made by the caller and is the same on every retry, Topic names what
+// the feedback is about, and Conversation is there only when the person added it.
+type SendFeedbackRequest struct {
+	ID           string         `json:"id"`
+	Topic        string         `json:"topic"`
+	Rating       FeedbackRating `json:"rating,omitempty"`
+	Comment      string         `json:"comment,omitempty"`
+	Question     string         `json:"question,omitempty"`
+	Reply        string         `json:"reply,omitempty"`
+	Model        string         `json:"model,omitempty"`
+	Platform     string         `json:"platform,omitempty"`
+	AppVersion   string         `json:"appVersion,omitempty"`
+	Conversation string         `json:"conversation,omitempty"`
+}
+
+// SendFeedbackResponse is empty: the item is stored.
+type SendFeedbackResponse struct{}

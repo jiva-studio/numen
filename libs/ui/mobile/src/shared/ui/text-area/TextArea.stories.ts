@@ -38,3 +38,22 @@ export const TakesAPastedList: Story = {
     await expect(box).toHaveAttribute('autocapitalize', 'off')
   },
 }
+
+/** Sentences: the phone helps with them, and the typing stops at the longest text. */
+export const TakesSentences: Story = {
+  render: () => ({
+    components: { TextArea },
+    setup: () => ({ text: ref('') }),
+    template: `
+      <div style="padding: 1rem; max-inline-size: 24rem">
+        <TextArea v-model="text" label="Notes on the bed" is-prose :max-length="12" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByRole('textbox', { name: 'Notes on the bed' })
+    await userEvent.type(box, 'Dry after noon')
+    await expect(box).toHaveValue('Dry after no')
+    await expect(box).toHaveAttribute('autocapitalize', 'sentences')
+  },
+}

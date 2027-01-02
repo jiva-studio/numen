@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/feedback"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/subscription"
 )
@@ -23,6 +24,7 @@ type entry struct {
 
 func getEntries() []entry {
 	return []entry{
+		{feedback.ErrNotTaken, server.CodeUnavailable, "error.feedbackNotTaken"},
 		{session.ErrUnreachable, server.CodeUnavailable, "error.unreachable"},
 		{context.DeadlineExceeded, server.CodeUnavailable, "error.serverTimeout"},
 		{session.ErrRateLimited, server.CodeUnavailable, "error.serverBusy"},
@@ -53,9 +55,17 @@ func NewFailures() *Failures { return &Failures{mu: sync.Mutex{}, last: map[stri
 // Describe returns the failure of an operation as the frontend reads it: the code and the key of its sentence. It writes
 // the full error to the log when the failure is not a known one.
 func (f *Failures) Describe(ctx context.Context, operation string, err error) *server.APIError {
+	return f.DescribeAs(ctx, operation, err, "error.unknown")
+}
+
+// DescribeAs is Describe with the key of the sentence for a failure that is not a known one.
+func (f *Failures) DescribeAs(ctx context.Context, operation string, err error, unknownKey string) *server.APIError {
 	failure, isKnown := findFailure(err)
 	if !isKnown && f.isNew(operation, err) {
 		slog.WarnContext(ctx, "a method of Numen Account failed", "operation", operation, "error", err)
+	}
+	if !isKnown {
+		return server.NewAPIError(server.CodeInternal, unknownKey)
 	}
 	return failure
 }

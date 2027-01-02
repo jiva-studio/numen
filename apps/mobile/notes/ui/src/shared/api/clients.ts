@@ -126,7 +126,8 @@ const getOrigin = (port: number): string => `http://127.0.0.1:${port}`
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the
  * services of its plugins, the wire the plugin frontends call their backends over, the service names of the Sync,
  * the Account and the Compute plugins, the addresses of the terms and the privacy policy of Numen Account and of the
- * privacy policy of Numen Compute, and the address of the page where a person manages their subscriptions in the store of the phone.
+ * privacy policy of Numen Compute, the address of the page where a person manages their subscriptions in the store of the
+ * phone, and the version of the app as the store shows it.
  */
 export async function startCore(): Promise<{
   readonly port: number
@@ -144,6 +145,7 @@ export async function startCore(): Promise<{
     readonly computePrivacy: string
   }
   readonly subscriptionsUrl: string
+  readonly appVersion: string
 }> {
   const {
     port,
@@ -157,6 +159,7 @@ export async function startCore(): Promise<{
     privacyUrl,
     computePrivacyUrl,
     subscriptionsUrl,
+    appVersion,
   } = await NumenCore.start()
   const origin = getOrigin(port)
   const coreFetch = createStreamFetch(origin, token)
@@ -172,6 +175,7 @@ export async function startCore(): Promise<{
     chatHistoryService,
     legal: { terms: termsUrl, privacy: privacyUrl, computePrivacy: computePrivacyUrl },
     subscriptionsUrl,
+    appVersion,
   }
 }
 

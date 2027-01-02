@@ -39,6 +39,7 @@ final class CoreHost {
                 "privacyUrl": core.getLegalURL("privacy"),
                 "computePrivacyUrl": core.getLegalURL("computePrivacy"),
                 "subscriptionsUrl": core.getSubscriptionsURL(),
+                "appVersion": Self.getAppVersion(),
             ]
         }
     }
@@ -62,6 +63,10 @@ final class CoreHost {
     private static func createDataFolder() throws -> URL {
         try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
         return dataFolder
+    }
+
+    private static func getAppVersion() -> String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     // The store requires a new build number for every upload; the time the app was written tells apart the builds that

@@ -78,6 +78,7 @@ type devCore struct {
 	PrivacyURL         string `json:"privacyUrl"`
 	ComputePrivacyURL  string `json:"computePrivacyUrl"`
 	SubscriptionsURL   string `json:"subscriptionsUrl"`
+	AppVersion         string `json:"appVersion"`
 
 	input  *io.PipeWriter
 	exit   chan int
@@ -87,7 +88,7 @@ type devCore struct {
 
 func keepEnvironment(t *testing.T) {
 	t.Helper()
-	for _, named := range append(getHomeVariables(), "NUMEN_DEV_DIR", "NUMEN_DEV_SETTINGS") {
+	for _, named := range append(getHomeVariables(), "NUMEN_DEV_DIR", "NUMEN_DEV_SETTINGS", feedbackVariable) {
 		t.Setenv(named, os.Getenv(named))
 	}
 	for _, named := range []string{"NUMEN_DEV_DIR", "NUMEN_DEV_SETTINGS"} {

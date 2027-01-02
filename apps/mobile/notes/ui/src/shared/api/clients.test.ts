@@ -20,6 +20,7 @@ const plugin = vi.hoisted(() => ({
     privacyUrl: 'https://example.com/privacy',
     computePrivacyUrl: 'https://example.com/compute/privacy',
     subscriptionsUrl: 'https://example.com/subscriptions',
+    appVersion: '1.4.0',
   })),
 }))
 
