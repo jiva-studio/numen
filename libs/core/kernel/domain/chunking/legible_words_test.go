@@ -2,6 +2,20 @@ package chunking
 
 import "testing"
 
+func TestASCIIClassificationAtFirstNonASCIIByte(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want bool
+	}{{"abc", true}, {"a\x80b", false}, {"é", false}} {
+		if got := isASCIIToken(tc.text); got != tc.want {
+			t.Errorf("ASCII(%q) = %v, want %v", tc.text, got, tc.want)
+		}
+	}
+	if isSpelled("a#b") || !isSpelled("a") || !isSpelled("a-") || !isSpelled("!é") {
+		t.Error("punctuation inside a word must be a joiner")
+	}
+}
+
 func TestAWordIsSpelledWhenOnlyItsEndsCarryMarks(t *testing.T) {
 	spelled := []string{
 		"", "x", "hello", "Hello", "azAZ09", "don't", "well-known", "e.g.", "3.14",

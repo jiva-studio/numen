@@ -2,6 +2,19 @@ package chunking
 
 import "testing"
 
+func TestEnclosureAtSharedBoundaryAndOverlappingStarts(t *testing.T) {
+	large := []Chunk{{Start: 0, Length: 10}, {Start: 10, Length: 10}}
+	got := enclose(large, []Chunk{{Start: 8, Length: 4}, {Start: 10, Length: 10}})
+	if len(got[0].Small) != 0 || len(got[1].Small) != 2 {
+		t.Errorf("shared boundary = %+v, want both in second chunk", got)
+	}
+	large = []Chunk{{Start: 0, Length: 14}, {Start: 5, Length: 15}, {Start: 6, Length: 20}}
+	got = enclose(large, []Chunk{{Start: 5, Length: 15}})
+	if len(got[0].Small) != 0 || len(got[1].Small) != 1 || len(got[2].Small) != 0 {
+		t.Errorf("overlap = %+v, want exact enclosing chunk", got)
+	}
+}
+
 // A large chunk containing only part of a small one yields a hit near its end
 // with nothing after it. Where another large chunk contains the whole small
 // chunk, that is the one shown to the user.

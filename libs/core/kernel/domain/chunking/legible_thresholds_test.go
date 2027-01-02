@@ -2,6 +2,15 @@ package chunking
 
 import "testing"
 
+func TestEmptyTextHasNoDirtyWordsOrLetters(t *testing.T) {
+	if !isClean(" ", 0) || isAlphabetic(" ", 0) {
+		t.Error("blank text must be clean and have no alphabetic content")
+	}
+	if isLegible("123", Legibility{Alphabetic: 0.5, Dirty: -1}) || isLegible("a#b", Legibility{Alphabetic: -1, Dirty: 0.5}) {
+		t.Error("an enabled threshold must apply independently")
+	}
+}
+
 func TestAChunkIsLegibleOnceItsLetterFractionReachesTheThreshold(t *testing.T) {
 	cases := []struct {
 		name      string

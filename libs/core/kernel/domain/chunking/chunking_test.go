@@ -477,10 +477,21 @@ func TestSplitBreaksAWordLongerThanTheLimitIntoSmallChunks(t *testing.T) {
 }
 
 func TestCharacterBoundAllowsTwoCharactersForAToken(t *testing.T) {
-	for tokens, want := range map[int]int{-5: DefaultLimit, 100: 200} {
+	for tokens, want := range map[int]int{-5: DefaultLimit, 1: 2, 100: 200} {
 		if got := GetCharacterBound(tokens); got != want {
 			t.Errorf("GetCharacterBound(%d) = %d, want %d", tokens, got, want)
 		}
+	}
+}
+
+func TestSingleWordAndCharacterLimits(t *testing.T) {
+	sizes := Sizes{Large: 1, Small: 1, Limit: 1, LargeOverlap: -1, SmallOverlap: -1}.Resolve()
+	if sizes.Large != 1 || sizes.Small != 1 || sizes.Limit != 1 || sizes.LargeOverlap != 0 || sizes.SmallOverlap != 0 {
+		t.Errorf("sizes = %+v, want single words and no overlap", sizes)
+	}
+	whole := Sizes{Large: Whole, LargeOverlap: 3}.Resolve()
+	if whole.LargeOverlap != 3 {
+		t.Errorf("whole overlap = %d, want 3", whole.LargeOverlap)
 	}
 }
 
@@ -531,6 +542,43 @@ func TestAWholeTextNamesThePartOfEachSmallChunk(t *testing.T) {
 	first, last := chunks[0].Small[0], chunks[0].Small[len(chunks[0].Small)-1]
 	if first.Location != "Intro" || last.Location != "Body" {
 		t.Errorf("small locations = %q .. %q, want Intro .. Body", first.Location, last.Location)
+	}
+}
+
+func TestSmallChunksRespectExactLimitsAndSkipInvalidPieces(t *testing.T) {
+	for _, tc := range []struct {
+		text  string
+		limit int
+		want  []string
+	}{
+		{"a  b", 4, []string{"a  b"}},
+		{"a b c d e", 4, []string{"a b", "c d", "e"}},
+		{"a   b c", 4, []string{"c"}},
+	} {
+		chunks := Cut(tc.text, nil, Sizes{Large: Whole, Small: 10, Limit: tc.limit}, Legibility{})
+		if len(chunks) != 1 {
+			t.Fatalf("chunks = %+v, want one large chunk", chunks)
+		}
+		var got []string
+		for _, small := range chunks[0].Small {
+			got = append(got, small.ExtractText(tc.text))
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%q: small chunks = %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestLegibilityFiltersLargeAndSmallChunksIndependently(t *testing.T) {
+	const text = "12 ab"
+	for _, size := range []int{1, Whole} {
+		chunks := Cut(text, nil, Sizes{Large: size, Small: 1}, Legibility{Alphabetic: 0.5, Dirty: -1})
+		if len(chunks) != 1 || len(chunks[0].Small) != 1 || chunks[0].Small[0].ExtractText(text) != "ab" {
+			t.Errorf("size %d: chunks = %+v, want only ab as a small chunk", size, chunks)
+		}
+	}
+	if chunks := Cut("12", nil, Sizes{Large: Whole}, Legibility{Alphabetic: 0.5, Dirty: -1}); len(chunks) != 0 {
+		t.Errorf("digits produced %+v, want no chunks", chunks)
 	}
 }
 
