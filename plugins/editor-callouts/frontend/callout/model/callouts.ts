@@ -63,20 +63,20 @@ function drawTitle(state: EditorState, from: number, header: Header, isClosed: b
   return Decoration.replace({ widget }).range(from, to)
 }
 
+function getQuotePrefix(text: string): string {
+  return /^(?:\s*>)+\s*/u.exec(text)?.[0] ?? ''
+}
+
 function getBodyEnd(state: EditorState, first: number, end: number) {
-  let last = state.doc.line(first).to
+  const title = state.doc.line(first)
+  const depth = getQuotePrefix(title.text).split('>').length
+  let last = title.to
   while (last < end) {
     const next = state.doc.lineAt(last + 1)
-    if (!/^\s*>/u.test(next.text)) break
+    if (getQuotePrefix(next.text).split('>').length < depth) break
     last = next.to
   }
   return last
-}
-
-function getHeader(text: string) {
-  const prefix = /^(?:\s*>)+\s*/u.exec(text)?.[0].length ?? 0
-  const header = readHeader(text.slice(prefix))
-  return header && { header, prefix }
 }
 
 function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callouts {
@@ -90,9 +90,10 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
     enter(node) {
       if (node.name !== 'Blockquote') return
       const line = state.doc.lineAt(node.from)
-      const match = getHeader(state.sliceDoc(node.from, line.to))
-      if (!match) return
-      const { header, prefix } = match
+      const text = state.sliceDoc(node.from, line.to)
+      const prefix = /^>\s*/u.exec(text)?.[0].length ?? 0
+      const header = readHeader(text.slice(prefix))
+      if (!header) return
       const from = node.from + prefix
       const end = getBodyEnd(state, line.number, node.to)
       const isFoldable = header.isFoldable && end > line.to
@@ -151,9 +152,9 @@ function moveBreakAfterBody(tr: Transaction) {
   const line = tr.startState.doc.lineAt(at)
   const body = tr.startState.field(calloutState).hidden.iter(line.to + 1)
   if (body.from !== line.to + 1) return tr
-  const match = getHeader(line.text)
-  if (!match) return tr
-  const { header, prefix } = match
+  const prefix = getQuotePrefix(line.text).length
+  const header = readHeader(line.text.slice(prefix))
+  if (!header) return tr
   const markerEnd = line.from + prefix + header.marker.trimEnd().length
   if (at < markerEnd) {
     return {

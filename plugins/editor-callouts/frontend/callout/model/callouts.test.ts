@@ -63,6 +63,20 @@ describe('callouts in a note', () => {
     },
   )
 
+  it.each(['>\n> Outside', '> Outside'])(
+    'keeps an outer paragraph visible after a folded quote: %s',
+    (outside) => {
+      const block = '> > [!note]- Field notes\n> > Body'
+      const text = block + '\n' + outside
+      expect(openNote(text).field(calloutState).hidden.iter().to).toBe(block.length)
+      const next = pressEnter(text, text.indexOf('notes'))
+      const expected = '> > [!note]- Field\n> > Body\nnotes\n' + outside
+      expect(next.doc.toString()).toBe(expected)
+      expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\nnotes'))
+      expect(next.selection.main.head).toBe(expected.indexOf('notes'))
+    },
+  )
+
   it('keeps the marker intact when Enter is pressed inside the type', () => {
     const text = '> [!note]- Field notes\n> Body'
     const next = pressEnter(text, text.indexOf('note'))
