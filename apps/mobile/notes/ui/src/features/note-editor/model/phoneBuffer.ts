@@ -1,100 +1,36 @@
-import { ref, shallowReactive } from 'vue'
+import { shallowReactive } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { NoteBuffer, VaultChangeEvent } from '@numen/plugin-host'
-import { asFailure, type Result } from '@numen/result'
+import { asFailure } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { createOpenNote, type NoteApi } from '@/entities/note'
+import type { NoteApi } from '@/entities/note'
 import { followRenames } from '@/entities/vault'
-import { formatCallClause } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
-import { createPauseSaver } from './createPauseSaver'
+import { createEntry, getEntryState, shouldSaveOnClose, type Entry } from './phoneEntry'
 
 type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
-function createEntry(notes: NoteFiles, path: string, timer: Timer) {
-  const target = ref(path)
-  const note = createOpenNote(notes, target)
-  const error = ref('')
-  const isMissing = ref(false)
-  const hasRead = ref(false)
-  const ids = new Set<string>()
-
-  async function run(call: () => Promise<Result<null>>): Promise<Result<null>> {
-    try {
-      const result = await call()
-      isMissing.value = !result.ok && 'isMissing' in result && hasRead.value && note.hasEdits()
-      error.value = result.ok ? '' : result.error
-      return result
-    } catch (failure) {
-      error.value = formatCallClause(failure)
-      return asFailure(error.value)
+function refreshNotes(members: Map<string, Entry>, vault: string, event: VaultChangeEvent): void {
+  const paths = event.paths ?? []
+  for (const [key, entry] of [...members]) {
+    if (key !== `${vault}/${entry.target.value}`) continue
+    const previous = entry.target.value
+    followRenames({ paths, renamed: event.renamed }, [entry.target])
+    if (previous !== entry.target.value) {
+      members.delete(key)
+      members.set(`${vault}/${entry.target.value}`, entry)
+    }
+    if (
+      paths.length === 0 ||
+      paths.includes(entry.target.value) ||
+      previous !== entry.target.value
+    ) {
+      if (entry.reader.hasRead.value || entry.note.isReading.value)
+        runInBackground(entry.note.refresh(), reportFailure)
+      else entry.reader.retryRead()
     }
   }
-
-  function read(options?: { discardEdits: true }): Promise<Result<null>> {
-    return run(async () => {
-      const result = await note.read(options)
-      if (result.ok) hasRead.value = true
-      return result
-    })
-  }
-  let opening = read()
-
-  function retryRead(): void {
-    if (!hasRead.value && !note.isReading.value) opening = read()
-  }
-
-  async function save(): Promise<void> {
-    if (!hasRead.value) {
-      retryRead()
-      await opening
-      return
-    }
-    await run(note.keepExisting)
-  }
-
-  const saver = createPauseSaver(timer, () => runInBackground(save(), reportFailure))
-
-  return {
-    ids,
-    target,
-    note: {
-      ...note,
-      keep: () => run(note.keep),
-      keepExisting: () => run(note.keepExisting),
-      keepEdits: () => run(note.keepEdits),
-    },
-    reader: {
-      get opening() {
-        return opening
-      },
-      read,
-      retryRead,
-      hasRead,
-    },
-    error,
-    isMissing,
-    saver,
-    save,
-    setBody(body: string) {
-      if (!hasRead.value || note.isReading.value || note.prose.value === body) return
-      note.prose.value = body
-      saver.schedule()
-    },
-  }
-}
-
-type Entry = ReturnType<typeof createEntry>
-
-function shouldSaveOnClose(entry: Entry): boolean {
-  return entry.ids.size === 1 && entry.note.hasEdits()
-}
-
-function getEntryState(entry: Entry | undefined): string {
-  if (entry?.note.isReading.value) return 'loading'
-  if (entry?.isMissing.value) return 'gone'
-  return entry?.error.value ? 'stuck' : 'clean'
 }
 
 function createPageOpener(
@@ -167,36 +103,14 @@ function createNoteStore(
     if (shouldSaveOnClose(entry)) {
       entry.saver.clear()
       await entry.save()
-      if (shouldSaveOnClose(entry) && !entry.isMissing.value) await entry.save()
+      if (shouldSaveOnClose(entry) && !entry.status.isMissing.value) await entry.save()
       if (shouldSaveOnClose(entry)) {
-        report(t('note.notSaved'), `${entry.target.value} — ${entry.error.value}`)
+        report(t('note.notSaved'), `${entry.target.value} — ${entry.status.error.value}`)
         return false
       }
     }
     discard(id)
     return true
-  }
-
-  function onChange(event: VaultChangeEvent): void {
-    const paths = event.paths ?? []
-    for (const [key, entry] of [...members]) {
-      if (key !== `${getVault()}/${entry.target.value}`) continue
-      const previous = entry.target.value
-      followRenames({ paths, renamed: event.renamed }, [entry.target])
-      if (previous !== entry.target.value) {
-        members.delete(key)
-        members.set(`${getVault()}/${entry.target.value}`, entry)
-      }
-      if (
-        paths.length === 0 ||
-        paths.includes(entry.target.value) ||
-        previous !== entry.target.value
-      ) {
-        if (entry.reader.hasRead.value || entry.note.isReading.value)
-          runInBackground(entry.note.refresh(), reportFailure)
-        else entry.reader.retryRead()
-      }
-    }
   }
 
   return {
@@ -205,7 +119,7 @@ function createNoteStore(
     close,
     discard,
     openNote: createPageOpener(open, close),
-    onChange,
+    onChange: (event: VaultChangeEvent) => refreshNotes(members, getVault(), event),
     flush: async () => {
       await Promise.all(
         [...members.values()].filter((entry) => entry.note.hasEdits()).map((entry) => entry.save()),
@@ -231,7 +145,7 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
     keep: (id) => {
       const entry = entries.get(id)
       if (!entry) return
-      if (entry.isMissing.value) runInBackground(entry.note.keep(), reportFailure)
+      if (entry.status.isMissing.value) runInBackground(entry.note.keep(), reportFailure)
       else runInBackground(entry.save(), reportFailure)
     },
     take: (id) => {
@@ -249,7 +163,7 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
         isReadOnly: !entry?.reader.hasRead.value,
       }
     },
-    getErrorMessage: (id) => entries.get(id)?.error.value ?? '',
+    getErrorMessage: (id) => entries.get(id)?.status.error.value ?? '',
   }
 }
 

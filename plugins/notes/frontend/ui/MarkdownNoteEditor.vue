@@ -125,11 +125,7 @@ function onOpen(url: string) {
       <Button v-if="hasRejectedEdit" size="small" @click="onTake">
         {{ t('conflict.restore') }}
       </Button>
-      <Button
-        v-else-if="state && state.canRetry?.value !== false"
-        size="small"
-        @click="onRetry"
-      >
+      <Button v-else-if="state && state.canRetry?.value !== false" size="small" @click="onRetry">
         {{ t('conflict.retry') }}
       </Button>
       <Button v-if="hasUnsavedText && !hasRejectedEdit" size="small" @click="onTake">
