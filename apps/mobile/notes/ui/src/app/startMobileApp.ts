@@ -1,16 +1,10 @@
 import { shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
-import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
-import { reportFailure, runInBackground } from '@numen/ui'
+import type { VaultChangeEvent } from '@numen/plugin-host'
+import { reportFailure } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
-import {
-  createNoteApi,
-  createOpeningPathReader,
-  createPhoneVaultNotes,
-  type NoteApi,
-  type RecentStorage,
-} from '@/entities/note'
+import { type NoteApi, type RecentStorage } from '@/entities/note'
 import {
   createPluginSettingsApi,
   createPluginSettingValues,
@@ -25,7 +19,6 @@ import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
   createVaultApi,
   createVaultWatch,
-  followRenames,
   readOpenVault,
   type Vault,
   type VaultApi,
@@ -34,8 +27,6 @@ import {
 import { createDictationApi, type DictationApi } from '@/features/dictation'
 import type { ChatSettingsApi } from '@/features/agent-chat'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
-import { createNoteCommands } from '@/features/note-create'
-import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import {
@@ -47,25 +38,30 @@ import {
 } from '@/shared/api/clients'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { createFocus } from './createFocus'
+import type { createFocus } from './createFocus'
+import { createPhoneServices } from './createPhoneServices'
 import { createIdentityApis } from './createIdentityApis'
 import { createMobileAgent } from './createMobileAgent'
 import { createSyncServices, type SyncServices } from './createSyncServices'
 import { createSettingsServices } from './createSettingsServices'
-import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
-import { createPluginTabServices } from '@/features/plugin-tab'
-import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
-import { startShippedPlugins } from './plugins/startShippedPlugins'
+import type { PhonePluginHost } from './plugins/createPhonePluginHost'
+import type { createPluginTabServices } from '@/features/plugin-tab'
 
 /** The key of the health item of Numen Compute at its limit; the text of the item names the day the limit ends. */
 const LIMIT_KEY = 'limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
-interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick<ReturnType<typeof createSettingsServices>, 'historyData' | 'onVaultRename'> {
+interface MobileServices
+  extends
+    Pick<SyncServices, 'sync' | 'syncedData'>,
+    Pick<ReturnType<typeof createSettingsServices>, 'historyData' | 'onVaultRename'> {
   readonly wire: { readonly origin: string; readonly token: string }
   readonly close: () => Promise<void>
   readonly notes: NoteApi
-  readonly files: FileApi & { readonly text: FileTextApi; readonly syncStatus: SyncServices['sync'] }
+  readonly files: FileApi & {
+    readonly text: FileTextApi
+    readonly syncStatus: SyncServices['sync']
+  }
   readonly watchVault: WatchVaultChanges
   readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
@@ -98,16 +94,6 @@ interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick
     readonly timer: Timer
     readonly keyboard: Keyboard
     readonly storage: RecentStorage
-  }
-}
-
-function createChangeReporter(
-  phone: PhonePluginHost,
-  focus: ReturnType<typeof createFocus>,
-): (event: VaultChangeEvent) => void {
-  return (event) => {
-    phone.emitVaultChange(event)
-    followRenames(event, [focus.lastPath, focus.plexPath])
   }
 }
 
@@ -152,7 +138,9 @@ function createVaultServices(
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(core.transport)),
   )
-  const vaults = createVaultApi(clients, core.dir, () => pluginSettings.getProviderScope('vault.provider'))
+  const vaults = createVaultApi(clients, core.dir, () =>
+    pluginSettings.getProviderScope('vault.provider'),
+  )
   pluginSettings.watchProvider('vault.provider', () => vaults.synced.clear())
   return { vaults, pluginSettings }
 }
@@ -173,57 +161,32 @@ export async function startMobileApp(): Promise<MobileServices> {
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const agent = createMobileAgent(core, () => openVault.value.id, readLimitLine)
   const themes = await readThemes(transport)
-  const notes = createNoteApi(clients.notes)
-  const focus = createFocus()
-  const pluginFailures = createPluginFailureReporter(focus.showFailure)
-  const tabs = createPluginTabServices(transport, () => openVault.value)
-  const phone = createPhonePluginHost({
-    workspace: createPhoneWorkspace({
-      lastPath: focus.lastPath,
-      readOpeningPath: createOpeningPathReader(notes, focus.lastPath),
-      open: focus.open,
-      select: (path) => {
-        focus.setLastPath(path)
-        focus.plexPath.value = path
-      },
-      showError: pluginFailures.reportMessage,
-    }),
-    commands: createNoteCommands(() => {
-      focus.requested.value = { isNewNote: true }
-    }),
-    notes: createPhoneVaultNotes(clients.notes, notes, clients.search),
-    relations: createRelations(clients.notes, () => Promise.resolve([])),
-    tabs,
-    settings: pluginSettings,
-    wire,
-    onError: (_pluginId, error) => pluginFailures.reportError(error),
-  })
-  const loading = startShippedPlugins(phone, pluginSettings.api)
-  runInBackground(loading, reportFailure)
+  const phoneServices = createPhoneServices({ core, clients, openVault, pluginSettings })
   const settingsServices = createSettingsServices(core, clients, openVault, {
     identity,
     vaults,
     settings: pluginSettings.api,
     storage,
   })
-  const { sync, syncedData, vaultSync } = createSyncServices(core, () => openVault.value.id, storage)
+  const { sync, syncedData, vaultSync } = createSyncServices(
+    core,
+    () => openVault.value.id,
+    storage,
+  )
   return {
     wire,
-    close: async (): Promise<void> => {
-      const loader = await loading.catch(() => undefined)
-      await loader?.close()
-    },
-    notes,
+    close: phoneServices.close,
+    notes: phoneServices.notes,
     files: {
       ...createFileApi(clients, core.chatHistoryService),
       text: createFileTextApi(createFileTextClients(transport)),
       syncStatus: sync,
     },
     watchVault: createVaultWatch(clients.vault),
-    reportVaultChange: createChangeReporter(phone, focus),
-    phone,
-    focus,
-    requestedTab: tabs.requested,
+    reportVaultChange: phoneServices.reportVaultChange,
+    phone: phoneServices.phone,
+    focus: phoneServices.focus,
+    requestedTab: phoneServices.requestedTab,
     identity,
     agent,
     dictation: createDictation(clients, agent, readLimitLine),

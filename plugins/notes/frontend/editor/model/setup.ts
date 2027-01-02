@@ -30,6 +30,7 @@ import {
   rectangularSelection,
 } from '@codemirror/view'
 import { t } from '../../lib/t'
+import { editorLivePreview } from '@numen/plugin-sdk'
 import { follow } from '../lib/extensions/follow'
 import { createPageTooltips } from './pageTooltips'
 import { escapeKeyBinding, restoreTabCapture, tabCapture, tabKeyBinding } from './tabCapture'
@@ -56,6 +57,7 @@ export const previewCompartment = new Compartment()
 export const editableCompartment = new Compartment()
 export const changeCompartment = new Compartment()
 export const extensionsCompartment = new Compartment()
+export const proseCompartment = new Compartment()
 export const wrapCompartment = new Compartment()
 export const lineNumbersCompartment = new Compartment()
 export const tabSizeCompartment = new Compartment()
@@ -68,6 +70,7 @@ export interface Settings {
   readonly describedBy?: string | undefined
   readonly change?: EditorChange | null | undefined
   readonly extensions?: Extension | undefined
+  readonly prose?: Extension | undefined
   readonly softWrap?: boolean | undefined
   readonly lineNumbers?: boolean | undefined
   readonly tabSize?: number | undefined
@@ -77,7 +80,7 @@ export interface Settings {
 const links: Extension = [follow, reading]
 
 export const createPreviewExtension = (isOn: boolean): Extension =>
-  isOn ? [wholeLines, live, links] : [sourceWikilinks]
+  isOn ? [wholeLines, live, links] : [editorLivePreview.of(false), sourceWikilinks]
 
 export const showChange = (change: EditorChange | null): Extension => pendingChange.of(change)
 
@@ -205,7 +208,7 @@ export const setup = (settings: Settings = {}): Extension => [
   tabCapture,
   restoreTabCapture,
   keymap.of([saveKeyBinding, escapeKeyBinding, ...defaultKeymap, ...historyKeymap, tabKeyBinding]),
-  createProseExtension(),
+  proseCompartment.of(settings.prose ?? createProseExtension()),
   syntaxHighlighting(highlighting),
   theme,
   placeholder(settings.placeholder ?? ''),

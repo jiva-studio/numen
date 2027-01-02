@@ -70,12 +70,17 @@ const readSetting = (served: ServedSetting): DeclaredSetting => ({
   value: readJson(served.valueJson),
 })
 
-const readPlugin = (served: ServedPlugin): DeclaringPlugin => ({
-  id: served.id,
-  name: served.name,
-  capabilities: served.capabilities,
-  settings: served.settings.map(readSetting),
-})
+function readPlugin(served: ServedPlugin, values: SettingValue | undefined): DeclaringPlugin {
+  const settings = served.settings.map(readSetting)
+  const stored = values && typeof values === 'object' ? Reflect.get(values, served.id) : undefined
+  const saved = stored && typeof stored === 'object' ? Reflect.get(stored, 'enabled') : undefined
+  const declared = settings.find((setting) => setting.key === 'enabled')
+  const value = typeof saved === 'boolean' ? saved : declared?.value
+  const enabled = typeof value === 'boolean' ? value : !served.isOffByDefault
+  if (declared) settings[settings.indexOf(declared)] = { ...declared, value: enabled }
+  else settings.push({ key: 'enabled', type: 'boolean', title: served.name, value: enabled })
+  return { id: served.id, name: served.name, capabilities: served.capabilities, settings }
+}
 
 function getPath(name: string): string[] {
   const cut = name.lastIndexOf('/')
@@ -83,7 +88,9 @@ function getPath(name: string): string[] {
   return owner === APP ? [owner, ...key.split('.')] : [owner, key]
 }
 
-export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings'>): PluginSettingsApi {
+export function createPluginSettingsApi(
+  clients: Pick<SettingsClients, 'settings'>,
+): PluginSettingsApi {
   // The core reports its tasks and failures before the settings are read, and also when they cannot be.
   setTexts([])
 
@@ -106,7 +113,8 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
           answer.app.length > 0
             ? [{ id: APP, name: '', settings: answer.app.map(readSetting) }]
             : []
-        return asValue([...answer.plugins.map(readPlugin), ...app])
+        const values = readJson(answer.settingsJson)
+        return asValue([...answer.plugins.map((plugin) => readPlugin(plugin, values)), ...app])
       } catch (error) {
         return asFailure(formatError(error))
       }

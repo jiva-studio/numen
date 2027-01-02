@@ -1,0 +1,58 @@
+import { EditorView } from '@codemirror/view'
+
+export const theme = EditorView.baseTheme({
+  '.cm-table': {
+    '--editor-head-bg': 'var(--numen-table-head-bg)',
+    '--editor-cell-padding': '0.25rem 0.5rem',
+    '--editor-grow': '1rem',
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) var(--editor-grow)',
+    gridTemplateRows: 'auto var(--editor-grow)',
+    gap: '0.125rem',
+    padding: 'var(--editor-block-gap) var(--editor-block-gutter, 0)',
+  },
+  '.cm-table table': {
+    gridColumn: '1',
+    gridRow: '1',
+    borderCollapse: 'collapse',
+    width: '100%',
+    fontSize: '1em',
+    overflowWrap: 'anywhere',
+  },
+  '.cm-add-column, .cm-add-row': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: '1px solid transparent',
+    borderRadius: 'var(--numen-radius)',
+    background: 'transparent',
+    color: 'var(--editor-marker)',
+    cursor: 'pointer',
+    font: 'inherit',
+    lineHeight: '1',
+    opacity: '0',
+    padding: '0',
+    transition: 'opacity var(--numen-motion-hover) var(--numen-easing)',
+  },
+  '.cm-add-column': { gridColumn: '2', gridRow: '1' },
+  '.cm-add-row': { gridColumn: '1', gridRow: '2' },
+  '.cm-table:hover .cm-add-column, .cm-table:hover .cm-add-row': { opacity: '1' },
+  '@media (hover: none), (pointer: coarse)': {
+    '.cm-table': { '--editor-grow': '2rem' },
+    '.cm-add-column, .cm-add-row': { opacity: '1' },
+  },
+  '.cm-add-column:hover, .cm-add-row:hover': {
+    borderColor: 'var(--numen-rule)',
+    color: 'var(--numen-ink)',
+  },
+  '.cm-table th, .cm-table td': {
+    border: '1px solid var(--numen-rule)',
+    boxSizing: 'content-box',
+    height: '1lh',
+    padding: 'var(--editor-cell-padding)',
+    textAlign: 'start',
+    verticalAlign: 'top',
+  },
+  '.cm-table th': { backgroundColor: 'var(--editor-head-bg)', fontWeight: '600' },
+  '.cm-table .cm-cell:focus': { outline: 'none' },
+})

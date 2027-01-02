@@ -1,5 +1,5 @@
 /**
- * The start of the plugins of a window: only those of the window slots start with it. Every other
+ * The plugins of the window slots and editor extensions start with the window. Every other
  * plugin starts when something it contributes is used.
  */
 import type { PluginModule } from '../module'
@@ -43,7 +43,7 @@ const readPlugin = (deps: StartLoaderDeps, id: string): Promise<Loaded> => {
 }
 
 /**
- * Follows the setting of every plugin and starts the enabled plugins of the window slots
+ * Follows the setting of every plugin and starts the enabled interface plugins
  * (`startInterfacePlugins`). The promise settles when each of them has been activated or has failed.
  */
 export async function startLoader(deps: StartLoaderDeps, activate: Activate): Promise<void> {

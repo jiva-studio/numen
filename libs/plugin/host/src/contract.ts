@@ -70,6 +70,7 @@ export type {
   TextLink,
   TextRange,
   VaultChangeEvent,
+  VaultAttachments,
   VaultFiles,
   VaultNotes,
   VaultRelations,

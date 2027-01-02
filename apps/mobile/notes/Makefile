@@ -66,6 +66,12 @@ check_libc: libc
 page:
 	cd ../../../plugins/views-plex-graph && npm run build
 	cd ../../../plugins/notes && npm run build
+	cd ../../../plugins/editor-tables && npm run build
+	cd ../../../plugins/editor-images && npm run build
+	cd ../../../plugins/editor-mermaid && npm run build
+	cd ../../../plugins/editor-math && npm run build
+	cd ../../../plugins/editor-callouts && npm run build
+	cd ../../../plugins/editor-embeds && npm run build
 	cd ../../../plugins/tools-taxonomy && npm run build
 	cd ../../../plugins/tools-history && npm run build
 	cd ui && npm run build

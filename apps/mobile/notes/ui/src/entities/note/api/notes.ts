@@ -2,12 +2,7 @@ import type { Ref } from 'vue'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCodeClause } from '@/shared/api/errors'
 import { t } from '@/shared/lib/t'
-import {
-  NOTE_ERROR_CODE,
-  NOTE_ROLE,
-  resolveTextLinks,
-  type NoteRoleCode,
-} from '@numen/core-client'
+import { NOTE_ERROR_CODE, NOTE_ROLE, resolveTextLinks, type NoteRoleCode } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
 
@@ -59,9 +54,9 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
       if (answer.error) return mapNoteError(answer.error)
       return { ok: true, value: mapStamp(answer.fileStat) }
     },
-    async findNotePaths(addresses) {
+    async findNotePaths(addresses, from) {
       const text = addresses.map((address) => `[[${address}]]`).join('\n')
-      const links = await resolveTextLinks(notes, { text })
+      const links = await resolveTextLinks(notes, { text, from })
       return new Map(
         links.filter(({ path }) => path !== '').map(({ raw, path }) => [raw.slice(2, -2), path]),
       )
@@ -85,3 +80,7 @@ export const createOpeningPathReader =
     if (focus && path && !focus.value) focus.value = path
     return path
   }
+
+export const createNoteResolver =
+  (notes: Pick<NoteApi, 'findNotePaths'>) => async (from: string, name: string) =>
+    (await notes.findNotePaths([name], from)).get(name) ?? ''

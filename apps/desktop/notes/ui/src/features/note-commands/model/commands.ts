@@ -128,7 +128,7 @@ const removeFiles = async (
       errors.push(getErrorWords(answer.error))
       continue
     }
-    if (tab.tabId) deps.notes.close(tab.tabId)
+    if (tab.tabId) deps.notes.close(tab.tabId, path)
     dangling.push(...answer.value.dangling)
     if (opening) await deps.navigator.leave(path, opening)
   }

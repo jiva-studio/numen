@@ -2,7 +2,10 @@ package vault
 
 import (
 	"context"
+	"errors"
 	"path"
+	"strconv"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -34,6 +37,16 @@ func (u Import) Execute(
 	into string,
 	handles []string,
 ) (vaultdomain.ImportResult, error) {
+	return u.execute(ctx, v, into, handles, false)
+}
+
+func (u Import) execute(
+	ctx context.Context,
+	v domain.Vault,
+	into string,
+	handles []string,
+	useUniqueNames bool,
+) (vaultdomain.ImportResult, error) {
 	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return vaultdomain.ImportResult{}, err
 	}
@@ -52,11 +65,31 @@ func (u Import) Execute(
 			return result, err
 		}
 		name := u.files.GetName(handle)
-		if err := u.importEntry(ctx, writer, v, handle, path.Join(into, name), &result); err != nil {
+		dst := path.Join(into, name)
+		err := u.importEntry(ctx, writer, v, handle, dst, &result)
+		if useUniqueNames && errors.Is(err, vaultdomain.ErrAlreadyExists) {
+			err = u.importWithUniqueName(ctx, writer, v, handle, dst, &result)
+		}
+		if err != nil {
 			result.Errors = append(result.Errors, vaultdomain.ImportFailure{Name: name, Why: err})
 		}
 	}
 	return result, nil
+}
+
+func (u Import) importWithUniqueName(
+	ctx context.Context, writer vaultport.FolderWriter, v domain.Vault,
+	handle, dst string, result *vaultdomain.ImportResult,
+) error {
+	ext := path.Ext(dst)
+	stem := strings.TrimSuffix(dst, ext)
+	for n := 2; ; n++ {
+		name := stem + "-" + strconv.Itoa(n) + ext
+		err := u.importEntry(ctx, writer, v, handle, name, result)
+		if !errors.Is(err, vaultdomain.ErrAlreadyExists) {
+			return err
+		}
+	}
 }
 
 func (u Import) importEntry(

@@ -1,0 +1,4 @@
+{
+  "plugin.description": "Display formulas in notes with KaTeX",
+  "plugin.feature": "Math"
+}

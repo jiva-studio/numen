@@ -31,7 +31,7 @@ export type {
   HostServices,
 } from './context'
 export type { JsonValue, JsonObject } from './json'
-export type { WikilinkChoice, EditorHandle, NoteTabState } from './noteTab'
+export type { WikilinkChoice, EditorHandle, NoteTabState, NoteText } from './noteTab'
 export { definePlugin } from './plugin'
 export { getFileName, getFileStem, getRenamedPath, isNotePath, NOTE_TYPE } from './workspace'
 export type {
@@ -64,6 +64,7 @@ export type {
   WorkspaceIcons,
   WorkspaceHost,
   VaultEntry,
+  VaultAttachments,
   VaultFiles,
   FileText,
   FileFailure,
@@ -204,8 +205,11 @@ export type {
   WindowHost,
 } from './window'
 export type { DroppedData, DropRegistration, DropHost, DropRegistry } from './drops'
-export { editorNotePath } from './editorExtensions'
+export { editorLivePreview, editorNotePath } from './editorExtensions'
 export type {
+  EditorRenderInput,
+  EditorRenderer,
+  EditorWidget,
   EditorExtensionRegistration,
   EditorExtensionEntry,
   EditorExtensionHost,

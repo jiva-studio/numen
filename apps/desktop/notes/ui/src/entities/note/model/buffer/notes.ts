@@ -1,5 +1,5 @@
 /**
- * The notes the window has open, by the id of the tab each is open in.
+ * Tabs and mounted views of the same path share the text and its writes.
  */
 import { shallowReactive, shallowRef, type ShallowRef } from 'vue'
 import type { OpenBuffer } from '@numen/plugin-host'
@@ -13,6 +13,8 @@ import { t } from '@/shared/lib/t'
 interface StoredNote {
   readonly buffer: OpenBuffer
   readonly body: ShallowRef<string>
+  readonly ids: Set<string>
+  closing?: string
 }
 
 type StoredNotes = Map<string, StoredNote>
@@ -24,18 +26,50 @@ function createNoteOpening(
 ) {
   const open = (id: string, path: string = id): void => {
     if (notes.has(id)) return
+    for (const note of notes.values()) {
+      if (note.buffer.state.value.path !== path) continue
+      note.ids.add(id)
+      notes.set(id, note)
+      return
+    }
     const body = shallowRef('')
+    const ids = new Set([id])
     const buffer = buffers.open({
       path,
       editor: createNoteEditor(api, body),
-      getName: () => id,
-      onClosed: () => notes.delete(id),
+      getName: () => ids.values().next().value ?? path,
+      onClosed: () => {
+        const latest = buffer.state.value.path
+        for (const member of ids) notes.delete(member)
+        for (const member of ids) {
+          if (note.closing && member !== note.closing) open(member, latest)
+        }
+      },
     })
-    notes.set(id, { buffer, body })
+    const note: StoredNote = { buffer, body, ids }
+    notes.set(id, note)
+  }
+
+  const release = (id: string): StoredNote | undefined => {
+    const note = notes.get(id)
+    if (!note) return undefined
+    if (note.ids.size === 1) return note
+    note.ids.delete(id)
+    notes.delete(id)
+    return undefined
   }
 
   /** Closes a note without writing it, when its file was moved to the trash. */
-  const discard = (id: string): void => notes.get(id)?.buffer.discard()
+  const discard = (id: string): void => release(id)?.buffer.discard()
+
+  async function close(id: string): Promise<boolean> {
+    const note = release(id)
+    if (!note) return true
+    note.closing = id
+    const closed = await note.buffer.close()
+    if (!closed) delete note.closing
+    return closed
+  }
 
   return {
     open,
@@ -44,7 +78,7 @@ function createNoteOpening(
       discard(id)
       open(id, path)
     },
-    close: (id: string): Promise<boolean> => notes.get(id)?.buffer.close() ?? Promise.resolve(true),
+    close,
     discard,
   }
 }

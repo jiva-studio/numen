@@ -1,7 +1,7 @@
 /**
  * Loads plugin frontends: each module is fetched from the window, activated with a context
  * created by the host, and deactivated according to its `enabled` setting. The plugins of the window
- * slots start with the window; every other plugin starts on the first use of what it contributes.
+ * slots and editor extensions start with the window. Other plugins start on first use.
  * Callers that start a plugin while its start goes on join that start, and the plugin counts as
  * starting until the last of them ends.
  */
@@ -10,7 +10,7 @@ import type { Manifest } from '@numen/core-client'
 import type { LoaderHost } from './host'
 import type { PluginStyles } from './styles'
 import {
-  isWindowSlotManifest,
+  isInterfaceManifest,
   readPluginManifest,
   resolveModule,
   type PluginModule,
@@ -201,7 +201,7 @@ function createActivation(deps: PluginLoaderDeps, state: LoaderState, lifetime: 
       readManifest,
       isInterface: async (id: string): Promise<boolean> => {
         const manifest = await readManifest(id)
-        return manifest !== undefined && isWindowSlotManifest(manifest)
+        return manifest !== undefined && isInterfaceManifest(manifest)
       },
       activatePlugin,
       startPlugin: (id: string): Promise<boolean> => startRuns.startOnce(id, () => activatePlugin(id)),

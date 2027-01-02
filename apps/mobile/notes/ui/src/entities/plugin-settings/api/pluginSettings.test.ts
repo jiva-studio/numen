@@ -59,6 +59,67 @@ function createSettingsCore() {
 afterEach(() => setLanguage('en'))
 
 describe('createPluginSettingsApi', () => {
+  it.each(['', '{}'])('uses the editor defaults when settingsJson is %j', async (settingsJson) => {
+    const transport = createCoreTransport({
+      settingsService: {
+        getSettings: () => ({
+          version: 1n,
+          settingsJson,
+          plugins: [
+            { id: 'md.numen.editor.embeds', name: 'Embedded notes' },
+            { id: 'md.numen.editor.tables', name: 'Tables', isOffByDefault: true },
+          ],
+        }),
+      },
+    })
+    const api = createPluginSettingsApi({ settings: createSettingsRpc(transport) })
+    const result = await api.read()
+    expect(result.ok && result.value.map((plugin) => plugin.settings)).toMatchObject([
+      [{ key: 'enabled', title: 'Embedded notes', type: 'boolean', value: true }],
+      [{ key: 'enabled', title: 'Tables', type: 'boolean', value: false }],
+    ])
+  })
+
+  it('keeps one switch when the host also declares enabled as a setting', async () => {
+    const transport = createCoreTransport({
+      settingsService: {
+        getSettings: () => ({
+          version: 1n,
+          settingsJson: JSON.stringify({ [SYNC]: { enabled: false } }),
+          plugins: [
+            {
+              id: SYNC,
+              name: 'Survey',
+              settings: [{ key: 'enabled', title: 'Survey', type: 'boolean', valueJson: 'true' }],
+            },
+          ],
+        }),
+      },
+    })
+    const api = createPluginSettingsApi({ settings: createSettingsRpc(transport) })
+    const result = await api.read()
+    expect(result.ok && result.value[0]?.settings).toMatchObject([
+      { key: 'enabled', title: 'Survey', value: false },
+    ])
+  })
+
+  it('reads a disabled editor plugin from the host settings after a restart', async () => {
+    const transport = createCoreTransport({
+      settingsService: {
+        getSettings: () => ({
+          version: 1n,
+          settingsJson: JSON.stringify({ [SYNC]: { enabled: false } }),
+          plugins: [{ id: SYNC, name: 'Survey' }],
+        }),
+      },
+    })
+    const api = createPluginSettingsApi({ settings: createSettingsRpc(transport) })
+    const result = await api.read()
+    expect(result.ok && result.value[0]?.settings).toMatchObject([
+      { key: 'enabled', type: 'boolean', value: false },
+    ])
+  })
+
   it('gives a failure the core reports for a plugin in the current language', async () => {
     const core = createSettingsCore()
     await core.api.read()

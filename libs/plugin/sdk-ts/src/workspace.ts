@@ -262,6 +262,14 @@ export interface FileText {
 // attempt, so nothing was written.
 export type FileFailure = ErrorCode | 'changed'
 
+// VaultAttachments is the file access for attachments in an open vault.
+export interface VaultAttachments extends Pick<VaultFiles, 'list' | 'watchDownloads'> {
+  // The bytes of a file at a path relative to the root of the vault.
+  readBytes(path: string): Promise<Result<Uint8Array, FileFailure>>
+  // Creates a file and returns its vault path. A path already in use fails with alreadyExists.
+  createBytes(path: string, content: Uint8Array): Promise<Result<string, FileFailure>>
+}
+
 // VaultFiles is what a plugin lists of the folders of the vault, and makes and moves in them.
 export interface VaultFiles {
   list(folder: string): Promise<readonly VaultEntry[]>

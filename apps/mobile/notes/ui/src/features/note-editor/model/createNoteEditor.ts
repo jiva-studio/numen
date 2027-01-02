@@ -1,4 +1,4 @@
-import type { MaybeRef } from 'vue'
+import { toValue, type MaybeRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import { asFailure, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -9,7 +9,7 @@ import { t } from '@/shared/lib/t'
 import { createPauseSaver } from './createPauseSaver'
 
 export interface NoteEditorOptions {
-  readonly notes: Pick<NoteApi, 'readNote' | 'writeNote'>
+  readonly notes: Pick<NoteApi, 'readNote' | 'writeNote' | 'openNote'>
   readonly path: MaybeRef<string>
   readonly timer: Timer
   readonly onRead?: (prose: string) => void
@@ -24,7 +24,8 @@ export interface NoteEditorOptions {
  * an error of that write is not reported, and the edits stay for the next one. After `stop` no such write starts.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
-  const note = createOpenNote(options.notes, options.path)
+  const session = options.notes.openNote?.(toValue(options.path))
+  const note = session ?? createOpenNote(options.notes, options.path)
   const { prose, isReading } = note
   const reportFailed = createFailureReporter(options.onFailure)
 
@@ -37,7 +38,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
   }
 
   async function readNote(): Promise<void> {
-    const answer = await runCall(note.read)
+    const answer = await runCall(() => note.read())
     if (answer.ok) {
       options.onRead?.(prose.value)
       return
@@ -47,7 +48,10 @@ export function createNoteEditor(options: NoteEditorOptions) {
   }
 
   const pauseSaver = createPauseSaver(options.timer, () =>
-    runInBackground(runCall(note.keepExisting), reportFailure),
+    runInBackground(
+      runCall(() => note.keepExisting()),
+      reportFailure,
+    ),
   )
 
   async function refreshNote(): Promise<void> {
@@ -57,7 +61,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
 
   async function writeNote(): Promise<void> {
     pauseSaver.clear()
-    const answer = await runCall(note.keep)
+    const answer = await runCall(() => note.keep())
     if (!answer.ok) {
       reportFailed(t('note.notSaved'), answer.error)
       return
@@ -68,7 +72,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
   /** Writes the edits and leaves the sheet open; resolves to false once the error of a failed write is reported. */
   async function saveEdits(): Promise<boolean> {
     pauseSaver.clear()
-    const answer = await runCall(note.keepEdits)
+    const answer = await runCall(() => note.keepEdits())
     if (!answer.ok) reportFailed(t('note.notSaved'), answer.error)
     return answer.ok
   }
@@ -86,7 +90,10 @@ export function createNoteEditor(options: NoteEditorOptions) {
     refresh: () => runInBackground(refreshNote(), reportFailure),
     saveEdits,
     save: () => runInBackground(writeNote(), reportFailure),
-    stop: pauseSaver.stop,
+    stop: () => {
+      pauseSaver.stop()
+      session?.release()
+    },
   }
 }
 

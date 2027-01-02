@@ -39,6 +39,12 @@ import (
 	agentsservice "github.com/jiva-studio/numen/plugins/agents-numen/backend/service"
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
+	editorcallouts "github.com/jiva-studio/numen/plugins/editor-callouts"
+	editorembeds "github.com/jiva-studio/numen/plugins/editor-embeds"
+	editorimages "github.com/jiva-studio/numen/plugins/editor-images"
+	editormath "github.com/jiva-studio/numen/plugins/editor-math"
+	editormermaid "github.com/jiva-studio/numen/plugins/editor-mermaid"
+	editortables "github.com/jiva-studio/numen/plugins/editor-tables"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	enginesspeech "github.com/jiva-studio/numen/plugins/engines-speech"
 	speechservice "github.com/jiva-studio/numen/plugins/engines-speech/backend/service"
@@ -277,6 +283,12 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(enginesspeech.Manifest, serveSpeechPlugin, enginesspeech.Files),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, plexgraph.Files),
 				registrar.RegisterBuiltIn(notes.Manifest, nil, notes.Files),
+				registrar.RegisterBuiltIn(editortables.Manifest, nil, editortables.Files),
+				registrar.RegisterBuiltIn(editorimages.Manifest, nil, editorimages.Files),
+				registrar.RegisterBuiltIn(editormermaid.Manifest, nil, editormermaid.Files),
+				registrar.RegisterBuiltIn(editormath.Manifest, nil, editormath.Files),
+				registrar.RegisterBuiltIn(editorcallouts.Manifest, nil, editorcallouts.Files),
+				registrar.RegisterBuiltIn(editorembeds.Manifest, nil, editorembeds.Files),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, taxonomy.Files),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, embeddings.Files),
@@ -577,14 +589,4 @@ func allowOrigin(origin string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func readPhonePlugins() (phonePlugins, error) {
-	syncID, syncErr := readPluginID(numensync.Manifest)
-	agentID, agentErr := readPluginID(agentsnumen.Manifest)
-	plexID, plexErr := readPluginID(plexgraph.Manifest)
-	searchID, searchErr := readPluginID(embeddings.Manifest)
-	historyID, historyErr := readPluginID(chathistory.Manifest)
-	return phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID, history: historyID},
-		errors.Join(syncErr, agentErr, plexErr, searchErr, historyErr)
 }

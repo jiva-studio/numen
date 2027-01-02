@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, shallowReactive, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { EditorView } from '@codemirror/view'
+import { editorLivePreview } from '@numen/plugin-sdk'
 import { previewCompartment } from './setup'
 import { useEditor, type EditorProps } from './editor'
 
@@ -139,7 +140,7 @@ describe('useEditor reactive reconfiguration', () => {
     props.hasLineNumbers = undefined
     await nextTick()
 
-    expect(previewCompartment.get(view!.state)).toHaveLength(1)
+    expect(view!.state.facet(editorLivePreview)).toBe(false)
     expect(view!.dom.getAttribute('data-ext')).toBeNull()
     expect(view!.contentDOM.classList.contains('cm-lineWrapping')).toBe(true)
     expect(view!.dom.querySelector('.cm-lineNumbers')).toBeNull()

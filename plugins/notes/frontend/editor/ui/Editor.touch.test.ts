@@ -158,7 +158,7 @@ describe('a tap on a link in a text that is only read', () => {
 })
 
 describe('a copy from a text that is only read', () => {
-  const DOC = 'up\n\n| Day | Low |\n| --- | --- |\n| Monday | 06:12 |\n\nend'
+  const DOC = 'up\n\nend'
 
   const copyFrom = (view: EditorView, end: Node | null | undefined): Event => {
     const line = view.dom.querySelector('.cm-line')
@@ -172,14 +172,6 @@ describe('a copy from a text that is only read', () => {
     line.dispatchEvent(event)
     return event
   }
-
-  it('is left to the browser where the selection ends inside a table', () => {
-    const { view } = mountEditor(DOC, true)
-
-    const copy = copyFrom(view, view.dom.querySelector('.cm-table td'))
-
-    expect(copy.defaultPrevented).toBe(false)
-  })
 
   it('is the Markdown of the note elsewhere', () => {
     const { view } = mountEditor(DOC, true)

@@ -6,7 +6,7 @@ import { EditorView } from '@codemirror/view'
 import { GFM } from '@lezer/markdown'
 import { live } from './live'
 import { blockMarks, getMarks } from './marks'
-import { Bullet, Picture, Rule } from './widgets'
+import { Bullet, Rule } from './widgets'
 import { createState } from '../../fixtures/state'
 
 interface Drawn {
@@ -187,36 +187,6 @@ describe('blocks', () => {
   })
 })
 
-describe('a picture', () => {
-  it('is drawn where its address was written', () => {
-    const widget = widgets('![a](p.png)')[0]
-    expect(widget).toBeInstanceOf(Picture)
-    expect((widget as Picture).address).toBe('p.png')
-  })
-
-  it('is written out again under the caret', () => {
-    expect(widgets('![a](p.png)', 3)).toHaveLength(0)
-  })
-})
-
-describe('a table', () => {
-  const TABLE = '| a | b |\n|---|---|\n| c | d |\n'
-
-  it('is drawn as a table', () => {
-    expect(widgets(TABLE)).toHaveLength(1)
-  })
-
-  it('takes whole lines', () => {
-    const [deco] = getDrawnDecorations(TABLE).filter((it) => it.spec.widget)
-    expect(deco?.from).toBe(0)
-    expect(deco?.to).toBe(TABLE.trimEnd().length)
-  })
-
-  it('is shown as it is written where the caret remains in it', () => {
-    expect(widgets(TABLE, 3)).toHaveLength(0)
-  })
-})
-
 describe('the text itself', () => {
   it('is never changed by any of this', () => {
     const doc = '# a\n\n**b**\n\n| d | e |\n|---|---|\n| f | g |\n'
@@ -270,30 +240,17 @@ describe('what stays as written', () => {
     expect(getDrawnDecorations('plain words')).toEqual([])
   })
 
-  it('is the words of a picture, and what is inside them, under the caret', () => {
-    expect(classes('![a **b**](p.png)', 4)).toContain('cm-strong')
-  })
-
-  it('is the address of a picture, which has its own drawing', () => {
-    expect(getDrawnDecorations('![a](p.png)')).toHaveLength(1)
+  it('keeps the image source when no renderer is registered', () => {
+    expect(getDrawnDecorations('![a](p.png)')).toEqual([])
+    expect(getDrawnDecorations('![[A]]')).toEqual([])
   })
 })
 
 describe('whole lines', () => {
-  const TABLE = '| a | **b** |\n|---|---|\n| c | d |\n'
-
   it('are drawn as blocks', () => {
     const blocks = getDrawnDecorations('a\n\n---\n\nb\n').filter((deco) => deco.spec.widget)
     expect(blocks).toHaveLength(1)
     expect((blocks[0]?.spec as { block?: boolean }).block).toBe(true)
-  })
-
-  it('leave the words inside a table as written when it is drawn as a table', () => {
-    expect(classes(TABLE)).not.toContain('cm-strong')
-  })
-
-  it('give the words inside a table their marks where the caret remains in it', () => {
-    expect(classes(TABLE, 3)).toContain('cm-strong')
   })
 })
 

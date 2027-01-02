@@ -21,6 +21,22 @@
       "blocks": ["theme", "language", "tabTransition"]
     },
     {
+      "id": "editor",
+      "title": "settings.sections.editor.title",
+      "groups": [
+        {
+          "settings": [
+            { "setting": "md.numen.editor.tables/enabled" },
+            { "setting": "md.numen.editor.images/enabled" },
+            { "setting": "md.numen.editor.mermaid/enabled" },
+            { "setting": "md.numen.editor.math/enabled" },
+            { "setting": "md.numen.editor.callouts/enabled" },
+            { "setting": "md.numen.editor.embeds/enabled" }
+          ]
+        }
+      ]
+    },
+    {
       "id": "plex",
       "title": "settings.sections.plex.title",
       "groups": [

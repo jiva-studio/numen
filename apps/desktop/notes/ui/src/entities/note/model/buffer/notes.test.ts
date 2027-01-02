@@ -22,6 +22,26 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('opening a note', () => {
+  it('shares pending text between a tab and two views of the same note', async () => {
+    const { core, files, wrote } = createNoteFiles()
+    files.set('Heat.md', 'one')
+    const notes = openNotes(core)
+    notes.open('tab', 'Heat.md')
+    await settle()
+    notes.setBody('tab', 'two')
+    notes.open('first', 'Heat.md')
+    notes.open('second', 'Heat.md')
+    expect(notes.getOpenNote('second').body).toBe('two')
+    notes.setBody('first', 'three')
+    await notes.close('first')
+    expect(notes.getOpenNote('tab').body).toBe('three')
+    expect(notes.getOpenNote('second').body).toBe('three')
+    await notes.close('tab')
+    await notes.close('second')
+    expect(wrote).toEqual([{ path: 'Heat.md', body: 'three' }])
+    expect(notes.getOpenIds()).toEqual([])
+  })
+
   it('reads it, and shows what was returned', async () => {
     const { core, files } = createNoteFiles()
     files.set('Heat.md', 'entropy grows')

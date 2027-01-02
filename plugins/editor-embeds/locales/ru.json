@@ -1,0 +1,7 @@
+{
+  "plugin.description": "Чтение и редактирование вложенных заметок и разделов",
+  "plugin.feature": "Вложенные заметки",
+  "embed.missing": "Заметка не найдена",
+  "embed.sectionMissing": "Раздел не найден",
+  "embed.cycle": "Циклическая ссылка"
+}

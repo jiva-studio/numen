@@ -16,6 +16,7 @@ export function createEditorExtensionRegistry(
 ): EditorExtensionRegistry {
   const held: EditorExtensionEntry[] = []
   const failed = new Set<string>()
+  const reported = new WeakSet<EditorExtensionEntry>()
   const emitter = createEmitter<readonly EditorExtensionEntry[]>()
 
   const get = (): readonly EditorExtensionEntry[] =>
@@ -32,7 +33,7 @@ export function createEditorExtensionRegistry(
           `Plugin "${pluginId}" registers the editor extension "${registration.id}" twice`,
         )
       }
-      const entry = { pluginId, id: registration.id, extension: registration.extension }
+      const entry = { ...registration, pluginId }
       held.push(entry)
       try {
         notify()
@@ -51,6 +52,11 @@ export function createEditorExtensionRegistry(
     },
     onChange: (handler) => {
       return { dispose: emitter.subscribe(handler) }
+    },
+    reportConflict: (entry, error) => {
+      if (!held.includes(entry) || reported.has(entry)) return
+      reported.add(entry)
+      deps.reportError?.(entry.pluginId, error)
     },
     fail: (entry, error) => {
       if (!held.includes(entry)) return

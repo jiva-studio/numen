@@ -5,18 +5,6 @@
  * whole vocabulary and a change that breaks one of them is visible.
  */
 
-/** A picture that needs nothing from the network. */
-const PICTURE =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80">' +
-      '<rect width="240" height="80" rx="8" fill="#3f6ca8"/>' +
-      '<circle cx="60" cy="40" r="18" fill="#fbfbfa"/>' +
-      '<circle cx="180" cy="40" r="10" fill="#6fbd93"/>' +
-      '<line x1="78" y1="40" x2="170" y2="40" stroke="#fbfbfa" stroke-width="2"/>' +
-      '</svg>',
-  )
-
 export const MARKED_UP = `# Entropy
 
 Some of this is **strong**, some *slanted*, some ~~struck out~~, and some is
@@ -40,14 +28,6 @@ Some of this is **strong**, some *slanted*, some ~~struck out~~, and some is
 
 ---
 
-### A table
-
-| Word | Kind | Written |
-|:-----|:----:|--------:|
-| Entropy | parent | 1865 |
-| Temperature | child | 1848 |
-| Heat | jump | 1798 |
-
 ### Code
 
 \`\`\`go
@@ -62,13 +42,4 @@ func main() {
 def neighbours(thing):
     return [link.to for link in thing.links]
 \`\`\`
-
-![a picture](${PICTURE})
-`
-
-/** A table on its own, for typing into. */
-export const TABLE = `| Word | Kind | Written |
-|:-----|:----:|--------:|
-| Entropy | parent | 1865 |
-| Temperature | child | 1848 |
 `

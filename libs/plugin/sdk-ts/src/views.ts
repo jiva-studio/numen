@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import type { NoteTabState } from './noteTab'
+import type { NoteTabState, NoteText } from './noteTab'
 import type { Disposable } from './types'
 
 // ViewRegistration declares a view another plugin mounts by its capability, without knowing which
@@ -44,6 +44,7 @@ export const NOTE_EDITOR = 'note-editor'
 // NoteEditorContext is what a plugin or a window passes the note editor view it mounts.
 export interface NoteEditorContext {
   readonly path: string
+  readonly createNoteView?: (note: NoteText) => NoteText
 }
 
 // NoteEditorViewProps is what the host passes the view of NOTE_EDITOR: the context of the mount, and

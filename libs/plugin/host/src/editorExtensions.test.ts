@@ -5,6 +5,20 @@ import { createEditorExtensionRegistry } from './editorExtensions'
 const extension = [] as const
 
 describe('createEditorExtensionRegistry', () => {
+  it('reports a syntax conflict once and keeps the registration available', () => {
+    const reportError = vi.fn()
+    const registry = createEditorExtensionRegistry({ reportError })
+    const first = registry.registerEditorExtension('md.a', { id: 'one', extension })
+    registry.registerEditorExtension('md.b', { id: 'two', extension })
+    const entry = registry.get()[1]!
+    const error = new Error('Conflicting rule')
+    registry.reportConflict?.(entry, error)
+    registry.reportConflict?.(entry, error)
+    first.dispose()
+    expect(registry.get()).toEqual([entry])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith('md.b', error)
+  })
+
   it('lists the registered extensions in the order they were registered', () => {
     const registry = createEditorExtensionRegistry()
     registry.registerEditorExtension('md.a', { id: 'one', extension })

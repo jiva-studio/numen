@@ -74,8 +74,10 @@ async function startTwoPlugins() {
       showError: (text) => errors.push(text),
     }),
     commands: createNoteCommands(() => undefined),
-    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
-    relations: createRelations(clients.notes, async () => []),
+    vault: {
+      notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
+      relations: createRelations(clients.notes, async () => []),
+    },
     tabs: createPluginTabServices(createCoreTransport({}), () => ({
       id: 'garden',
       name: 'Garden',

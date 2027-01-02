@@ -45,7 +45,7 @@ func (h *Texts) ReadTextFile(
 	}
 	read, err := h.read.Execute(ctx, showing, r.Msg.GetPath())
 	if err != nil {
-		reason, ok := getTextErrorCode(err)
+		reason, ok := getFileErrorCode(err)
 		if !ok {
 			return nil, rpcerror.NewInternalError(err)
 		}
@@ -78,14 +78,14 @@ func (h *Texts) WriteTextFile(
 			FileStat: convertFileStatToWire(written.FileStat), IsIndexOutdated: written.IndexOutdated,
 		}), nil
 	}
-	reason, ok := getTextErrorCode(err)
+	reason, ok := getFileErrorCode(err)
 	if !ok {
 		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteTextFileResponse{Error: reason}), nil
 }
 
-func getTextErrorCode(err error) (v1.ErrorCode, bool) {
+func getFileErrorCode(err error) (v1.ErrorCode, bool) {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, true

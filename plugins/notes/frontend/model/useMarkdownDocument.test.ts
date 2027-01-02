@@ -90,7 +90,10 @@ describe('useMarkdownDocument', () => {
       ['update:modelValue', '---\ntitle: Demo\n---\nEdited'],
       ['change', '---\ntitle: Demo\n---\nEdited'],
     ])
-    expect(state.updateBody).toHaveBeenCalledWith('---\ntitle: Demo\n---\nEdited')
+    expect(state.updateBody).toHaveBeenCalledWith(
+      '---\ntitle: Demo\n---\nEdited',
+      '---\ntitle: Demo\n---\nBody',
+    )
 
     doc.onSave()
     expect(doc.isDirty.value).toBe(false)
@@ -114,6 +117,23 @@ describe('useMarkdownDocument', () => {
     expect(doc.isDirty.value).toBe(false)
     expect(emitted.at(-1)).toStrictEqual(['save'])
 
+    wrapper.unmount()
+  })
+
+  it('keeps a rejected edit visible and prevents saving a different body', async () => {
+    const body = ref('Original')
+    const state = createNoteState({ body, updateBody: () => false })
+    const { wrapper, doc } = mountDocument({ state })
+    body.value = 'Other editor'
+    doc.onUpdateModelValue('My draft')
+    await nextTick()
+    expect(doc.docContent.value).toBe('My draft')
+    expect(doc.displayErrorMessage.value).toContain('not been saved')
+    doc.onSave()
+    expect(state.save).not.toHaveBeenCalled()
+    doc.rejected.restoreBody()
+    expect(doc.docContent.value).toBe('Other editor')
+    expect(doc.displayErrorMessage.value).toBe('')
     wrapper.unmount()
   })
 

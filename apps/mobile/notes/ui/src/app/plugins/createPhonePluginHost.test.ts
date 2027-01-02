@@ -16,6 +16,7 @@ import {
   type VaultChangeEvent,
 } from '@numen/plugin-host'
 import { asFailure } from '@numen/result'
+import { createPhoneVaultAttachments } from '@/entities/file'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
@@ -86,6 +87,13 @@ async function startPlex(
   manifest: object = MANIFEST,
 ) {
   const transport = createCoreTransport({
+    files: {
+      listFiles: () => ({
+        entries: [{ name: 'sea.png', path: 'sea.png', isAbsent: true }],
+      }),
+      readFileBytes: () => ({ content: new Uint8Array([1, 2, 3]) }),
+      createFileBytes: () => ({}),
+    },
     notes: {
       listRelatedNotes: (request) => ({
         graphs: request.paths.map((path) => ({
@@ -131,8 +139,11 @@ async function startPlex(
     commands: createNoteCommands(() => {
       asked.newNotes += 1
     }),
-    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
-    relations: createRelations(clients.notes, async () => []),
+    vault: {
+      notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
+      attachments: createPhoneVaultAttachments(clients.files),
+      relations: createRelations(clients.notes, async () => []),
+    },
     tabs: createPluginTabServices(transport, () => ({
       id: 'garden',
       name: 'Garden',
@@ -149,6 +160,24 @@ async function startPlex(
 }
 
 describe('a plugin frontend on the phone', () => {
+  it('lists, reads and creates attachments through the phone host', async () => {
+    const answers: unknown[] = []
+    const { errors } = await startPlex(() => ({
+      activate: async (_plugin, host) => {
+        const files = host.vault.attachments
+        answers.push(await files?.list(''))
+        answers.push(await files?.readBytes('sea.png'))
+        answers.push(await files?.createBytes('tree.png', new Uint8Array([0, 255])))
+      },
+    }))
+    expect(errors).toStrictEqual([])
+    expect(answers).toEqual([
+      [expect.objectContaining({ path: 'sea.png', isAbsent: true })],
+      { ok: true, value: new Uint8Array([1, 2, 3]) },
+      { ok: true, value: 'tree.png' },
+    ])
+  })
+
   it('runs in the window of the phone, with its workspace, the notes of the vault and their relations', async () => {
     const { seen, errors } = await startPlex()
 

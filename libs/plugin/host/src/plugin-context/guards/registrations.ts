@@ -24,7 +24,8 @@ import {
   requireDeclaredSettingsView,
   requireDeclaredTabKind,
 } from './declarations'
-import type { PermissionTarget } from './permission'
+import { checkPermission, type PermissionTarget } from './permission'
+import { READ, WRITE } from './servicePermissions'
 import { requireMountAccess, requireViewRegistration } from './viewPermissions'
 
 export type Track = (disposable: Disposable) => Disposable
@@ -44,6 +45,37 @@ function takeSnapshot<Registration extends object>(reg: Registration): Registrat
   const snapshot: Registration & { placement?: object } = { ...reg }
   if (snapshot.placement) snapshot.placement = { ...snapshot.placement }
   return snapshot
+}
+
+function checkEditorPermission(
+  target: PermissionTarget,
+  registration: EditorExtensionRegistration,
+): void {
+  const { id, extension, syntax, renderers, widgets } = registration
+  requireDeclaredEditorExtension(target, id)
+  if (extension !== undefined || widgets !== undefined) {
+    checkPermission(target, WRITE, 'addEditorExtension')
+    return
+  }
+  if (!target.manifest?.permissions?.includes(WRITE)) {
+    checkPermission(target, READ, 'addEditorExtension')
+  }
+  if (!renderers?.length && !syntax) {
+    throw new Error(`Plugin "${target.pluginId}" registers an empty editor extension "${id}"`)
+  }
+}
+
+function readEditorRegistration(
+  registration: EditorExtensionRegistration,
+): EditorExtensionRegistration {
+  const { id, extension, syntax, renderers, widgets } = registration
+  return {
+    id,
+    ...(extension !== undefined && { extension }),
+    ...(syntax && { syntax }),
+    ...(renderers && { renderers: renderers.map((renderer) => ({ ...renderer })) }),
+    ...(widgets && { widgets: widgets.map((widget) => ({ ...widget })) }),
+  }
 }
 
 /**
@@ -93,9 +125,9 @@ export function createRegistrations(
       return add(host.views.registerDropHandler(pluginId, { types: declared, drop }))
     },
     addEditorExtension: (reg: EditorExtensionRegistration) => {
-      const { id, extension } = reg
-      requireDeclaredEditorExtension(target, id)
-      return add(host.views.registerEditorExtension(pluginId, { id, extension }))
+      const snapshot = readEditorRegistration(reg)
+      checkEditorPermission(target, snapshot)
+      return add(host.views.registerEditorExtension(pluginId, snapshot))
     },
   }
 }

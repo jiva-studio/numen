@@ -33,9 +33,10 @@ export function createEditedText() {
      * Shows a text read again, unless there are edits. The text shown stays when only the line break the core ends a
      * text with is new.
      */
-    applyRead: (read: NoteRead): void => {
-      if (hasEdits()) return
-      if (!isSameText(read.prose, prose.value)) prose.value = read.prose
+    applyRead: (read: NoteRead, discardEdits = false): void => {
+      if (!discardEdits && hasEdits()) return
+      if (discardEdits) unansweredText = null
+      if (discardEdits || !isSameText(read.prose, prose.value)) prose.value = read.prose
       setCoreText(prose.value, read.stamp)
     },
     /**

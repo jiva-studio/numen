@@ -34,6 +34,12 @@ use (
 	./plugins/agents-tools-vault
 	./plugins/agents-tools-window
 	./plugins/connections-llm
+	./plugins/editor-tables
+	./plugins/editor-images
+	./plugins/editor-mermaid
+	./plugins/editor-math
+	./plugins/editor-callouts
+	./plugins/editor-embeds
 	./plugins/engines-embeddings
 	./plugins/engines-reranking
 	./plugins/engines-ocr

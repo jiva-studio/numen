@@ -24,7 +24,13 @@ import type { PickerHost } from '../picker'
 import type { VaultTexts } from '../texts'
 import type { HistoryHost } from '../history'
 import type { SearchHost } from '../search'
-import type { VaultFiles, VaultNotes, VaultRelations, WorkspaceHost } from '../workspace'
+import type {
+  VaultAttachments,
+  VaultFiles,
+  VaultNotes,
+  VaultRelations,
+  WorkspaceHost,
+} from '../workspace'
 import { asFailure, asValue, type Failure, type Result } from '@numen/result'
 import { isWebAddress } from '../webAddress'
 import type { MountedView, ViewCapability, ViewContexts, ViewRegistration } from '../views'
@@ -93,10 +99,12 @@ export interface MockPluginContextInit {
 
 // MockHostServicesInit is the services a test hands the plugin through mock host services.
 export interface MockHostServicesInit {
+  readonly resolveNote?: PluginVault['resolveNote']
   readonly workspace?: WorkspaceHost
   readonly notes?: VaultNotes
   readonly relations?: VaultRelations
   readonly files?: VaultFiles
+  readonly attachments?: VaultAttachments
   readonly buffers?: BufferHost
   readonly texts?: VaultTexts
   readonly search?: SearchHost
@@ -439,9 +447,11 @@ export function createMockHostServices(initialValues?: MockHostServicesInit): Mo
   return {
     vault: {
       ...pickDefinedParts<Omit<PluginVault, 'vaults'>>({
+        resolveNote: init.resolveNote,
         notes: init.notes,
         relations: init.relations,
         files: init.files,
+        attachments: init.attachments,
         texts: init.texts,
         buffers: init.buffers,
       }),

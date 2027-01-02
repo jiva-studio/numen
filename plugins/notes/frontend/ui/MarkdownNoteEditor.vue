@@ -50,14 +50,17 @@ const {
   isDirty,
   isLoading,
   displayErrorMessage,
+  rejected: { hasRejectedEdit, restoreBody },
   onUpdateModelValue,
   onSave,
   setContent,
 } = useMarkdownDocument(props, emit, editorRef)
 
-const editorExtensions = computed(() =>
-  getEditorExtensions(props, props.environment?.extensions.list.value ?? []),
-)
+const editorExtensions = computed(() => {
+  const plugins = props.environment?.extensions
+  const extensions = getEditorExtensions(props, plugins?.list.value ?? [])
+  return plugins ? { extensions, prose: plugins.prose.value } : extensions
+})
 const editorPreferences = computed(() => props.environment?.preferences.value)
 
 const fileConflict = computed(() => props.state?.fileConflict?.value ?? null)
@@ -76,7 +79,19 @@ function onKeep() {
   props.state?.keepMine?.()
 }
 
+function onRetry() {
+  if (hasUnsavedText.value && props.state?.keepMine) {
+    props.state.keepMine()
+    return
+  }
+  onSave()
+}
+
 function onTake() {
+  if (hasRejectedEdit.value) {
+    restoreBody()
+    return
+  }
   props.state?.takeFile?.()
 }
 
@@ -101,10 +116,23 @@ function onOpen(url: string) {
       <Button size="small" @click="onKeep">{{ t('conflict.makeAgain') }}</Button>
       <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ t('conflict.take') }}</Button>
     </div>
-    <div v-else-if="displayErrorMessage && !isDismissed" class="caution" role="alert">
+    <div
+      v-else-if="displayErrorMessage && (!isDismissed || hasRejectedEdit)"
+      class="caution"
+      role="alert"
+    >
       <span class="caution__text">{{ displayErrorMessage }}</span>
-      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ t('conflict.take') }}</Button>
+      <Button v-if="hasRejectedEdit" size="small" @click="onTake">
+        {{ t('conflict.restore') }}
+      </Button>
+      <Button v-else-if="state && state.canRetry?.value !== false" size="small" @click="onRetry">
+        {{ t('conflict.retry') }}
+      </Button>
+      <Button v-if="hasUnsavedText && !hasRejectedEdit" size="small" @click="onTake">
+        {{ t('conflict.take') }}
+      </Button>
       <button
+        v-if="!hasRejectedEdit"
         type="button"
         class="caution__dismiss"
         :aria-label="t('banner.dismiss')"

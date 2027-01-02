@@ -34,6 +34,7 @@ import type {
   TabKindRegistration,
   TaskHost,
   VaultChangeEvent,
+  VaultAttachments,
   VaultFiles,
   VaultNotes,
   VaultRelations,
@@ -136,9 +137,11 @@ export interface WindowBuffers extends Omit<BufferHost, 'open'> {
 
 /** The services that read and write the vault, and its search index; a service the window lacks answers undefined. */
 interface ContextVaultHost {
+  readonly resolveLink?: (from: string, address: string) => Promise<string>
   readonly getNotes: () => VaultNotes | undefined
   readonly getRelations: () => VaultRelations | undefined
   readonly getFiles: () => VaultFiles | undefined
+  readonly getAttachments?: () => VaultAttachments | undefined
   readonly getBuffers: () => WindowBuffers | undefined
   readonly getVaults: () => VaultsHost | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined

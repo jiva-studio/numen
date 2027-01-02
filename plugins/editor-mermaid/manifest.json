@@ -1,0 +1,24 @@
+{
+  "id": "md.numen.editor.mermaid",
+  "name": "Mermaid",
+  "version": "0.0.0",
+  "protocol": 1,
+  "description": "plugin.description",
+  "capabilities": [],
+  "targets": ["desktop.notes", "mobile.notes"],
+  "contributes": {
+    "editor": {
+      "extensions": [
+        {
+          "id": "mermaid",
+          "title": "plugin.feature",
+          "description": "plugin.description"
+        }
+      ]
+    },
+    "feature": "plugin.feature",
+    "category": "editor"
+  },
+  "permissions": ["vault:read"],
+  "frontend": {}
+}

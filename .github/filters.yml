@@ -235,6 +235,10 @@ mobile_files: &mobile_files
   - apps/mobile/notes/internal/**
   # A Go test holds the calls of the window and the calls the core serves the same.
   - apps/mobile/notes/ui/src/shared/api/coreCalls.json
+  - plugins/editor-*/*.go
+  - plugins/editor-*/manifest.json
+  - plugins/editor-*/go.mod
+  - plugins/editor-*/backend/**
   - plugins/numen-account/*.go
   - plugins/numen-account/manifest.json
   - plugins/numen-account/go.mod
@@ -346,7 +350,10 @@ mobile_fe_files: &mobile_fe_files
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
-  # The phone screen's story mounts the frontends of the Plex, Notes and History plugins.
+  # The phone screen mounts the frontends of Plex, Notes, its extensions and History.
+  - plugins/editor-*/frontend/**
+  - plugins/editor-*/locales/**
+  - plugins/editor-*/manifest.json
   - plugins/views-plex-graph/frontend/**
   - plugins/views-plex-graph/manifest.json
   - plugins/notes/frontend/**

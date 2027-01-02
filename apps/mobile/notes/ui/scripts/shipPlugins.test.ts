@@ -100,6 +100,19 @@ describe('readShippedPlugins', () => {
 })
 
 describe('createShipPluginsPlugin', () => {
+  it('ships lazy modules and fonts alongside the plugin entry', async () => {
+    const { root, page, pluginDir } = createRoot()
+    const files = ['dist/render.js', 'dist/fonts/math.woff2']
+    mkdirSync(join(pluginDir, 'dist/fonts'))
+    for (const file of files) writeFileSync(join(pluginDir, file), 'content')
+    writeFileSync(join(pluginDir, 'dist/source.map'), 'source')
+
+    const outDir = await buildPage(root, page)
+    const shipped = join(outDir, 'plugin', ORCHARD.id)
+    for (const file of files) expect(readFileSync(join(shipped, file), 'utf8')).toBe('content')
+    expect(existsSync(join(shipped, 'dist/source.map'))).toBe(false)
+  })
+
   it('puts the manifest, the bundle and the stylesheet of each plugin where the loader asks for them', async () => {
     const { root, page, pluginDir } = createRoot()
 
@@ -136,6 +149,18 @@ describe('createShipPluginsPlugin', () => {
 })
 
 describe('createShipPluginsPlugin under the dev server', () => {
+  it('serves lazy modules and fonts with their content types', async () => {
+    const { root, page, pluginDir } = createRoot()
+    writeFileSync(join(pluginDir, 'dist/render.js'), 'export const value = 1')
+    writeFileSync(join(pluginDir, 'dist/math.woff2'), 'font')
+    const { address } = await servePage(root, page)
+
+    for (const [file, type] of [['render.js', 'text/javascript'], ['math.woff2', 'font/woff2']]) {
+      const answer = await fetch(`${address}/plugin/${ORCHARD.id}/dist/${file}`)
+      expect(answer.headers.get('Content-Type')).toBe(type)
+    }
+  })
+
   it('serves the manifest, the bundle and the stylesheet of each plugin where the loader asks for them', async () => {
     const { root, page, pluginDir } = createRoot()
     const { address } = await servePage(root, page)

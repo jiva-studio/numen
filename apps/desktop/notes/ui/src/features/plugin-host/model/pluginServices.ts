@@ -6,6 +6,7 @@ import type {
   BackgroundTaskHost,
   CommandsHost,
   NoteRef,
+  VaultAttachments,
   VaultFiles,
   VaultNotes,
   VaultRelations,
@@ -31,6 +32,7 @@ export interface PluginServices {
   readonly notes: VaultNotes
   readonly relations: VaultRelations
   readonly files: VaultFiles
+  readonly attachments: VaultAttachments
   readonly buffers: WindowBuffers
   readonly noteBuffer: NoteBuffer
   readonly commands: CommandsHost

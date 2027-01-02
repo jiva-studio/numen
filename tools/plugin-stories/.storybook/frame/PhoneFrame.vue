@@ -7,18 +7,23 @@ import { DEFAULT_NOTE, getNoteTitle, NOTES, VAULT_NAME } from './vault'
 const props = defineProps<{ frame: Frame }>()
 
 const notePath = computed(() => props.frame.notePath ?? DEFAULT_NOTE)
-const noteTitle = computed(() => getNoteTitle(notePath.value))
+const noteTitle = computed(() =>
+  props.frame.isPhoneEditor ? props.frame.tab?.title : getNoteTitle(notePath.value),
+)
 const noteText = computed(() => NOTES[notePath.value])
 </script>
 
 <template>
-  <div class="phone-frame">
+  <div class="phone-frame" :class="{ 'phone-frame--editor': frame.isPhoneEditor }">
     <header class="phone-frame__bar">
       <strong>{{ frame.title ?? VAULT_NAME }}</strong>
-      <div class="phone-frame__status"><slot /></div>
+      <div v-if="!frame.isPhoneEditor" class="phone-frame__status"><slot /></div>
     </header>
     <div class="phone-frame__title">{{ noteTitle }}</div>
-    <div class="phone-frame__note"><Prose :text="noteText" /></div>
+    <div class="phone-frame__note">
+      <slot v-if="frame.isPhoneEditor" />
+      <Prose v-else :text="noteText" />
+    </div>
   </div>
 </template>
 
@@ -43,6 +48,16 @@ const noteText = computed(() => NOTES[notePath.value])
   padding-inline: 1rem;
   background: var(--numen-titlebar);
   border-block-end: 1px solid var(--numen-rule);
+}
+
+.phone-frame--editor {
+  max-inline-size: 26rem;
+  margin-inline: auto;
+}
+
+.phone-frame--editor .phone-frame__note {
+  display: flex;
+  flex-direction: column;
 }
 
 .phone-frame__status {

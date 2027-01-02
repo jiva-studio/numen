@@ -1,6 +1,6 @@
 /**
  * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace and the commands of
- * the phone, the notes, relationships and history of the vault and the values of their settings, places the slot
+ * the phone, the notes, relationships, attachments and history of the vault and the values of their settings, places the slot
  * entries their manifests declare, keeps the tab kinds and settings views they register, opens a tab of such a kind,
  * names the core their calls go to, and offers nothing else. `loading` says how far the start of the plugins is.
  */
@@ -22,6 +22,8 @@ import {
   type CommandsHost,
   type HistoryHost,
   type JsonValue,
+  type NoteBuffer,
+  type VaultAttachments,
   type VaultChangeEvent,
   type VaultNotes,
   type VaultRelations,
@@ -43,11 +45,18 @@ const readSlotEntries = (manifests: ReadonlyMap<string, SlotManifest>) =>
     readManifestSlotEntries(pluginId, manifest, createNamedIcon),
   )
 
+export interface PhoneVault {
+  readonly noteBuffer?: NoteBuffer
+  readonly resolveLink?: (from: string, address: string) => Promise<string>
+  readonly notes: VaultNotes
+  readonly attachments?: VaultAttachments
+  readonly relations: VaultRelations
+}
+
 interface PhonePluginHostDeps {
+  readonly vault: PhoneVault
   readonly workspace: WorkspaceHost
   readonly commands: CommandsHost
-  readonly notes: VaultNotes
-  readonly relations: VaultRelations
   readonly tabs: {
     readonly history: HistoryHost
     readonly vaults: VaultsHost
@@ -87,7 +96,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       }),
     },
     commands: NO_COMMANDS,
-    kinds: { ...NO_KINDS, registerKind },
+    kinds: { ...NO_KINDS, registerKind, getNoteBuffer: () => deps.vault.noteBuffer },
     tabs: {
       ...NO_TABS,
       openTab: (kind) => {
@@ -98,8 +107,10 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     slots: { ...NO_SLOTS, getSlotEntries: readSlotEntries },
     vault: {
       ...NO_VAULT,
-      getNotes: () => deps.notes,
-      getRelations: () => deps.relations,
+      resolveLink: deps.vault.resolveLink ?? NO_VAULT.resolveLink,
+      getNotes: () => deps.vault.notes,
+      getAttachments: () => deps.vault.attachments,
+      getRelations: () => deps.vault.relations,
       getHistory: () => deps.tabs.history,
       getVaults: () => deps.tabs.vaults,
     },

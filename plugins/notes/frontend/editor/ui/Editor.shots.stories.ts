@@ -16,12 +16,6 @@ A demon that sorts fast molecules from slow ones appears to lower the entropy of
 gas *for nothing*. It does not: the knowing is paid for when the memory holding it is
 cleared, at kT ln 2 a bit.
 
-| Who | Counted | Year |
-|:----|:--------|-----:|
-| Boltzmann | arrangements of a gas | 1877 |
-| Shannon | messages of a channel | 1948 |
-| Landauer | the cost of erasing a bit | 1961 |
-
 - Boltzmann, 1877 — *Über die Beziehung*, p. 373
 - Shannon, 1948 — the same logarithm, in bits
 - Landauer, 1961 — what clearing one bit costs

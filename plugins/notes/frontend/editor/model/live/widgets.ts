@@ -6,8 +6,7 @@
  * the correct position.
  */
 import { doc } from '@numen/ui'
-import { EditorView, WidgetType } from '@codemirror/view'
-import { addressResolver } from '../../lib/outside'
+import { WidgetType } from '@codemirror/view'
 
 /** The disc a bullet list is marked by. */
 export class Bullet extends WidgetType {
@@ -34,27 +33,5 @@ export class Rule extends WidgetType {
     rule.className = 'cm-rule'
     rule.appendChild(doc.createElement('hr'))
     return rule
-  }
-}
-
-/** A picture, drawn where its address was written. */
-export class Picture extends WidgetType {
-  constructor(readonly address: string) {
-    super()
-  }
-
-  override eq(other: Picture) {
-    return other.address === this.address
-  }
-
-  toDOM(view: EditorView) {
-    const frame = doc.createElement('div')
-    frame.className = 'cm-picture'
-    const picture = doc.createElement('img')
-    picture.src = view.state.facet(addressResolver)(this.address)
-    picture.loading = 'lazy'
-    picture.addEventListener('error', () => frame.classList.add('cm-picture-lost'))
-    frame.appendChild(picture)
-    return frame
   }
 }

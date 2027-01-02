@@ -1,0 +1,8 @@
+{
+  "plugin.description": "Edit Markdown tables in place",
+  "plugin.feature": "Tables",
+  "table.column": "Column",
+  "table.row": "Row",
+  "table.addColumn": "Add column",
+  "table.addRow": "Add row"
+}

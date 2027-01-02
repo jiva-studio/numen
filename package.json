@@ -82,6 +82,8 @@
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.3",
     "@lezer/markdown": "^1.8.3",
+    "katex": "^0.16.47",
+    "mermaid": "^11.17.2",
     "typescript": "^6.0.3"
   }
 }

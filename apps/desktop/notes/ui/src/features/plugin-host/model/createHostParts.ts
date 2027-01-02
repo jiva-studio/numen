@@ -76,7 +76,15 @@ export function createTabActionParts(deps: {
 export function createVaultServiceParts(deps: {
   readonly services: Pick<
     PluginServices,
-    'workspace' | 'notes' | 'relations' | 'files' | 'buffers' | 'commands' | 'vaults' | 'window'
+    | 'workspace'
+    | 'notes'
+    | 'relations'
+    | 'files'
+    | 'attachments'
+    | 'buffers'
+    | 'commands'
+    | 'vaults'
+    | 'window'
   >
   readonly api: Pick<PluginHostApi, 'getPluginTexts' | 'getPluginSearch' | 'getPluginHistory'>
 }): HostParts {
@@ -91,6 +99,7 @@ export function createVaultServiceParts(deps: {
       getNotes: () => services.notes,
       getRelations: () => services.relations,
       getFiles: () => services.files,
+      getAttachments: () => services.attachments,
       getBuffers: () => services.buffers,
       getVaults: () => services.vaults,
       getTexts: (pluginId) => deps.api.getPluginTexts(pluginId),

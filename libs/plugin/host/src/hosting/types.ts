@@ -21,6 +21,7 @@ import type {
   EditorSettings,
   CommandTarget,
   TaskHost,
+  VaultAttachments,
   VaultFiles,
   VaultNotes,
   VaultRelations,
@@ -235,6 +236,7 @@ export interface HostVault {
   readonly getNotes: () => VaultNotes | undefined
   readonly getRelations: () => VaultRelations | undefined
   readonly getFiles: () => VaultFiles | undefined
+  readonly getAttachments?: () => VaultAttachments | undefined
   readonly getVaults: () => VaultsHost | undefined
   readonly getBuffers: () => WindowBuffers | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined

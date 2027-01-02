@@ -9,7 +9,6 @@ import { getLinkAddressAt } from '../../lib/extensions/address'
 import { addressOpener } from '../../lib/outside'
 
 const LINKS = '.cm-link, .cm-wikilink'
-const TABLE = '.cm-table'
 
 /** How far the pointer may move, in pixels, and still tap. */
 const TAP_RADIUS = 10
@@ -46,18 +45,7 @@ const clearSelection = (view: EditorView): void => {
   view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head) })
 }
 
-const isInTable = (node: Node | null | undefined): boolean =>
-  (node instanceof Element ? node : node?.parentElement)?.closest(TABLE) != null
-
-const isTableCut = (view: EditorView): boolean => {
-  const selection = getBrowserSelection(view)
-  return isInTable(selection?.anchorNode) || isInTable(selection?.focusNode)
-}
-
-/**
- * Clears the selection on a tap, and leaves the copy of a part of a table to the browser. The listeners are on the text,
- * since a table keeps its events from the editor.
- */
+/** Clears the selection on a tap. */
 const touchedSelection = ViewPlugin.define((view) => {
   const text = view.contentDOM
   let start: Point | null = null
@@ -78,18 +66,12 @@ const touchedSelection = ViewPlugin.define((view) => {
     clearSelection(view)
   }
 
-  const onCopy = (event: ClipboardEvent): void => {
-    if (isReading(view) && isTableCut(view)) event.stopPropagation()
-  }
-
   text.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
   text.addEventListener('click', onClick, true)
-  text.addEventListener('copy', onCopy, true)
   return {
     destroy: () => {
       text.removeEventListener('touchstart', onTouchStart, true)
       text.removeEventListener('click', onClick, true)
-      text.removeEventListener('copy', onCopy, true)
     },
   }
 })

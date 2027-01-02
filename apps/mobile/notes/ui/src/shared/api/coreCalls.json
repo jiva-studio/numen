@@ -33,6 +33,8 @@
   },
   "numen.v1.FileService": {
     "ListFiles": true,
+    "ReadFileBytes": true,
+    "CreateFileBytes": true,
     "FetchFile": true,
     "DropDownload": true
   },

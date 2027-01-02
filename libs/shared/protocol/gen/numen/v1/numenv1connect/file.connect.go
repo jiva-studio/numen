@@ -62,6 +62,12 @@ const (
 	// FileServiceWriteTextFileProcedure is the fully-qualified name of the FileService's WriteTextFile
 	// RPC.
 	FileServiceWriteTextFileProcedure = "/numen.v1.FileService/WriteTextFile"
+	// FileServiceReadFileBytesProcedure is the fully-qualified name of the FileService's ReadFileBytes
+	// RPC.
+	FileServiceReadFileBytesProcedure = "/numen.v1.FileService/ReadFileBytes"
+	// FileServiceCreateFileBytesProcedure is the fully-qualified name of the FileService's
+	// CreateFileBytes RPC.
+	FileServiceCreateFileBytesProcedure = "/numen.v1.FileService/CreateFileBytes"
 )
 
 // FileServiceClient is a client for the numen.v1.FileService service.
@@ -106,6 +112,10 @@ type FileServiceClient interface {
 	// since the baseline returns NOT_FOUND and is not created. No baseline keeps every version found, or
 	// makes the file. A file that changes at every attempt returns CONFLICT. A note is written as it is given.
 	WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error)
+	// ReadFileBytes returns the bytes of a file of the shown vault. A file listed as absent is fetched first.
+	ReadFileBytes(context.Context, *connect.Request[v1.ReadFileBytesRequest]) (*connect.Response[v1.ReadFileBytesResponse], error)
+	// CreateFileBytes makes a new file in the shown vault. A path already in use answers ALREADY_EXISTS.
+	CreateFileBytes(context.Context, *connect.Request[v1.CreateFileBytesRequest]) (*connect.Response[v1.CreateFileBytesResponse], error)
 }
 
 // NewFileServiceClient constructs a client for the numen.v1.FileService service. By default, it
@@ -185,6 +195,18 @@ func NewFileServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(fileServiceMethods.ByName("WriteTextFile")),
 			connect.WithClientOptions(opts...),
 		),
+		readFileBytes: connect.NewClient[v1.ReadFileBytesRequest, v1.ReadFileBytesResponse](
+			httpClient,
+			baseURL+FileServiceReadFileBytesProcedure,
+			connect.WithSchema(fileServiceMethods.ByName("ReadFileBytes")),
+			connect.WithClientOptions(opts...),
+		),
+		createFileBytes: connect.NewClient[v1.CreateFileBytesRequest, v1.CreateFileBytesResponse](
+			httpClient,
+			baseURL+FileServiceCreateFileBytesProcedure,
+			connect.WithSchema(fileServiceMethods.ByName("CreateFileBytes")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -201,6 +223,8 @@ type fileServiceClient struct {
 	getDownloadProgress *connect.Client[v1.GetDownloadProgressRequest, v1.GetDownloadProgressResponse]
 	readTextFile        *connect.Client[v1.ReadTextFileRequest, v1.ReadTextFileResponse]
 	writeTextFile       *connect.Client[v1.WriteTextFileRequest, v1.WriteTextFileResponse]
+	readFileBytes       *connect.Client[v1.ReadFileBytesRequest, v1.ReadFileBytesResponse]
+	createFileBytes     *connect.Client[v1.CreateFileBytesRequest, v1.CreateFileBytesResponse]
 }
 
 // ListFiles calls numen.v1.FileService.ListFiles.
@@ -258,6 +282,16 @@ func (c *fileServiceClient) WriteTextFile(ctx context.Context, req *connect.Requ
 	return c.writeTextFile.CallUnary(ctx, req)
 }
 
+// ReadFileBytes calls numen.v1.FileService.ReadFileBytes.
+func (c *fileServiceClient) ReadFileBytes(ctx context.Context, req *connect.Request[v1.ReadFileBytesRequest]) (*connect.Response[v1.ReadFileBytesResponse], error) {
+	return c.readFileBytes.CallUnary(ctx, req)
+}
+
+// CreateFileBytes calls numen.v1.FileService.CreateFileBytes.
+func (c *fileServiceClient) CreateFileBytes(ctx context.Context, req *connect.Request[v1.CreateFileBytesRequest]) (*connect.Response[v1.CreateFileBytesResponse], error) {
+	return c.createFileBytes.CallUnary(ctx, req)
+}
+
 // FileServiceHandler is an implementation of the numen.v1.FileService service.
 type FileServiceHandler interface {
 	// ListFiles is what one folder of the vault holds. A tree asks for a folder
@@ -300,6 +334,10 @@ type FileServiceHandler interface {
 	// since the baseline returns NOT_FOUND and is not created. No baseline keeps every version found, or
 	// makes the file. A file that changes at every attempt returns CONFLICT. A note is written as it is given.
 	WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error)
+	// ReadFileBytes returns the bytes of a file of the shown vault. A file listed as absent is fetched first.
+	ReadFileBytes(context.Context, *connect.Request[v1.ReadFileBytesRequest]) (*connect.Response[v1.ReadFileBytesResponse], error)
+	// CreateFileBytes makes a new file in the shown vault. A path already in use answers ALREADY_EXISTS.
+	CreateFileBytes(context.Context, *connect.Request[v1.CreateFileBytesRequest]) (*connect.Response[v1.CreateFileBytesResponse], error)
 }
 
 // NewFileServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -375,6 +413,18 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(fileServiceMethods.ByName("WriteTextFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	fileServiceReadFileBytesHandler := connect.NewUnaryHandler(
+		FileServiceReadFileBytesProcedure,
+		svc.ReadFileBytes,
+		connect.WithSchema(fileServiceMethods.ByName("ReadFileBytes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fileServiceCreateFileBytesHandler := connect.NewUnaryHandler(
+		FileServiceCreateFileBytesProcedure,
+		svc.CreateFileBytes,
+		connect.WithSchema(fileServiceMethods.ByName("CreateFileBytes")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.FileService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FileServiceListFilesProcedure:
@@ -399,6 +449,10 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 			fileServiceReadTextFileHandler.ServeHTTP(w, r)
 		case FileServiceWriteTextFileProcedure:
 			fileServiceWriteTextFileHandler.ServeHTTP(w, r)
+		case FileServiceReadFileBytesProcedure:
+			fileServiceReadFileBytesHandler.ServeHTTP(w, r)
+		case FileServiceCreateFileBytesProcedure:
+			fileServiceCreateFileBytesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -450,4 +504,12 @@ func (UnimplementedFileServiceHandler) ReadTextFile(context.Context, *connect.Re
 
 func (UnimplementedFileServiceHandler) WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.FileService.WriteTextFile is not implemented"))
+}
+
+func (UnimplementedFileServiceHandler) ReadFileBytes(context.Context, *connect.Request[v1.ReadFileBytesRequest]) (*connect.Response[v1.ReadFileBytesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.FileService.ReadFileBytes is not implemented"))
+}
+
+func (UnimplementedFileServiceHandler) CreateFileBytes(context.Context, *connect.Request[v1.CreateFileBytesRequest]) (*connect.Response[v1.CreateFileBytesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.FileService.CreateFileBytes is not implemented"))
 }

@@ -1,5 +1,6 @@
 export {
   createFrameRuntimeLoader,
+  watchFileDrops,
   createWindowFrameControls,
   openExternalUrl,
   type FrameRuntimeLoader,
@@ -103,6 +104,7 @@ export {
   type TextLink,
   type TextRange,
   type VaultChangeEvent,
+  type VaultAttachments,
   type VaultFiles,
   type VaultNotes,
   type VaultRelations,

@@ -7,6 +7,10 @@ type PluginFiles = Pick<Parameters<typeof createPluginLoader>[0], 'fetch' | 'imp
 /** The loader of the plugins of the phone; its close deactivates them. */
 export type PhonePluginLoader = ReturnType<typeof createPluginLoader>
 
+async function activatePlugins(loader: PhonePluginLoader, ids: readonly string[]): Promise<void> {
+  for (const id of ids) await loader.activation.startPlugin(id)
+}
+
 /** Loads and activates each plugin of `ids` from the files of the page package, and returns their loader. */
 export async function startPhonePlugins(
   phone: PhonePluginHost,
@@ -22,6 +26,7 @@ export async function startPhonePlugins(
   })
   await loader.trackPlugins(ids)
   await loader.start()
-  for (const id of ids) await loader.activation.startPlugin(id)
+  const enabled = ids.filter((id) => phone.loading.status.state.isEnabled(id))
+  await activatePlugins(loader, enabled)
   return loader
 }

@@ -32,6 +32,7 @@ const ALL_PERMISSIONS = Object.values(PERMISSION)
 
 const SUBSCRIPTIONS: Readonly<Record<SubscriptionPath, (services: HostServices) => Disposable>> = {
   'vault.files.watchDownloads': (s) => s.vault.files!.watchDownloads!(vi.fn()),
+  'vault.attachments.watchDownloads': (s) => s.vault.attachments!.watchDownloads!(vi.fn()),
   'vault.buffers.addFlushHandler': (s) => s.vault.buffers!.addFlushHandler(() => Promise.resolve()),
   'vault.vaults.watch': (s) => s.vault.vaults!.watch(vi.fn()),
   'history.watchChanges': (s) => s.history!.watchChanges('01HV', vi.fn()),
@@ -105,6 +106,7 @@ function createTrackingHost() {
   const host = createTestContextHost({
     vault: {
       getFiles: () => files,
+      getAttachments: () => files,
       getBuffers: () => buffers,
       getVaults: () => vaults,
       getHistory: () => history,

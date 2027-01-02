@@ -91,12 +91,12 @@ func getResponse(tb testing.TB, handler http.Handler, path string) *httptest.Res
 
 // TestHandler_AppliesOneContentSecurityPolicy checks what this window widens;
 // the base policy is asserted in the csp package.
-// A build that opens no socket widens nothing. A theme is a stylesheet that may
+// The editor loads vault pictures from blob URLs and embedded formula fonts. A theme is a stylesheet that may
 // have been downloaded and the policy is the only control that stops it
 // reaching the network: a remote `url()` is blocked unless `style-src` permits its origin.
 func TestHandler_AppliesOneContentSecurityPolicy(t *testing.T) {
 	t.Parallel()
-	target := csp.Sources{}.Policy()
+	target := csp.Sources{Images: []string{"blob:", "https:"}, Fonts: []string{"data:"}}.Policy()
 
 	handler := newBareServices().NewHandler(http.NotFoundHandler())
 	for _, path := range []string{"", "/", "/index.html", "/built/index.css"} {

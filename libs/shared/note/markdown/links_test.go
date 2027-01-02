@@ -30,6 +30,13 @@ func TestWikilinksBecomeReferences(t *testing.T) {
 	}
 }
 
+func TestAnEmbeddedSectionReferencesItsNote(t *testing.T) {
+	n := parse(t, "![[Entropy#History]]\n")
+	if got := targets(n); !slices.Equal(got, []string{"ref name://Entropy"}) {
+		t.Errorf("got %v", got)
+	}
+}
+
 func TestAnAliasAndABlockAreNotPartOfTheTarget(t *testing.T) {
 	// An alias is how the link is read in the sentence and a fragment names a
 	// place inside the note. Neither is part of the target.

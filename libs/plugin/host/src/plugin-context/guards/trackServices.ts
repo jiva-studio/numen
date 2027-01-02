@@ -19,7 +19,10 @@ import type {
 } from '@numen/plugin-sdk'
 import type { Track } from './registrations'
 
-export function trackFiles(files: VaultFiles | undefined, add: Track): VaultFiles | undefined {
+export function trackFiles<T extends Pick<VaultFiles, 'watchDownloads'>>(
+  files: T | undefined,
+  add: Track,
+): T | undefined {
   const watchDownloads = files?.watchDownloads?.bind(files)
   if (!files || !watchDownloads) return files
   return { ...files, watchDownloads: (handler) => add(watchDownloads(handler)) }

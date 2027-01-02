@@ -62,8 +62,10 @@ export async function startPlex(deps: PlexDeps, ids: readonly string[] = PLUGIN_
       showError: pluginFailures.reportMessage,
     }),
     commands: createNoteCommands(deps.askNewNote),
-    notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
-    relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
+    vault: {
+      notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
+      relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
+    },
     tabs: {
       ...createPluginTabServices(
         deps.transport ?? createCoreTransport({}),
