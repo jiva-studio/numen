@@ -7,7 +7,7 @@ option go_package = "github.com/jiva-studio/numen/libs/shared/accountprotocol/ge
 // FeedbackService receives what a person chose to tell about the app, such as a rating of a reply of the agent. It needs
 // no session, only the protocol version header, and a client sends none: an item names no account and no device. The
 // limits of the fields are the MaxFeedback constants of accountprotocol, in bytes of UTF-8. The address of its server is its
-// own: a client does not take it from the account server.
+// own, so a client never reads it from the account server.
 service FeedbackService {
   // SendFeedback stores one item. A repeat of its id succeeds and stores nothing. It is INVALID_ARGUMENT for a malformed
   // id, an empty topic or a field over its limit, and RESOURCE_EXHAUSTED while the server takes no more items, with the
