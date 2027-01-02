@@ -2,16 +2,29 @@ import { computed, ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import { asFailure, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { createOpenNote, type NoteApi } from '@/entities/note'
+import { createEditedText, createOpenNote, type NoteApi } from '@/entities/note'
 import { formatCallClause } from '@/shared/api/errors'
 import { createPauseSaver } from './createPauseSaver'
 
 type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
+/** A failed save can precede the rename notification. Check the last known version at its new path. */
+async function isOriginalAt(
+  notes: NoteFiles,
+  text: ReturnType<typeof createEditedText>,
+  path: string,
+): Promise<boolean> {
+  const hash = text.getBaseline().stamp?.hash
+  if (!hash) return false
+  const answer = await notes.readNote(path)
+  return answer.ok && answer.value.stamp?.hash === hash && !text.isChanged(answer.value)
+}
+
 export function createEntry(notes: NoteFiles, vault: string, path: string, timer: Timer) {
   const target = ref(path)
   const missingError = ref('')
-  const note = createOpenNote(notes, target, missingError)
+  const text = createEditedText()
+  const note = createOpenNote(notes, target, missingError, text)
   const error = ref('')
   const isMissing = computed(() => Boolean(missingError.value))
   const hasRead = ref(false)
@@ -54,7 +67,7 @@ export function createEntry(notes: NoteFiles, vault: string, path: string, timer
 
   return {
     ids,
-    target: { vault, path: target },
+    target: { vault, path: target, isOriginalAt: (path: string) => isOriginalAt(notes, text, path) },
     note: {
       ...note,
       keep: () => run(note.keep),

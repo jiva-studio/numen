@@ -31,7 +31,7 @@ async function checkMissingRename(
   key: string,
   target: string,
 ) {
-  if (members.get(key) !== entry || !(await entry.note.isOriginalAt(target))) return
+  if (members.get(key) !== entry || !(await entry.target.isOriginalAt(target))) return
   if (members.get(key) === entry && entry.status.isMissing.value)
     moveEntry(entry, members, key, target)
 }

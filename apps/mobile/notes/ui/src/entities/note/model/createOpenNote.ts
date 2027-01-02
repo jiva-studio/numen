@@ -50,8 +50,12 @@ function createTextWriter(
  * reads and writes run one at a time, and each starts from what the one before it left. Edits stay as they are when the
  * note changes elsewhere: the core writes them and keeps the other version in a conflict copy.
  */
-export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>, missingError = ref('')) {
-  const text = createEditedText()
+export function createOpenNote(
+  notes: NoteFiles,
+  path: MaybeRef<string>,
+  missingError = ref(''),
+  text = createEditedText(),
+) {
   const writeText = createTextWriter(notes, path, text, missingError)
   const runAfterLastCall = createCallQueue()
   const isReading = ref(true)
@@ -128,14 +132,6 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>, missing
     return runAfterLastCall(() => write(true))
   }
 
-  /** A failed save can precede the rename notification. Check the last known version at its new path. */
-  async function isOriginalAt(target: string): Promise<boolean> {
-    const hash = text.getBaseline().stamp?.hash
-    if (!hash) return false
-    const answer = await notes.readNote(target)
-    return answer.ok && answer.value.stamp?.hash === hash && !text.isChanged(answer.value)
-  }
-
   /** Writes the edits as `keep` does, but a note that is missing at its path is an error and is not made again. */
   async function keepExisting(): Promise<Result<null>> {
     return runAfterLastCall(() => write(false))
@@ -150,7 +146,6 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>, missing
   return {
     prose: text.prose,
     hasEdits: text.hasEdits,
-    isOriginalAt,
     isReading,
     read,
     refresh,

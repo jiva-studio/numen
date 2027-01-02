@@ -6,6 +6,7 @@ export { createPhoneVaultNotes } from './api/vaultNotes'
 export type { NoteLink, NoteRequest, NoteRole } from './lib/note'
 export { createNoteRow, getNoteRef } from './lib/noteRow'
 export { createOpenNote } from './model/createOpenNote'
+export { createEditedText } from './model/createEditedText'
 export { useRecentNotes, type RecentStorage } from './model/useRecentNotes'
 
 type NoteSession = ReturnType<typeof createOpenNote> & { readonly release: () => void }
