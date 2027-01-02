@@ -76,6 +76,12 @@ func TestListFrontmatter_OmitsNamedPathsWithoutANote(t *testing.T) {
 	if len(got) != 2 || got[0].Path != "a.md" || got[1].Path != "b.md" || got[1].Values["tags"] != "b" {
 		t.Errorf("read %+v, want a.md and b.md", got)
 	}
+	got, err = note.NewQueryReads(db).ListFrontmatter(t.Context(), vaultOne, frontmatter.Query{
+		Paths: []string{"a.md", "b.md", "missing.md"}, After: "a.md", Limit: 2,
+	})
+	if err != nil || len(got) != 1 || got[0].Path != "b.md" {
+		t.Errorf("after a.md: %v, %v, want b.md", got, err)
+	}
 }
 
 func TestListPropertyValues_ReturnsTheKindOfEachValue(t *testing.T) {
@@ -211,7 +217,7 @@ func TestListLinksOf_AndBacklinksAnswerForSeveralNotes(t *testing.T) {
 	}
 
 	for _, qr := range []*note.QueryReads{uncached, cached, cached} {
-		if links, err := qr.ListLinksOf(t.Context(), vaultOne, nil); err != nil || len(links) != 0 {
+		if links, err := qr.ListLinksOf(t.Context(), vaultOne, nil); err != nil || links == nil || len(links) != 0 {
 			t.Fatalf("ListLinksOf(nil) = %v, %v", links, err)
 		}
 		links, err := qr.ListLinksOf(t.Context(), vaultOne, paths)
@@ -219,13 +225,16 @@ func TestListLinksOf_AndBacklinksAnswerForSeveralNotes(t *testing.T) {
 			t.Fatalf("ListLinksOf = %+v, %v, want %+v", links, err, wantLinks)
 		}
 
-		if bl, err := qr.ListBacklinksOf(t.Context(), vaultOne, nil); err != nil || len(bl) != 0 {
+		if bl, err := qr.ListBacklinksOf(t.Context(), vaultOne, nil); err != nil || bl == nil || len(bl) != 0 {
 			t.Fatalf("ListBacklinksOf(nil) = %v, %v", bl, err)
 		}
 		bl, err := qr.ListBacklinksOf(t.Context(), vaultOne, paths)
 		if err != nil || !maps.EqualFunc(bl, wantBacklinks, slices.Equal) {
 			t.Fatalf("ListBacklinksOf = %+v, %v, want %+v", bl, err, wantBacklinks)
 		}
+	}
+	if bl, err := uncached.ListBacklinksOf(t.Context(), vaultOne, []string{"missing.md"}); err != nil || bl == nil || len(bl) != 0 {
+		t.Errorf("backlinks to absent path = %v, %v", bl, err)
 	}
 }
 
