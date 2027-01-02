@@ -48,27 +48,57 @@ const PHONES: readonly { name: string; store?: { name: string; url: string } }[]
           </thead>
           <tbody>
             {
-              BUILDS.map((build) =>
-                build.takes.map((take, at) => (
-                  <tr class:list={{ 'builds__first': at === 0 }} data-file={take.file}>
-                    <th scope="row" class="builds__os">
-                      {at === 0 && (
-                        <>
-                          <LucideIcon name={PLATFORM_ICONS[build.id] ?? 'monitor'} />
-                          {build.name}
-                        </>
-                      )}
-                    </th>
-                    <td>
-                      <a class="builds__link" href={`${LATEST_DOWNLOADS}/${take.file}`} download>
-                        <b>{take.name}</b>
-                        <span>{take.note}</span>
-                      </a>
-                    </td>
-                    <td class="builds__size" />
-                  </tr>
-                )),
-              )
+              BUILDS.map((build) => {
+                const hasArches = build.takes.some((take) => take.arm64)
+                const label = (
+                  <>
+                    <LucideIcon name={PLATFORM_ICONS[build.id] ?? 'monitor'} />
+                    {build.name}
+                  </>
+                )
+                return (
+                  <>
+                    {hasArches && (
+                      <tr class="builds__first">
+                        <th scope="row" class="builds__os">
+                          {label}
+                        </th>
+                        <td>
+                          <div class="arches" role="group" aria-label="Architecture">
+                            <button type="button" data-arch="x86_64" aria-pressed="true">
+                              x86_64
+                            </button>
+                            <span aria-hidden="true">·</span>
+                            <button type="button" data-arch="arm64" aria-pressed="false">
+                              ARM64
+                            </button>
+                          </div>
+                        </td>
+                        <td class="builds__size" />
+                      </tr>
+                    )}
+                    {build.takes.map((take, at) => (
+                      <tr
+                        class:list={{ 'builds__first': at === 0 && !hasArches }}
+                        data-file={take.file}
+                        data-x86={hasArches ? take.file : undefined}
+                        data-arm64={take.arm64}
+                      >
+                        <th scope="row" class="builds__os">
+                          {at === 0 && !hasArches && label}
+                        </th>
+                        <td>
+                          <a class="builds__link" href={`${LATEST_DOWNLOADS}/${take.file}`} download>
+                            <b>{take.name}</b>
+                            <span>{take.note}</span>
+                          </a>
+                        </td>
+                        <td class="builds__size" />
+                      </tr>
+                    ))}
+                  </>
+                )
+              })
             }
             {
               PHONES.map((phone) => (

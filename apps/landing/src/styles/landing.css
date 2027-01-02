@@ -1027,14 +1027,21 @@ a.mega-card:hover {
   font-weight: var(--numen-weight-semibold);
 }
 
-.channels {
+.channels,
+.arches {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
 }
 
-.channels button {
+.arches {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.channels button,
+.arches button {
   padding: 0.1rem 0;
   border: 0;
   background: none;
@@ -1051,15 +1058,18 @@ a.mega-card:hover {
   text-underline-offset: 0.3rem;
 }
 
-.channels button[aria-pressed="true"] {
+.channels button[aria-pressed="true"],
+.arches button[aria-pressed="true"] {
   color: var(--ink);
 }
 
-.channels button:hover {
+.channels button:hover,
+.arches button:hover {
   color: var(--ink);
 }
 
-.channels button:focus-visible {
+.channels button:focus-visible,
+.arches button:focus-visible {
   outline: 2px solid var(--rust);
   outline-offset: 2px;
 }
