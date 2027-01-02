@@ -14,7 +14,7 @@
   "dependencies": {
     "@numen/plugin-sdk": "workspace:*",
     "@numen/ui": "workspace:*",
-    "katex": "^0.16.47"
+    "katex": "^0.19.8"
   },
   "peerDependencies": {
     "@codemirror/state": "^6.7.1",
