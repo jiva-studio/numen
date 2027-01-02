@@ -142,7 +142,11 @@ func TestWindowReadErrorsReturnNoTabs(t *testing.T) {
 	if err != nil || reply.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_WINDOW || len(reply.Msg.GetTabs()) != 0 {
 		t.Errorf("without window: %v, %v, want NO_WINDOW", reply, err)
 	}
-	for failure, code := range map[error]connect.Code{plugin.ErrInvalidFocus: connect.CodeInvalidArgument, plugin.ErrTabNotShown: connect.CodeDeadlineExceeded, errors.New("failure"): connect.CodeInternal} {
+	for failure, code := range map[error]connect.Code{
+		plugin.ErrInvalidFocus: connect.CodeInvalidArgument,
+		plugin.ErrTabNotShown:  connect.CodeDeadlineExceeded,
+		errors.New("failure"):  connect.CodeInternal,
+	} {
 		window.err = failure
 		reply, err := endpoint.ReadOpenTabs(t.Context(), req)
 		if connect.CodeOf(err) != code || reply.Msg.GetError() != 0 {
