@@ -240,6 +240,22 @@ describe('a grid drawn', () => {
       expect(cells[4]?.textContent).toBe('f')
     })
 
+    it('keeps the browser caret in the text node that already contains the edit', () => {
+      const frame = draw(createGridIn(createStateIn(SOURCE)))
+      const cell = getCells(frame, '.cm-cell')[3]!
+      cell.textContent = 'edited'
+      const text = cell.firstChild!
+      const range = document.createRange()
+      range.setStart(text, 3)
+      range.collapse(true)
+      const setAttribute = vi.spyOn(cell, 'setAttribute')
+      createGridIn(createStateIn(SOURCE.replace('| e |', '| edited |'))).updateDOM(frame)
+      expect(cell.firstChild).toBe(text)
+      expect(range.startContainer).toBe(text)
+      expect(range.startOffset).toBe(3)
+      expect(setAttribute).not.toHaveBeenCalledWith('contenteditable', 'plaintext-only')
+    })
+
     it('puts the places to type where the editor takes typing now', () => {
       const frame = draw(createGridIn(createStateIn(SOURCE)))
 

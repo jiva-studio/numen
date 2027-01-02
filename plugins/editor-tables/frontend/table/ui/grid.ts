@@ -55,9 +55,7 @@ class Grid extends WidgetType {
     viewElement.forEach((element, index) => {
       const cell = cells[index]
       place(element, cell ?? null, this.isWritable, this.table)
-      if (cell && element !== doc.activeElement && !element.matches(':focus')) {
-        element.textContent = readCell(cell.text)
-      }
+      if (cell) updateText(element, cell)
     })
     return true
   }
@@ -114,6 +112,15 @@ const createAddButton = (name: string) => {
   return button
 }
 
+function updateText(element: HTMLElement, cell: Cell): void {
+  const text = readCell(cell.text)
+  if (element.textContent === text) return
+  const root = element.getRootNode()
+  const active =
+    root instanceof ShadowRoot ? root.activeElement : element.ownerDocument.activeElement
+  if (element !== active && !element.matches(':focus')) element.textContent = text
+}
+
 const place = (element: HTMLElement, cell: Cell | null, isWritable: boolean, table: Table) => {
   if (!cell || !isWritable) {
     element.removeAttribute('contenteditable')
@@ -122,12 +129,16 @@ const place = (element: HTMLElement, cell: Cell | null, isWritable: boolean, tab
     delete element.dataset['to']
     return
   }
-  element.setAttribute('contenteditable', 'plaintext-only')
+  if (element.getAttribute('contenteditable') !== 'plaintext-only') {
+    element.setAttribute('contenteditable', 'plaintext-only')
+  }
   const column = Number(element.dataset['column'])
   const row = Number(element.parentElement?.dataset['row'])
   const heading = table.head[column]?.text
   const label = heading || `${t('table.column')} ${column + 1}`
-  element.setAttribute('aria-label', row > 0 ? `${label}, ${t('table.row')} ${row}` : label)
+  const description = row > 0 ? `${label}, ${t('table.row')} ${row}` : label
+  if (element.getAttribute('aria-label') !== description)
+    element.setAttribute('aria-label', description)
   element.dataset['from'] = String(cell.from)
   element.dataset['to'] = String(cell.to)
 }
