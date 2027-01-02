@@ -11,7 +11,10 @@ function readAddress(source: string, node: SyntaxNode): string {
   if (!url) return ''
   const address = source.slice(url.from, url.to)
   const path = address.startsWith('<') && address.endsWith('>') ? address.slice(1, -1) : address
-  return decodeEntities(path.replace(/\\([!-/:-@[-`{-~])/gu, '$1'))
+  return path
+    .split(/(\\[!-/:-@[-`{-~])/gu)
+    .map((part, index) => (index % 2 ? part.slice(1) : decodeEntities(part)))
+    .join('')
 }
 
 export interface Image {
