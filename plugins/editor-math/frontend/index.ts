@@ -6,7 +6,6 @@ import { createMathStyles } from './ui/fonts'
 let useStyles: ReturnType<typeof createMathStyles> | undefined
 
 const formulaLayout = `
-  .katex-display { overflow: auto hidden; }
   .katex-display > .katex { width: max-content; min-width: 100%; }
   .cm-inline-math {
     display: inline-block;

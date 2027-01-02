@@ -1,4 +1,5 @@
 import { definePlugin, type EditorRenderer, type PluginContext } from '@numen/plugin-sdk'
+import { createSizeToggle } from './ui/sizeToggle'
 
 // SVG styles inherit the window tokens when the diagram moves into the editor's shadow root.
 const ink = 'var(--numen-ink)'
@@ -68,12 +69,9 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
   // Mermaid labels inside foreignObject use HTML void elements.
   const diagram = new DOMParser().parseFromString(svg, 'text/html').body.firstElementChild
   if (!(diagram instanceof SVGSVGElement)) throw new Error('Invalid SVG')
-  // Keep labels readable when the diagram is much wider than the note.
-  const width = diagram.viewBox?.baseVal.width
-  if (width) diagram.style.minWidth = `${width * 0.8}px`
   diagram.style.height = 'auto'
-  element.style.overflowX = 'auto'
   element.replaceChildren(diagram)
+  return createSizeToggle(element, diagram)
 }
 
 export function activate(plugin: PluginContext): void {

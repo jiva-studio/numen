@@ -10,7 +10,10 @@
  *   embedder draws over: the caret is scrolled clear of it, and the text ends
  *   above the second;
  * - `--editor-block-gutter`, the space on either side of a rule
- *   and a fenced block.
+ *   and a fenced block, and before and after the content of a scroll block.
+ *
+ * A block that can be wider than the text column is a `.cm-scroll-block` with one
+ * `.cm-scroll-content` child. The block spans the editor and clips at its edges.
  */
 import { EditorView } from '@codemirror/view'
 
@@ -267,6 +270,16 @@ export const theme = EditorView.theme({
   },
 
   '.cm-bullet': { color: 'var(--editor-marker)' },
+
+  '.cm-scroll-block': { overflow: 'auto hidden' },
+  /* The gutter is inside the content, so it scrolls with it at both ends. */
+  '.cm-scroll-content': {
+    display: 'inline-block',
+    boxSizing: 'border-box',
+    minWidth: '100%',
+    verticalAlign: 'top',
+    paddingInline: 'var(--editor-block-gutter, 0)',
+  },
 
   '.cm-rule': {
     display: 'flex',

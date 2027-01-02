@@ -22,4 +22,4 @@ flowchart LR
 ```
 ````
 
-Move the cursor out of the block to see the diagram. Click or tap it to edit the source. Change `LR` to `TD` for a top-to-bottom layout.
+Move the cursor out of the block to see the diagram. Click or tap it to edit the source. A diagram fits the width of the note; the button at the top right of a wide one shows it at full size. Change `LR` to `TD` for a top-to-bottom layout.

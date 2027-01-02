@@ -141,10 +141,12 @@ export const WideContent: Story = {
         const diagram = editor.querySelector('svg[id^="numen-mermaid-"]')
         const blocks = [
           editor.querySelector<HTMLElement>('.cm-table-scroll'),
-          editor.querySelector<HTMLElement>('.katex-display'),
+          editor.querySelector('.katex-display')?.closest<HTMLElement>('.cm-scroll-block'),
           editor.querySelector<HTMLElement>('.cm-inline-math'),
-          diagram?.parentElement,
         ]
+        const scrollBlock = diagram?.closest<HTMLElement>('.cm-scroll-block')
+        if (!diagram || !scrollBlock) throw new Error('The diagram is missing')
+        await expect(scrollBlock.scrollWidth).toBe(scrollBlock.clientWidth)
         for (const block of blocks) {
           if (!block) throw new Error('A wide block is missing')
           await expect(block.scrollWidth).toBeGreaterThan(block.clientWidth)
@@ -156,6 +158,15 @@ export const WideContent: Story = {
       },
       { timeout: 10000 },
     )
+    const block = editor
+      .querySelector('svg[id^="numen-mermaid-"]')
+      ?.closest<HTMLElement>('.cm-scroll-block')
+    const button = block?.querySelector('button')
+    if (!block || !button) throw new Error('The diagram has no size button')
+    await userEvent.click(button)
+    await waitFor(() => expect(block.scrollWidth).toBeGreaterThan(block.clientWidth))
+    await userEvent.click(button)
+    await waitFor(() => expect(block.scrollWidth).toBe(block.clientWidth))
   },
 }
 

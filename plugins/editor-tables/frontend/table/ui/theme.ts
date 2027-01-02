@@ -6,15 +6,15 @@ export const theme = EditorView.baseTheme({
     '--editor-cell-padding': '0.25rem 0.5rem',
     '--editor-grow': '1rem',
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) var(--editor-grow)',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     gridTemplateRows: 'auto var(--editor-grow)',
     gap: '0.125rem',
-    padding: 'var(--editor-block-gap) var(--editor-block-gutter, 0)',
+    padding: 'var(--editor-block-gap) 0',
   },
-  '.cm-table-scroll': {
-    gridColumn: '1',
-    gridRow: '1',
-    overflowX: 'auto',
+  '.cm-table-body': {
+    display: 'grid',
+    gridTemplateColumns: '1fr var(--editor-grow)',
+    gap: '0.125rem',
   },
   '.cm-table table': {
     borderCollapse: 'collapse',
@@ -37,8 +37,10 @@ export const theme = EditorView.baseTheme({
     padding: '0',
     transition: 'opacity var(--numen-motion-hover) var(--numen-easing)',
   },
-  '.cm-add-column': { gridColumn: '2', gridRow: '1' },
-  '.cm-add-row': { gridColumn: '1', gridRow: '2' },
+  '.cm-add-row': {
+    marginInlineStart: 'var(--editor-block-gutter, 0)',
+    marginInlineEnd: 'calc(var(--editor-block-gutter, 0) + var(--editor-grow) + 0.125rem)',
+  },
   '.cm-table:hover .cm-add-column, .cm-table:hover .cm-add-row': { opacity: '1' },
   '@media (hover: none), (pointer: coarse)': {
     '.cm-table': { '--editor-grow': '2rem' },

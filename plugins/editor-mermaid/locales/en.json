@@ -1,4 +1,5 @@
 {
   "plugin.description": "Draw Mermaid diagrams in notes",
-  "plugin.feature": "Mermaid"
+  "plugin.feature": "Mermaid",
+  "diagram.fullSize": "Full size"
 }
