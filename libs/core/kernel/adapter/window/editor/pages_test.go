@@ -96,7 +96,7 @@ func getResponse(tb testing.TB, handler http.Handler, path string) *httptest.Res
 // reaching the network: a remote `url()` is blocked unless `style-src` permits its origin.
 func TestHandler_AppliesOneContentSecurityPolicy(t *testing.T) {
 	t.Parallel()
-	target := csp.Sources{Images: []string{"blob:"}, Fonts: []string{"data:"}}.Policy()
+	target := csp.Sources{Images: []string{"blob:", "https:"}, Fonts: []string{"data:"}}.Policy()
 
 	handler := newBareServices().NewHandler(http.NotFoundHandler())
 	for _, path := range []string{"", "/", "/index.html", "/built/index.css"} {

@@ -21,7 +21,7 @@ func (s pageSet) getPolicy(played []string) string {
 		frames = append(frames, s.plugins.ListFrameOrigins()...)
 	}
 	return csp.Sources{
-		Images: []string{"blob:"},
+		Images: []string{"blob:", "https:"},
 		Fonts:  []string{"data:"},
 		Media:  played,
 		Frames: frames,

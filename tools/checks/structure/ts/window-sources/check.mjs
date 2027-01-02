@@ -131,7 +131,7 @@ export function findShellSettingsSections(files) {
 /** The policy of the phone's page, exactly: what the WebView may load. */
 export const MOBILE_POLICY = {
   'default-src': ["'self'"],
-  'img-src': ["'self'", 'data:', 'blob:'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https:'],
   'style-src': ["'self'", "'unsafe-inline'"],
   'font-src': ["'self'", 'data:'],
   'connect-src': ["'self'", 'http://127.0.0.1:*'],

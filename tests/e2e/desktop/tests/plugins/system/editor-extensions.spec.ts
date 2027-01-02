@@ -17,6 +17,32 @@ const survey = readFileSync(new URL('Lake survey.md', fixture), 'utf8')
 const log = readFileSync(new URL('Survey log.md', fixture), 'utf8')
 const picture = readFileSync(new URL('lake.png', fixture))
 
+test(
+  'loads an HTTPS picture without sending the editor address',
+  { tag: '@smoke' },
+  async ({ page, request }) => {
+    const address = 'https://images.example.org/lake.png'
+    await page.route(address, (route) => route.fulfill({ contentType: 'image/png', body: picture }))
+    const path = await createNoteWithBody(
+      request,
+      createUniqueTitle('Remote picture'),
+      'notes',
+      `North shore\n\n![Lake|250](${address})`,
+    )
+    try {
+      const loading = page.waitForRequest(address)
+      await openFromFiles(page, ['notes', path])
+      const image = getNotePanel(page, path).locator('.cm-picture img')
+      await expect(image).toHaveJSProperty('naturalWidth', 480)
+      await expect(image).toHaveAttribute('width', '250')
+      expect((await loading).headers()['referer']).toBeUndefined()
+    } finally {
+      await page.close()
+      await destroyNote(request, path)
+    }
+  },
+)
+
 async function transferPicture(
   editor: Locator,
   name: string,

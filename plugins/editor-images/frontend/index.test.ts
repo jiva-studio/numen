@@ -90,6 +90,7 @@ it('draws an external image without reading a vault file', async () => {
   )
   const image = element.querySelector('img')
   expect(image?.src).toBe('https://example.org/lake.png')
+  expect(image?.referrerPolicy).toBe('no-referrer')
   expect(image?.alt).toBe('Lake')
   expect(image?.width).toBe(320)
 })

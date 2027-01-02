@@ -98,6 +98,7 @@ export function createPictures(files: VaultAttachments | undefined) {
         picture.classList.add('cm-picture-lost')
       })
       if (isWebAddress(address)) {
+        picture.referrerPolicy = 'no-referrer'
         picture.src = address
         return
       }
