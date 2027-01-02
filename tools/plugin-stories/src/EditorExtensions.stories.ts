@@ -133,6 +133,8 @@ export const WideContent: Story = {
     const editor = getEditor(canvasElement)
     const page = editor.closest<HTMLElement>('.cm-scroller')
     if (!page) throw new Error('The editor is missing its scroll area')
+    // The phone application insets blocks by the gutter of the text.
+    editor.style.setProperty('--editor-block-gutter', '24px')
     await waitFor(
       async () => {
         const image = editor.querySelector<HTMLImageElement>('.cm-picture img')
@@ -141,10 +143,25 @@ export const WideContent: Story = {
         const diagram = editor.querySelector('svg[id^="numen-mermaid-"]')
         const blocks = [
           editor.querySelector<HTMLElement>('.cm-table-scroll'),
-          editor.querySelector<HTMLElement>('.katex-display'),
+          editor.querySelector('.katex-display')?.closest<HTMLElement>('.cm-scroll-block'),
           editor.querySelector<HTMLElement>('.cm-inline-math'),
-          diagram?.parentElement,
         ]
+        const scrollBlock = diagram?.closest<HTMLElement>('.cm-scroll-block')
+        if (!diagram || !scrollBlock) throw new Error('The diagram is missing')
+        await expect(scrollBlock.scrollWidth).toBe(scrollBlock.clientWidth)
+        // A wide block clips at the edges of the page.
+        for (const block of [blocks[0], blocks[1], scrollBlock]) {
+          const edges = block?.getBoundingClientRect()
+          await expect(edges?.left).toBeCloseTo(editor.getBoundingClientRect().left, 0)
+          await expect(edges?.right).toBeCloseTo(editor.getBoundingClientRect().right, 0)
+          // Its content starts where the text does.
+          if (block) block.scrollLeft = 0
+          const content = block?.querySelector('.cm-scroll-content > *')
+          await expect(content?.getBoundingClientRect().left).toBeCloseTo(
+            (edges?.left ?? 0) + 24,
+            0,
+          )
+        }
         for (const block of blocks) {
           if (!block) throw new Error('A wide block is missing')
           await expect(block.scrollWidth).toBeGreaterThan(block.clientWidth)
@@ -156,6 +173,19 @@ export const WideContent: Story = {
       },
       { timeout: 10000 },
     )
+    const block = editor
+      .querySelector('svg[id^="numen-mermaid-"]')
+      ?.closest<HTMLElement>('.cm-scroll-block')
+    const button = block?.querySelector('button')
+    if (!block || !button) throw new Error('The diagram has no size button')
+    await userEvent.click(button)
+    await waitFor(() => expect(block.scrollWidth).toBeGreaterThan(block.clientWidth))
+    block.scrollLeft = block.scrollWidth
+    await expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
+      page.getBoundingClientRect().right,
+    )
+    await userEvent.click(button)
+    await waitFor(() => expect(block.scrollWidth).toBe(block.clientWidth))
   },
 }
 

@@ -15,6 +15,14 @@ function revealSource(view: EditorView, element: HTMLElement, length: number): v
   view.focus()
 }
 
+function createScrollBlock(content: HTMLElement): HTMLElement {
+  const block = doc.createElement('div')
+  block.className = 'cm-scroll-block'
+  content.className = 'cm-scroll-content'
+  block.append(content)
+  return block
+}
+
 // CodeMirror can reuse the same element for a new, equal widget.
 const disposals = new WeakMap<HTMLElement, () => void>()
 
@@ -40,14 +48,16 @@ export class RenderWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const element = doc.createElement(this.renderer.display === 'block' ? 'div' : 'span')
+    const isBlock = this.renderer.display === 'block'
+    const element = doc.createElement(isBlock ? 'div' : 'span')
+    const container = isBlock ? createScrollBlock(element) : element
     const controller = new AbortController()
     let result: Disposable | undefined
     const onClick = () => revealSource(view, element, this.input.source.length)
-    element.addEventListener('click', onClick)
-    disposals.set(element, () => {
+    container.addEventListener('click', onClick)
+    disposals.set(container, () => {
       controller.abort()
-      element.removeEventListener('click', onClick)
+      container.removeEventListener('click', onClick)
       result?.dispose()
     })
     const onReady = (value: Disposable | void) => {
@@ -64,7 +74,7 @@ export class RenderWidget extends WidgetType {
       const message = doc.createElement('span')
       message.textContent = error instanceof Error ? error.message : String(error)
       element.append(' ', message)
-      element.className = 'cm-render-error'
+      element.classList.add('cm-render-error')
       view.requestMeasure()
     }
     try {
@@ -75,7 +85,7 @@ export class RenderWidget extends WidgetType {
     } catch (error) {
       onError(error)
     }
-    return element
+    return container
   }
 
   override destroy(element: HTMLElement): void {
