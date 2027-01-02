@@ -1,4 +1,4 @@
-import { effectScope, nextTick, ref, shallowRef } from 'vue'
+import { effectScope, nextTick, ref, shallowRef, watch } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { useFieldScroll } from './useFieldScroll'
 
@@ -15,6 +15,7 @@ const createField = async (isOpenAtFirst = true) => {
   const text = ref('a long draft')
   const isWide = ref(false)
   const isOpen = ref(isOpenAtFirst)
+  const shownHeight = ref<number>()
   const recognition = shallowRef<{ draft: string }>()
   const isLong = effectScope().run(() =>
     useFieldScroll(field, {
@@ -22,6 +23,7 @@ const createField = async (isOpenAtFirst = true) => {
       isWide,
       isOpen: () => isOpen.value,
       getRecognition: () => recognition.value,
+      getShownHeight: () => shownHeight.value,
     }),
   )!
   field.value = input
@@ -36,7 +38,7 @@ const createField = async (isOpenAtFirst = true) => {
     recognition.value = { draft }
     text.value = draft
   }
-  return { input, field, text, isLong, isWide, isOpen, scrollAfter, hear }
+  return { input, field, text, isLong, isWide, isOpen, shownHeight, scrollAfter, hear }
 }
 
 describe('the scroll of a message field', () => {
@@ -56,6 +58,44 @@ describe('the scroll of a message field', () => {
     expect(await scrollAfter(() => hear('buy'))).toBe(HEIGHT)
     expect(await scrollAfter(() => hear('buy peas'))).toBe(HEIGHT)
     expect(await scrollAfter(() => (isWide.value = true))).toBe(HEIGHT)
+  })
+
+  it('reads the new height after the draft changes the layout', async () => {
+    const { input, text, hear, isLong } = await createField()
+    Object.assign(input, { scrollHeight: VISIBLE_HEIGHT })
+    input.scrollTop = 0
+    const stop = watch(text, () => {
+      Object.assign(input, { scrollHeight: HEIGHT })
+    })
+    hear('buy peas')
+    await nextTick()
+    stop()
+    expect(isLong.value).toBe(true)
+    expect(input.scrollTop).toBe(HEIGHT)
+  })
+
+  it('scrolls to the last visible line of a dictation including the padding', async () => {
+    const { input, hear, shownHeight } = await createField()
+    input.style.paddingBlockEnd = '8px'
+    shownHeight.value = 130
+    hear('buy peas')
+    await nextTick()
+    expect(input.scrollTop).toBe(38)
+    shownHeight.value = 150
+    await nextTick()
+    expect(input.scrollTop).toBe(58)
+  })
+
+  it('leaves the scroll alone once the field is at or past its end', async () => {
+    const { input, hear } = await createField()
+    input.scrollTop = HEIGHT - VISIBLE_HEIGHT
+    hear('buy')
+    await nextTick()
+    expect(input.scrollTop).toBe(200)
+    input.scrollTop = 205
+    hear('buy peas')
+    await nextTick()
+    expect(input.scrollTop).toBe(205)
   })
 
   it('stays when the text is typed, also when the typing changes the width', async () => {
@@ -82,7 +122,7 @@ describe('the scroll of a message field', () => {
     text.value = 'a longer draft'
     await nextTick()
     expect(isLong.value).toBe(true)
-    Object.assign(input, { scrollHeight: VISIBLE_HEIGHT })
+    Object.assign(input, { scrollHeight: VISIBLE_HEIGHT + 1 })
     text.value = 'peas'
     await nextTick()
     expect(isLong.value).toBe(false)

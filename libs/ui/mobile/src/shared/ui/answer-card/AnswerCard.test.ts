@@ -15,21 +15,21 @@ const mountCard = (props: Partial<InstanceType<typeof AnswerCard>['$props']> = {
 
 const pointer = (clientY: number) => ({ clientY, button: 0 })
 
-function mountAtLimit() {
+function mountAtLimit(roomHeight = 800, sheetHeight = 400) {
   vi.spyOn(browserViewport, 'watchFreeSpace').mockImplementation((report) => {
-    report({ width: 320, height: 800 })
+    report({ width: 320, height: roomHeight })
     return vi.fn()
   })
   vi.spyOn(browserViewport, 'watchWhole').mockImplementation((_sheet, report) => {
-    report({ width: 320, height: 400 })
+    report({ width: 320, height: sheetHeight })
     return vi.fn()
   })
   return mountCard({ text: 'Peas go out in March. '.repeat(40) })
 }
 
-function pressHandle(card: ReturnType<typeof mountCard>) {
+function pressHandle(card: ReturnType<typeof mountCard>, height = 400) {
   const sheet = card.get('.answer-card__sheet').element
-  vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 320, 400))
+  vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 320, height))
   const handle = card.get('.answer-card__handle').element
   const press = { pointerId: 1, isPrimary: true }
   handle.dispatchEvent(new PointerEvent('pointerdown', { ...press, clientY: 100 }))
@@ -119,11 +119,79 @@ describe('an answer card', () => {
     expect(card.get('.answer-card__handle').element).toBe(handle.element)
   })
 
+  it('shows the resize handle within one pixel of half the available height', async () => {
+    const card = mountAtLimit(800, 399)
+    await nextTick()
+    expect(card.find('.answer-card__handle').exists()).toBe(true)
+  })
+
+  it.each([
+    [0, 0],
+    [800, 398],
+  ])('hides the handle with room %i and sheet %i', async (room, height) => {
+    const card = mountAtLimit(room, height)
+    await nextTick()
+    expect(card.find('.answer-card__handle').exists()).toBe(false)
+  })
+
+  it('follows the pointer up, keeps the chosen height and returns to the original limit', async () => {
+    const card = mountAtLimit()
+    await nextTick()
+    const sheet = card.get('.answer-card__sheet')
+    expect(sheet.attributes('style') ?? '').not.toContain('block-size')
+    const raise = pressHandle(card)
+    await raise('pointermove', 0)
+    expect(sheet.attributes('style')).toContain('block-size: 500px')
+    expect(card.classes()).toContain('answer-card--moving')
+    await raise('pointerup', 0)
+    expect(sheet.attributes('style')).toContain('block-size: 500px')
+    expect(card.classes()).not.toContain('answer-card--moving')
+
+    const lower = pressHandle(card, 500)
+    await lower('pointermove', 200)
+    await lower('pointerup', 200)
+    expect(sheet.attributes('style') ?? '').not.toContain('block-size')
+    expect(card.emitted('dismiss')).toBeUndefined()
+  })
+
+  it('dismisses on release at the threshold after a shorter move', async () => {
+    const card = mountAtLimit()
+    await nextTick()
+    const drag = pressHandle(card)
+    await drag('pointermove', 120)
+    await drag('pointerup', 148)
+    expect(card.emitted('dismiss')).toHaveLength(1)
+    expect(card.get('.answer-card__sheet').attributes('style')).toContain('block-size: 376px')
+  })
+
+  it.each([
+    [2, true, 400],
+    [0, false, 400],
+    [0, true, 0],
+  ] as const)(
+    'ignores a press with button %i, primary %s and height %i',
+    async (button, isPrimary, height) => {
+      const card = mountAtLimit()
+      await nextTick()
+      const sheet = card.get('.answer-card__sheet').element
+      vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 320, height))
+      const press = { pointerId: 1, isPrimary, button }
+      card
+        .get('.answer-card__handle')
+        .element.dispatchEvent(new PointerEvent('pointerdown', { ...press, clientY: 100 }))
+      window.dispatchEvent(new PointerEvent('pointermove', { ...press, clientY: 200 }))
+      window.dispatchEvent(new PointerEvent('pointerup', { ...press, clientY: 200 }))
+      await nextTick()
+      expect(card.emitted('dismiss')).toBeUndefined()
+    },
+  )
+
   it('dismisses once at the swipe threshold while the pointer is still down', async () => {
     const card = mountAtLimit()
     await nextTick()
     const drag = pressHandle(card)
     await drag('pointermove', 147)
+    expect(card.get('.answer-card__sheet').attributes('style')).toContain('block-size: 376.5px')
     expect(card.emitted('dismiss')).toBeUndefined()
     await drag('pointermove', 148)
     expect(card.emitted('dismiss')).toHaveLength(1)

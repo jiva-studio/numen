@@ -42,9 +42,30 @@ describe('the waves of a dictation', () => {
 
   it('start at the right edge and run to the left', () => {
     const [newest, next] = getTrailBars(hearFor(1, 1000), BOX)
+    expect(newest!.width).toBe(2.5)
     expect(newest!.x + newest!.width).toBeLessThanOrEqual(BOX.width)
     expect(newest!.x).toBeGreaterThan(BOX.width * 0.9)
     expect(next!.x).toBeLessThan(newest!.x)
+  })
+
+  it('advance by elapsed time with a hundred millisecond limit', () => {
+    expect(advanceTrail(EMPTY_TRAIL, 1, 20, BOX).count).toBe(0)
+    const trail = advanceTrail(EMPTY_TRAIL, 1, 500, BOX)
+    expect(trail.count).toBe(1)
+    expect(trail.progress).toBeCloseTo(0.1)
+    expect(advanceTrail(trail, 1, 100, BOX).count).toBe(2)
+  })
+
+  it('keep the same ripple on a silent bar as it moves left', () => {
+    const first = advanceTrail(EMPTY_TRAIL, 0, 100, BOX)
+    const second = advanceTrail(first, 0, 100, BOX)
+    const height = getHeights(first)[0]!
+    expect(height).toBeCloseTo(4.403, 2)
+    expect(getHeights(second)[1]).toBe(height)
+  })
+
+  it('leave no bars in a box with no height', () => {
+    expect(advanceTrail(EMPTY_TRAIL, 1, 100, { width: 200, height: 0 }).levels).toEqual([])
   })
 
   it('keep the height a bar was made with after the voice goes quiet', () => {

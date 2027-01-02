@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getSwipeStep, isDismissDrag } from '.'
+import { getDragAxis, getSwipeStep, isDismissDrag, isToastSwipe } from '.'
 
 describe('a swipe across a row of screens', () => {
   it('goes to the next screen when the finger moves left far enough', () => {
@@ -27,6 +27,19 @@ describe('a swipe across a row of screens', () => {
   })
 })
 
+describe('a toast that follows a finger', () => {
+  it('settles its direction at six pixels and takes a diagonal as vertical', () => {
+    expect(getDragAxis(5, -5)).toBeUndefined()
+    expect(getDragAxis(6, -5)).toBe('across')
+    expect(getDragAxis(6, -6)).toBe('up')
+  })
+
+  it('goes away at seventy pixels across or past twenty-four pixels up', () => {
+    expect(isToastSwipe('across', -70)).toBe(true)
+    expect(isToastSwipe('up', -24)).toBe(false)
+  })
+})
+
 describe('a card that follows a finger', () => {
   it('goes away past the distance, or after a short flick down', () => {
     expect(isDismissDrag(25, 0)).toBe(true)
@@ -37,5 +50,6 @@ describe('a card that follows a finger', () => {
     expect(isDismissDrag(24, 0.5)).toBe(false)
     expect(isDismissDrag(6, 2)).toBe(false)
     expect(isDismissDrag(80, -0.6)).toBe(false)
+    expect(isDismissDrag(80, -0.5)).toBe(false)
   })
 })
