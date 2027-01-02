@@ -38,6 +38,21 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).hidden.size).toBe(1)
   })
 
+  it('splits a folded title into visible text on both sides of the body', () => {
+    const text = '> [!note]- Field notes\n> First\n> Second\n\nNext'
+    const at = text.indexOf('notes')
+    const state = openNote(text).update({ selection: { anchor: at } }).state
+    const next = state.update({
+      changes: { from: at, insert: '\n> ' },
+      selection: { anchor: at + 3 },
+      userEvent: 'input',
+    }).state
+    const expected = '> [!note]- Field \n> First\n> Second\nnotes\n\nNext'
+    expect(next.doc.toString()).toBe(expected)
+    expect(next.selection.main.head).toBe(expected.indexOf('notes'))
+    expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\nnotes'))
+  })
+
   it.each(['', '\n'])(
     'keeps text typed after the last folded line outside the body %s',
     (ending) => {

@@ -79,7 +79,9 @@ function createNoteStore(
           ? notes.writeNote(name, body, baseline)
           : Promise.resolve(asFailure(t('note.vaultClosed'))),
     }
-    const entry = members.get(key) ?? createEntry(scoped, path, timer)
+    const current = members.get(key)
+    const entry =
+      current && !current.status.isMissing.value ? current : createEntry(scoped, path, timer)
     entry.reader.retryRead()
     members.set(key, entry)
     entries.set(id, entry)

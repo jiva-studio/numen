@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import { asFailure, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -10,16 +10,16 @@ type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
 export function createEntry(notes: NoteFiles, path: string, timer: Timer) {
   const target = ref(path)
-  const note = createOpenNote(notes, target)
+  const missingError = ref('')
+  const note = createOpenNote(notes, target, missingError)
   const error = ref('')
-  const isMissing = ref(false)
+  const isMissing = computed(() => Boolean(missingError.value))
   const hasRead = ref(false)
   const ids = new Set<string>()
 
   async function run(call: () => Promise<Result<null>>): Promise<Result<null>> {
     try {
       const result = await call()
-      isMissing.value = !result.ok && 'isMissing' in result && hasRead.value && note.hasEdits()
       error.value = result.ok ? '' : result.error
       return result
     } catch (failure) {
@@ -69,7 +69,7 @@ export function createEntry(notes: NoteFiles, path: string, timer: Timer) {
       retryRead,
       hasRead,
     },
-    status: { error, isMissing },
+    status: { error: computed(() => error.value || missingError.value), isMissing },
     saver,
     save,
     setBody(body: string) {

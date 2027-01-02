@@ -132,13 +132,18 @@ function moveBreakAfterBody(tr: Transaction) {
   const { selection } = tr.startState
   if (!selection.main.empty || selection.ranges.length !== 1) return tr
   const at = selection.main.head
-  const body = tr.startState.field(calloutState).hidden.iter(at + 1)
-  if (body.from !== at + 1 || !tr.changes.touchesRange(at)) return tr
+  const line = tr.startState.doc.lineAt(at)
+  const body = tr.startState.field(calloutState).hidden.iter(line.to + 1)
+  if (body.from !== line.to + 1 || !tr.changes.touchesRange(at)) return tr
   const inserted = tr.newDoc.sliceString(at, tr.changes.mapPos(at, 1))
   if (!/^\n(?:> ?)?$/u.test(inserted)) return tr
+  const tail = tr.startState.sliceDoc(at, line.to)
   return {
-    changes: { from: body.to, insert: '\n' },
-    selection: { anchor: body.to + 1 },
+    changes: [
+      { from: at, to: line.to },
+      { from: body.to, insert: '\n' + tail },
+    ],
+    selection: { anchor: body.to + 1 - tail.length },
     userEvent: 'input',
     scrollIntoView: true,
   }

@@ -43,6 +43,34 @@ it('resolves a wiki image in another folder without reading unrelated files', as
   handle?.dispose()
 })
 
+it('refreshes a wiki image immediately when its folder is renamed', async () => {
+  let folder = 'Images'
+  const files: VaultAttachments = {
+    list: async (path) => {
+      if (!path)
+        return [{ name: folder, path: folder, isFolder: true, isNote: false, type: 'folder' }]
+      return [
+        {
+          name: 'lake.png',
+          path: folder + '/lake.png',
+          isFolder: false,
+          isNote: false,
+          type: 'file',
+        },
+      ]
+    },
+    readBytes: vi.fn(async () => asValue(new Uint8Array([1]))),
+    createBytes: vi.fn(),
+  }
+  const { refresh, result } = drawImage(files, '![[lake.png]]')
+  const handle = await result
+  await vi.waitFor(() => expect(files.readBytes).toHaveBeenCalledWith('Images/lake.png'))
+  folder = 'Photos'
+  refresh(['Images', 'Photos'], ['Images', 'Photos'])
+  await vi.waitFor(() => expect(files.readBytes).toHaveBeenLastCalledWith('Photos/lake.png'))
+  handle?.dispose()
+})
+
 it('draws a missing wiki image when it arrives without replacing the widget', async () => {
   vi.stubGlobal(
     'URL',

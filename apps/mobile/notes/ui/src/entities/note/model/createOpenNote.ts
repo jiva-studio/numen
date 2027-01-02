@@ -48,7 +48,7 @@ function createTextWriter(
  * reads and writes run one at a time, and each starts from what the one before it left. Edits stay as they are when the
  * note changes elsewhere: the core writes them and keeps the other version in a conflict copy.
  */
-export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
+export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>, missingError = ref('')) {
   const text = createEditedText()
   const writeText = createTextWriter(notes, path, text)
   const runAfterLastCall = createCallQueue()
@@ -58,8 +58,13 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
   let isRefreshPending = false
 
   async function readCurrent(discardEdits = false): Promise<Result<NoteRead>> {
+    if (missingError.value && !discardEdits) return asFailure(missingError.value)
     const answer = await notes.readNote(toValue(path))
-    if (!answer.ok) return answer
+    if (!answer.ok) {
+      if ('isMissing' in answer && hasRead && text.hasEdits()) missingError.value = answer.error
+      return answer
+    }
+    missingError.value = ''
     text.applyRead(answer.value, discardEdits)
     hasRead = true
     return answer
@@ -97,9 +102,18 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
   async function write(canCreate: boolean): Promise<Result<null>> {
     if (!hasRead) return asFailure(t('note.notRead'))
     if (!text.hasEdits()) return asValue(null)
+    if (missingError.value) {
+      if (!canCreate) return asFailure(missingError.value)
+      const current = await notes.readNote(toValue(path))
+      if (current.ok) return asFailure(t('errors.changedOutside'))
+      if (!('isMissing' in current)) return current
+    }
     isWriting = true
     try {
-      return await writeText(canCreate)
+      const answer = await writeText(canCreate)
+      if (answer.ok) missingError.value = ''
+      else if ('isMissing' in answer) missingError.value = answer.error
+      return answer
     } finally {
       isWriting = false
     }

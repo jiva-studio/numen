@@ -11,6 +11,7 @@ export {
   getRelationErrorWords,
   getRenamedPath,
   isNotePath,
+  normalizeName,
   isUnsavedBuffersError,
   UnsavedBuffersError,
   isSharedCommand,

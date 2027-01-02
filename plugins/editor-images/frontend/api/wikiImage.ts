@@ -69,15 +69,18 @@ export function createImageIndex(files: VaultAttachments) {
 
   function invalidate(paths?: readonly string[]) {
     index = undefined
-    if (
-      !paths?.length ||
-      paths.some((path) => !getImageType(path) || !folders.has(getFolder(path)))
-    ) {
+    if (!paths?.length) {
       folders = new Map()
       return
     }
     folders = new Map(folders)
-    for (const path of paths) folders.delete(getFolder(path))
+    for (const path of paths) {
+      folders.delete(getFolder(path))
+      if (getImageType(path)) continue
+      for (const folder of folders.keys()) {
+        if (folder === path || folder.startsWith(path + '/')) folders.delete(folder)
+      }
+    }
   }
 
   async function find(note: string, name: string): Promise<string | undefined> {
