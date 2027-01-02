@@ -70,6 +70,53 @@ func TestKeepSimilarDropsTheChunksBelowTheFloorAndOfAnotherSize(t *testing.T) {
 	}
 }
 
+func TestCoarseSearchStopsOnShortPageOrBelowFloor(t *testing.T) {
+	for _, tc := range []struct {
+		ids    []domain.ChunkID
+		vector []byte
+		want   int
+	}{
+		{[]domain.ChunkID{"a"}, []byte{127, 0}, 1},
+		{[]domain.ChunkID{"a", "b"}, []byte{0, 127}, 0},
+	} {
+		vectors := &stubVectorQueries{
+			coarseFn: func(context.Context, domain.VaultID, source.CoarseQuery) ([]domain.ChunkID, error) {
+				return tc.ids, nil
+			},
+			storedFn: func(context.Context, source.StoredVectorQuery) ([]source.StoredVector, error) {
+				return []source.StoredVector{{Chunk: "a", Vector: tc.vector}}, nil
+			},
+		}
+		m := &meaningSearch{vectors: vectors, req: &searchquery.Evaluation{Floor: 0.5, Limits: searchquery.Limits{CandidatesPerCondition: 2, CoarseOversample: 1, MaxCoarseCandidates: 8}}, warnings: &warnings{}}
+		scope := searchquery.Scope{Predicate: searchquery.Node{Operator: searchquery.OperatorAnd}}
+		got, err := m.searchCoarse(t.Context(), scope, []float32{1, 0})
+		if err != nil || len(got) != tc.want || len(vectors.coarseReq) != 1 || len(m.warnings.list) != 0 {
+			t.Errorf("results = %v, error = %v, requests = %v, warnings = %v", got, err, vectors.coarseReq, m.warnings.list)
+		}
+	}
+}
+
+func TestMeaningIncludesExactFloorAndStopsAtCandidateCount(t *testing.T) {
+	m := &meaningSearch{
+		req:      &searchquery.Evaluation{Floor: 1, Limits: searchquery.Limits{CandidatesPerCondition: 1, CoarseOversample: 1, MaxCoarseCandidates: 4}},
+		warnings: &warnings{},
+	}
+	vectors := &stubVectorQueries{
+		coarseFn: func(context.Context, domain.VaultID, source.CoarseQuery) ([]domain.ChunkID, error) {
+			return []domain.ChunkID{"a"}, nil
+		},
+		storedFn: func(context.Context, source.StoredVectorQuery) ([]source.StoredVector, error) {
+			return []source.StoredVector{{Chunk: "a", Vector: []byte{127, 0}}}, nil
+		},
+	}
+	m.vectors = vectors
+	scope := searchquery.Scope{Predicate: searchquery.Node{Operator: searchquery.OperatorAnd}}
+	got, err := m.searchCoarse(t.Context(), scope, []float32{1, 0})
+	if err != nil || len(got) != 1 || got[0].id != "a" || len(vectors.coarseReq) != 1 || len(m.warnings.list) != 0 {
+		t.Errorf("results = %v, error = %v, requests = %v, warnings = %v", got, err, vectors.coarseReq, m.warnings.list)
+	}
+}
+
 func TestSearchCoarseDoublesTheLimitUpToItsMaximumAndWarns(t *testing.T) {
 	t.Parallel()
 	vectors := &stubVectorQueries{
@@ -92,7 +139,7 @@ func TestSearchCoarseDoublesTheLimitUpToItsMaximumAndWarns(t *testing.T) {
 			Limits: searchquery.Limits{
 				CandidatesPerCondition: 2,
 				CoarseOversample:       2,
-				MaxCoarseCandidates:    8,
+				MaxCoarseCandidates:    16,
 			},
 		},
 	}
@@ -100,8 +147,8 @@ func TestSearchCoarseDoublesTheLimitUpToItsMaximumAndWarns(t *testing.T) {
 	if err != nil || len(found) != 0 {
 		t.Fatalf("searchCoarse = (%v, %v), want nothing", found, err)
 	}
-	if got := vectors.coarseReq; len(got) != 2 || got[0].Limit != 4 || got[1].Limit != 8 || got[0].PathPrefix != "notes/" {
-		t.Errorf("the requests = %+v, want the limits 4 and 8 in notes/", got)
+	if got := vectors.coarseReq; len(got) != 3 || got[0].Limit != 4 || got[1].Limit != 8 || got[2].Limit != 16 || got[0].PathPrefix != "notes/" {
+		t.Errorf("the requests = %+v, want the limits 4, 8 and 16 in notes/", got)
 	}
 	if len(m.warnings.list) != 1 {
 		t.Errorf("warnings = %v, want one", m.warnings.list)

@@ -127,8 +127,8 @@ func TestRepeatedSearchesBoundOutstandingCallsAndResumeWhenTheSourceRecovers(t *
 		}
 		close(release)
 		synctest.Wait()
-		if count := len(started); count > 4 {
-			t.Errorf("%d source calls still running after ten timed-out searches, want at most four", count)
+		if count := len(started); count != 4 {
+			t.Errorf("%d source calls still running after ten timed-out searches, want exactly four", count)
 		}
 		if count := len(diagnostics); count != 0 {
 			t.Errorf("source failures reported = %d, want none for searches the source was too slow for", count)

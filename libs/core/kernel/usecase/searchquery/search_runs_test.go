@@ -41,6 +41,22 @@ func TestSearchTaskIdentifiesTheRunningQuery(t *testing.T) {
 	}
 }
 
+func TestReadCancellationDuringPositiveWait(t *testing.T) {
+	w := newRunWorld(t, searchrundomain.DefaultPolicy())
+	q := w.hold(`words("tide")`)
+	defer close(q.release)
+	id := w.start(t, owner, `words("tide")`)
+	<-w.index.started
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := w.runs.Get.Execute(ctx, searchquery.Read{Owner: owner, ID: id, Wait: time.Nanosecond}); !errors.Is(err, context.Canceled) {
+		t.Errorf("read = %v, want cancellation", err)
+	}
+	if _, err := w.runs.Get.Execute(ctx, searchquery.Read{Owner: owner, ID: id}); err != nil {
+		t.Errorf("read with no wait = %v, want current state", err)
+	}
+}
+
 func TestAStartReturnsBeforeTheSearchEndsAndAReadWaitsForTheEnd(t *testing.T) {
 	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
@@ -273,8 +289,8 @@ func TestAReadDuringTheRerankReturnsThePartialResults(t *testing.T) {
 	id := w.start(t, owner, `words("tide").rerank()`)
 	<-w.index.started
 
-	during, err := w.runs.Get.Execute(t.Context(), searchquery.Read{Owner: owner, ID: id})
-	if err != nil || !during.Record.IsPartial || !slices.Equal(getPagePaths(during), []string{"a.md", "b.md"}) || during.NextPageToken != "" {
+	during, err := w.runs.Get.Execute(t.Context(), searchquery.Read{Owner: owner, ID: id, PageToken: "invalid", PageSize: 1})
+	if err != nil || !during.Record.IsPartial || !slices.Equal(getPagePaths(during), []string{"a.md"}) || during.TotalResults != 2 || during.NextPageToken != "" {
 		t.Fatalf("during the rerank %+v (%v), want the partial results", during, err)
 	}
 	close(q.release)

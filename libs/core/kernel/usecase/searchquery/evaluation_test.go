@@ -72,12 +72,12 @@ func TestEvaluationMergesMatchingChunksAndIncludesDocumentOnlyResults(t *testing
 		return searchquery.Document{Path: path, SourceKind: kind}
 	}}
 	candidates := []domain.SearchResult{
-		{Path: "a.md", ChunkID: "a", Length: 4},
-		{Path: "b.md", ChunkID: "b", Length: 4},
-		{Path: "a.md", ChunkID: "c", Start: 4, Length: 4},
 		{Path: "c.md", ChunkID: "d", Length: 4},
+		{Path: "b.md", ChunkID: "b", Length: 4},
+		{Path: "a.md", ChunkID: "a", Length: 4},
+		{Path: "a.md", ChunkID: "c", Start: 4, Length: 4},
 	}
-	scores := [][]searchquery.ConditionScore{{{IsMatch: true}}, {{IsMatch: true}}, {{IsMatch: true}}, {{IsMatch: false}}}
+	scores := [][]searchquery.ConditionScore{{{IsMatch: false}}, {{IsMatch: true}}, {{IsMatch: true}}, {{IsMatch: true}}}
 	texts := map[string]fileText{"a.md": {prose: "tidetide", isRead: true}, "d.md": {prose: "whole document", isRead: true}}
 	docs := []searchquery.Document{{Path: "a.md"}, {Path: "d.md"}}
 	results := e.evaluate(candidates, scores, texts, docs, searchquery.ScoreWords)

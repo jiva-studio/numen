@@ -92,6 +92,28 @@ func TestFloorPolicyPrefersTheStoredFloorToTheHintAndTheHintToTheDefault(t *test
 	}
 }
 
+func TestFloorPolicyIgnoresMissingRecipeAndInvalidValues(t *testing.T) {
+	vault := domain.Vault{ID: "vault"}
+	store := newMemoryFloors()
+	store.floors[floorKey(vault, "")] = 0.6
+	store.floors[floorKey(vault, "invalid")] = 1.1
+	store.floors[floorKey(vault, "zero")] = 0
+	policy := search.NewFloorPolicy(store, nil, nil)
+	for _, recipe := range []string{"", "invalid", "zero"} {
+		result := policy.Get(t.Context(), vault, recipe)
+		if result.Floor != search.DefaultFloor || result.Stored != 0 || result.Source != search.FloorFromDefault {
+			t.Errorf("recipe %q: floor = %+v, want default", recipe, result)
+		}
+	}
+	store.readErr = errors.New("read failure")
+	if got := policy.GetFloor(t.Context(), vault, "r"); got != search.DefaultFloor {
+		t.Errorf("failed read: floor = %v, want default", got)
+	}
+	if err := search.NewFloorPolicy(nil, nil, nil).Set(t.Context(), vault, "r", 0.6); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestFloorPolicyKeepsAFloorPerVaultAndPerRecipe(t *testing.T) {
 	store := newMemoryFloors()
 	policy := search.NewFloorPolicy(store, nil, nil)

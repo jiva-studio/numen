@@ -244,6 +244,47 @@ func TestSampleSimilaritiesRejectsAQueryOfAnotherWidth(t *testing.T) {
 	}
 }
 
+func TestSimilarityQueriesAtLimitAndAfterCancellation(t *testing.T) {
+	f := newPluginFixture()
+	f.samples.vectors = 1
+	queries := make([]plugin.SimilarityQuery, plugin.MaxSampledQueries)
+	got, err := f.search().SampleSimilarities(t.Context(), getPluginVault(), getSourceModel().Recipe(), queries)
+	if err != nil || len(got.Rows) != len(queries) {
+		t.Errorf("sample = %v, %v, want %d rows", got, err, len(queries))
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := f.search().SampleSimilarities(ctx, getPluginVault(), getSourceModel().Recipe(), queries); !errors.Is(err, context.Canceled) {
+		t.Errorf("sample = %v, want cancellation", err)
+	}
+}
+
+func TestPluginSearchRequiresDescribedModelAndEmbedder(t *testing.T) {
+	f := newPluginFixture()
+	f.embedder.model = searchsource.Description{}
+	if _, err := f.search().EmbedTexts(t.Context(), []string{"river"}); !errors.Is(err, plugin.ErrNoSearchSource) {
+		t.Errorf("undescribed model = %v, want no search source", err)
+	}
+	f.embedder.model = getSourceModel()
+	f.deps.EmbedQueries = nil
+	if _, err := f.search().EmbedTexts(t.Context(), []string{"river"}); !errors.Is(err, plugin.ErrNoSearchSource) {
+		t.Errorf("missing embedder = %v, want no search source", err)
+	}
+}
+
+func TestPluginNearestRequiresPositiveLimit(t *testing.T) {
+	f := newPluginFixture()
+	f.deps.Places = search.NewFindNearest(storedPlace{})
+	for _, limit := range []int{-1, 0, 1} {
+		got, err := f.search().FindNearestChunks(t.Context(), getPluginVault(), sourcedomain.NearestQuery{
+			Recipe: getSourceModel().Recipe(), Vector: []float32{1, 0, 0, 0}, Limit: limit,
+		})
+		if err != nil || len(got) != max(limit, 0) {
+			t.Errorf("limit %d: got %v, %v", limit, got, err)
+		}
+	}
+}
+
 func TestSampleSimilaritiesCapsTheQueries(t *testing.T) {
 	f := newPluginFixture()
 	queries := make([]plugin.SimilarityQuery, plugin.MaxSampledQueries+1)
@@ -264,7 +305,7 @@ func TestACallWithARecipeOfAnotherModelIsRefused(t *testing.T) {
 	if _, err := f.search().SampleSimilarities(ctx, getPluginVault(), other, nil); !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("sampling under another recipe gave %v", err)
 	}
-	if _, err := f.search().GetBestSimilarity(ctx, getPluginVault(), other, []float32{1}); !errors.Is(err, plugin.ErrRecipeMismatch) {
+	if similarity, err := f.search().GetBestSimilarity(ctx, getPluginVault(), other, []float32{1}); similarity != 0 || !errors.Is(err, plugin.ErrRecipeMismatch) {
 		t.Errorf("a best similarity under another recipe gave %v", err)
 	}
 	if _, err := f.search().GetSearchFloor(ctx, getPluginVault(), other); !errors.Is(err, plugin.ErrRecipeMismatch) {

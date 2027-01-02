@@ -32,15 +32,44 @@ func TestFillDocumentsReturnsTheErrorOfTheIndex(t *testing.T) {
 func TestFillDocumentsSetsTheTitleTheTimeAndTheSize(t *testing.T) {
 	t.Parallel()
 	modifiedAt := time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC)
-	u := &EvaluateQuery{documents: &stubDocumentQueries{
-		docs: []searchquery.Document{{Path: "a.md", Title: "Alpha", ModifiedAt: modifiedAt, Size: 42}},
-	}}
-	results := []searchquery.SearchResult{{Document: searchquery.Document{Path: "a.md"}}}
+	lister := &stubDocumentQueries{docs: []searchquery.Document{{Path: "a.md", Title: "Alpha", ModifiedAt: modifiedAt, Size: 42}}}
+	u := &EvaluateQuery{documents: lister}
+	results := []searchquery.SearchResult{{Document: searchquery.Document{Path: "a.md"}}, {Document: searchquery.Document{Path: "b.md"}}}
 	if err := u.FillDocuments(t.Context(), domain.Vault{ID: "v1"}, results); err != nil {
 		t.Fatal(err)
 	}
+	if calls := lister.calls; len(calls) != 1 || !slices.Equal(calls[0].PathPrefixes, []string{"a.md", "b.md"}) {
+		t.Errorf("document requests = %v, want both paths", calls)
+	}
 	if got := results[0].Document; got.Title != "Alpha" || !got.ModifiedAt.Equal(modifiedAt) || got.Size != 42 {
 		t.Fatalf("the document = %+v", got)
+	}
+}
+
+func TestCandidateDocumentsRespectEmptySetAndExactLimit(t *testing.T) {
+	lister := &stubDocumentQueries{docs: []searchquery.Document{{Path: "a.md", SourceKind: domain.KindNote}}}
+	r := newCompareReader(lister, searchquery.Node{Operator: searchquery.OperatorLeaf, Leaf: searchquery.Leaf{Kind: searchquery.LeafSet, SetIndex: 0}})
+	r.req.Limits.MaxDocuments = 1
+	r.sets = []map[string]bool{{}}
+	docs, err := r.listCandidateDocuments(t.Context())
+	if err != nil || len(docs) != 0 || len(lister.calls) != 0 {
+		t.Fatalf("empty set = %v, %v, requests = %v", docs, err, lister.calls)
+	}
+	r.sets[0]["a.md"] = true
+	docs, err = r.listCandidateDocuments(t.Context())
+	if err != nil || len(docs) != 1 || docs[0].Path != "a.md" || !slices.Equal(docs[0].IsInSet, []bool{true}) {
+		t.Errorf("one document = %v, %v, want a.md in set", docs, err)
+	}
+}
+
+func TestNoDocumentListingForChunkOnlyQueries(t *testing.T) {
+	lister := &stubDocumentQueries{}
+	r := newCompareReader(lister, searchquery.Node{Operator: searchquery.OperatorAnd, Children: []searchquery.Node{
+		{Operator: searchquery.OperatorLeaf, Leaf: searchquery.Leaf{Kind: searchquery.LeafWords}},
+	}})
+	docs, err := r.listCandidateDocuments(t.Context())
+	if err != nil || len(docs) != 0 || len(lister.calls) != 0 {
+		t.Errorf("chunk query = %v, %v, requests = %v", docs, err, lister.calls)
 	}
 }
 

@@ -58,11 +58,26 @@ func TestFindSetsReturnsTheErrorOfTheFrontmatterCount(t *testing.T) {
 	}
 }
 
+func TestPropertySetWithoutFrontmatterErrors(t *testing.T) {
+	r := newSetReader(&stubNoteContents{}, searchquery.SetCondition{Function: searchquery.FunctionHasProperty, Key: "k"})
+	if err := r.findSets(t.Context()); err != nil || len(r.warnings.list) != 0 {
+		t.Errorf("sets = %v, warnings = %v, want success without warnings", err, r.warnings.list)
+	}
+}
+
 func TestGetMembershipHasOneFieldForEachSet(t *testing.T) {
 	t.Parallel()
 	r := &documentReader{sets: []map[string]bool{{"c.md": true, "a.md": true}, {"a.md": true}}}
 	if got := r.getMembership("c.md"); !slices.Equal(got, []bool{true, false}) {
 		t.Fatalf("getMembership = %v, want [true false]", got)
+	}
+}
+
+func TestEqualSizeSetsPreferFirstCandidateList(t *testing.T) {
+	r := &documentReader{sets: []map[string]bool{{"a.md": true}, {"b.md": true}}}
+	got, ok := r.getSetPaths([]int{0, 1})
+	if !ok || !slices.Equal(got, []string{"a.md"}) {
+		t.Errorf("paths = %v, %v, want a.md", got, ok)
 	}
 }
 
@@ -88,6 +103,18 @@ func newCompareReader(lister *stubDocumentQueries, root searchquery.Node) *docum
 		calls:     &stubDocumentCalls{},
 		documents: map[string]searchquery.Document{"a.md": {Path: "a.md"}},
 		req:       &searchquery.Evaluation{Vault: domain.Vault{ID: "v1"}, Query: searchquery.Query{Root: root}},
+	}
+}
+
+func TestLoadDocumentsSkipsKnownPathsAndReportsIndexFailure(t *testing.T) {
+	failure := errors.New("read failure")
+	lister := &stubDocumentQueries{err: failure}
+	r := newCompareReader(lister, searchquery.Node{Operator: searchquery.OperatorLeaf, Leaf: searchquery.Leaf{Kind: searchquery.LeafCompare}})
+	if err := r.loadDocuments(t.Context(), []string{"a.md"}); err != nil || len(lister.calls) != 0 {
+		t.Errorf("known path: %v, calls = %v", err, lister.calls)
+	}
+	if err := r.loadDocuments(t.Context(), []string{"b.md"}); !errors.Is(err, failure) {
+		t.Errorf("unknown path: %v, want index failure", err)
 	}
 }
 

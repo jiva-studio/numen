@@ -1,6 +1,7 @@
 package search_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -40,6 +41,25 @@ func TestANearestSearchAnswersTheMostSimilarFirst(t *testing.T) {
 	}
 	if want := []string{"near", "middle", "far"}; !slices.Equal(chunksOf(got), want) {
 		t.Errorf("got %v, want %v", chunksOf(got), want)
+	}
+}
+
+type reversedNearest struct{ *nearestFake }
+
+func (r reversedNearest) ListStoredVectors(ctx context.Context, q source.StoredVectorQuery) ([]source.StoredVector, error) {
+	stored, err := r.nearestFake.ListStoredVectors(ctx, q)
+	slices.Reverse(stored)
+	return stored, err
+}
+
+func TestNearestUsesCoarseOrderForEqualScores(t *testing.T) {
+	fake := &nearestFake{}
+	for _, id := range []domain.ChunkID{"a", "b", "c"} {
+		fake.holdsSimilarity(id, 0.5)
+	}
+	got, err := search.NewFindNearest(reversedNearest{fake}).Execute(t.Context(), nearestVault, newNearestQuery(3))
+	if err != nil || !slices.Equal(chunksOf(got), []string{"a", "b", "c"}) {
+		t.Errorf("nearest = %v, %v, want coarse order", got, err)
 	}
 }
 
@@ -223,7 +243,7 @@ func TestTheBestSimilarityIsZeroWhereThereIsNothingToCompare(t *testing.T) {
 func TestTheBestSimilarityReportsWhatTheIndexCannotRead(t *testing.T) {
 	broken := errors.New("disk")
 	f := &nearestFake{coarseErr: broken}
-	if _, err := search.NewGetBestSimilarity(f).Execute(t.Context(), nearestVault, "model", newVector(+1)); !errors.Is(err, broken) {
+	if got, err := search.NewGetBestSimilarity(f).Execute(t.Context(), nearestVault, "model", newVector(+1)); got != 0 || !errors.Is(err, broken) {
 		t.Errorf("coarse: got %v", err)
 	}
 	f = &nearestFake{storedErr: broken}
