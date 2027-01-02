@@ -21,9 +21,14 @@ const path = 'Lake survey.md'
 
 export function createEditorHost(
   target: 'desktop.notes' | 'mobile.notes',
-  { hasCopies, hasTasks }: { hasCopies: boolean; hasTasks: boolean },
+  {
+    hasCopies,
+    hasTasks,
+    isCalloutOpen,
+  }: { hasCopies: boolean; hasTasks: boolean; isCalloutOpen: boolean },
 ) {
   let body = survey
+  if (isCalloutOpen) body = body.replace('[!note]-', '[!note]+')
   if (hasCopies) body += '\n![[Survey log]]\n'
   if (hasTasks)
     body = body.replace(

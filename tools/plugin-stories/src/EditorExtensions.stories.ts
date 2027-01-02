@@ -14,7 +14,11 @@ const meta: Meta = {
     async ({ parameters }) => {
       const host = createEditorHost(
         parameters.frame.place === 'phone' ? 'mobile.notes' : 'desktop.notes',
-        { hasCopies: parameters.hasCopies === true, hasTasks: parameters.hasTasks === true },
+        {
+          hasCopies: parameters.hasCopies === true,
+          hasTasks: parameters.hasTasks === true,
+          isCalloutOpen: parameters.isCalloutOpen === true,
+        },
       )
       return { host, ...(await host.openNote()) }
     },
@@ -52,10 +56,7 @@ async function checkExtensions(editor: HTMLElement) {
       await expect(
         editor.querySelector<HTMLImageElement>('.cm-picture img')?.naturalWidth,
       ).toBeGreaterThan(0)
-      await expect(editor.querySelector('.cm-callout-title')).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      )
+      await expect(editor.querySelector('.cm-callout-title')).toBeInTheDocument()
       await expect(editor.querySelector('svg[id^="numen-mermaid-"]')).toBeInTheDocument()
       await expect(editor.querySelectorAll('.katex')).toHaveLength(2)
       await expect(editor.querySelector('.cm-embed .cm-content')).toHaveTextContent(
@@ -68,9 +69,11 @@ async function checkExtensions(editor: HTMLElement) {
 
 /** The survey in a desktop tab, with the six extensions active together. */
 export const LakeSurvey: Story = {
+  parameters: { isCalloutOpen: true },
   play: async ({ canvasElement, loaded }) => {
     const editor = getEditor(canvasElement)
     await checkExtensions(editor)
+    await expect(editor).toHaveTextContent('The water was still')
     if (!('__vitest_browser__' in window)) return
     const { userEvent } = await import('vitest/browser')
     const before = loaded.host.readBody()
@@ -86,6 +89,7 @@ export const LakeSurvey: Story = {
 /** The same note in a narrow phone editor. */
 export const PhoneSurvey: Story = {
   parameters: {
+    isCalloutOpen: true,
     frame: { place: 'phone', tab: { title: 'Lake survey' }, isPhoneEditor: true },
   },
   play: async ({ canvasElement }) => {
@@ -98,9 +102,9 @@ export const PhoneSurvey: Story = {
       return title
     }
     await userEvent.click(getTitle())
-    await waitFor(() => expect(editor).toHaveTextContent('The water was still'))
-    await userEvent.click(getTitle())
     await waitFor(() => expect(editor).not.toHaveTextContent('The water was still'))
+    await userEvent.click(getTitle())
+    await waitFor(() => expect(editor).toHaveTextContent('The water was still'))
   },
 }
 

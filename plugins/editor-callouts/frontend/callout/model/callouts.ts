@@ -57,7 +57,7 @@ function drawTitle(state: EditorState, from: number, header: Header, isClosed: b
   const to = from + header.marker.length
   const isEditing =
     !state.readOnly && state.selection.ranges.some((range) => range.from <= to && range.to >= from)
-  if (isEditing && !isClosed) return
+  if (isEditing) return
   const label = to === state.doc.lineAt(from).to ? `${header.icon} ${header.name}` : header.icon
   const widget = new Title(label, header.isFoldable, isClosed)
   return Decoration.replace({ widget }).range(from, to)

@@ -24,6 +24,15 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).marks.size).toBe(2)
   })
 
+  it('shows the type for editing while the body stays folded', () => {
+    const text = '> [!note]- Title\n> Body'
+    const state = openNote(text)
+    const editing = state.update({ selection: { anchor: text.indexOf('note') } }).state
+    expect(editing.field(calloutState).hidden.size).toBe(1)
+    expect(editing.field(calloutState).marks.size).toBe(2)
+    expect(editing.doc.toString()).toBe(text)
+  })
+
   it.each(['\n> Body', '\n\n'])(
     'reveals the folded text before deleting the separator at %s',
     (separator) => {
