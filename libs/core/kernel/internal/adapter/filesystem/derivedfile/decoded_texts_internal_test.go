@@ -51,3 +51,23 @@ func TestNoDecodedTextsKeepNothing(t *testing.T) {
 		t.Error("nil decoded texts returned a file")
 	}
 }
+
+func TestDecodedBudgetCountsAllThreeStringsAndTheirHeaders(t *testing.T) {
+	if DefaultDecodedBudget != 64*1024*1024 {
+		t.Errorf("default budget = %d, want 64 MiB", DefaultDecodedBudget)
+	}
+	segments := []domain.TextSegment{{Text: "river", Heading: "delta", Selector: "{}"}}
+	if got := getSegmentsSize(segments); got != 60 {
+		t.Errorf("segment size = %d, want 60 bytes", got)
+	}
+	cache := NewDecodedTexts(60)
+	cache.put("a", segments)
+	cache.put("a", segments)
+	if cache.size != 60 || cache.order.Len() != 1 {
+		t.Fatalf("duplicate size = %d, entries = %d, want 60 and one entry", cache.size, cache.order.Len())
+	}
+	cache.put("b", segments)
+	if cache.size != 60 || cache.order.Len() != 1 {
+		t.Errorf("after eviction size = %d, entries = %d, want 60 and one entry", cache.size, cache.order.Len())
+	}
+}
