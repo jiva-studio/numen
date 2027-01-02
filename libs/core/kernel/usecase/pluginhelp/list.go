@@ -26,7 +26,7 @@ type ListTopics struct {
 	target  string
 }
 
-// NewListTopics lists the topics the plugins have for the application target.
+// NewListTopics leaves out every topic whose targets do not include target.
 func NewListTopics(plugins Plugins, files Files, target string) *ListTopics {
 	return &ListTopics{plugins: plugins, files: files, target: target}
 }

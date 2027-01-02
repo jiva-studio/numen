@@ -21,7 +21,6 @@ const helpDescription = "Search the help of Numen and of its installed plugins. 
 const helpSentence = " Before writing or changing a diagram, a formula, a callout, a table, an image or an embedded note, " +
 	"read its help with help_search unless the text is still in the conversation."
 
-// The help belongs to the installation, so help_search is registered without bind and works no vault.
 func createHelpTools() []registration {
 	return []registration{
 		func(t *Tools, registry *tools.Registry) error {

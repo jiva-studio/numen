@@ -1,7 +1,6 @@
 package pluginhelp_test
 
 import (
-	"context"
 	"errors"
 	"io/fs"
 	"slices"
@@ -30,7 +29,7 @@ func (i installed) ReadHelpFile(from manifest.DiscoveredPlugin, file string) (st
 	return text, nil
 }
 
-func newInstalled() installed {
+func createInstalled() installed {
 	topic := func(id, file string, targets ...string) manifest.HelpTopic {
 		return manifest.HelpTopic{ID: id, Title: "Title of " + id, Description: "About " + id, File: file, Targets: targets}
 	}
@@ -60,9 +59,9 @@ func newInstalled() installed {
 }
 
 func TestListTopicsNamesEveryInstalledPlugin(t *testing.T) {
-	host := newInstalled()
+	host := createInstalled()
 
-	got := pluginhelp.NewListTopics(host, host, "desktop.notes").Execute(context.Background())
+	got := pluginhelp.NewListTopics(host, host, "desktop.notes").Execute(t.Context())
 
 	want := []plugin.HelpTopic{
 		{PluginID: "org.example.birds", PluginName: "Birds", ID: "nests", Title: "Title of nests", Description: "About nests"},
@@ -73,11 +72,11 @@ func TestListTopicsNamesEveryInstalledPlugin(t *testing.T) {
 	}
 }
 
-func TestReadTopicGivesTheTextOfTheApplication(t *testing.T) {
-	host := newInstalled()
+func TestReadTopicReturnsTheTextForTheApplication(t *testing.T) {
+	host := createInstalled()
 
 	for target, want := range map[string]string{"desktop.notes": "Click a port.", "mobile.notes": "Tap a port."} {
-		got, err := pluginhelp.NewReadTopic(host, host, target).Execute(context.Background(), "org.example.tides", "ports")
+		got, err := pluginhelp.NewReadTopic(host, host, target).Execute(t.Context(), "org.example.tides", "ports")
 
 		if err != nil || got.Text != want || !got.Topic.IsEnabled {
 			t.Errorf("%s: read %+v and %v, want %q", target, got, err, want)
@@ -85,10 +84,10 @@ func TestReadTopicGivesTheTextOfTheApplication(t *testing.T) {
 	}
 }
 
-func TestReadTopicOfADisabledPluginSaysSo(t *testing.T) {
-	host := newInstalled()
+func TestReadTopicMarksADisabledPlugin(t *testing.T) {
+	host := createInstalled()
 
-	got, err := pluginhelp.NewReadTopic(host, host, "desktop.notes").Execute(context.Background(), "org.example.birds", "nests")
+	got, err := pluginhelp.NewReadTopic(host, host, "desktop.notes").Execute(t.Context(), "org.example.birds", "nests")
 
 	if err != nil || got.Text != "Nests." || got.Topic.IsEnabled {
 		t.Errorf("read %+v and %v", got, err)
@@ -96,11 +95,11 @@ func TestReadTopicOfADisabledPluginSaysSo(t *testing.T) {
 }
 
 func TestReadTopicRejectsWhatNoPluginHas(t *testing.T) {
-	host := newInstalled()
+	host := createInstalled()
 	read := pluginhelp.NewReadTopic(host, host, "desktop.notes")
 
 	for _, one := range [][2]string{{"org.example.tides", "lost"}, {"org.example.tides", "nests"}, {"org.example.none", "ports"}} {
-		if _, err := read.Execute(context.Background(), one[0], one[1]); !errors.Is(err, plugin.ErrNoHelpTopic) {
+		if _, err := read.Execute(t.Context(), one[0], one[1]); !errors.Is(err, plugin.ErrNoHelpTopic) {
 			t.Errorf("%v: %v, want ErrNoHelpTopic", one, err)
 		}
 	}

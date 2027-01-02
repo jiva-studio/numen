@@ -14,7 +14,7 @@ type ReadTopic struct {
 	target  string
 }
 
-// NewReadTopic reads the topics the plugins have for the application target.
+// NewReadTopic rejects every topic whose targets do not include target.
 func NewReadTopic(plugins Plugins, files Files, target string) *ReadTopic {
 	return &ReadTopic{plugins: plugins, files: files, target: target}
 }

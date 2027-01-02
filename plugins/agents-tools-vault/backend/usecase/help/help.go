@@ -31,15 +31,15 @@ type UseCase struct {
 	source ports.HelpSource
 }
 
-// New creates a UseCase over the help of source.
+// New creates a UseCase that asks source on every call and stores nothing.
 func New(source ports.HelpSource) *UseCase {
 	return &UseCase{source: source}
 }
 
-// Result is the topics a query finds, or one page of all topics.
+// Result is the topics a query finds, or one page of all topics. IsEveryTopic is set for such a
+// page: the query is empty or matches none.
 type Result struct {
-	Topics []host.HelpTopic
-	// IsEveryTopic reports that Topics is a page of the list of all topics: the query is empty or matches none.
+	Topics       []host.HelpTopic
 	IsEveryTopic bool
 	Total        int
 	NextOffset   int
@@ -90,8 +90,6 @@ type match struct {
 	wordsInTitle int
 }
 
-// rank returns the topics in which a word of the query begins a word of the title or the description:
-// the most such words first, then the most in the title, then the order of the list.
 func rank(topics []host.HelpTopic, query string) []host.HelpTopic {
 	matches := make([]match, len(topics))
 	titles := make([][]string, len(topics))
@@ -101,27 +99,8 @@ func rank(topics []host.HelpTopic, query string) []host.HelpTopic {
 		titles[i] = splitWords(topic.Title)
 		texts[i] = slices.Concat(titles[i], splitWords(topic.Description))
 	}
-	queried := splitWords(query)
-	slices.Sort(queried)
-	for _, word := range slices.Compact(queried) {
-		if utf8.RuneCountInString(word) < minWordLength {
-			continue
-		}
-		var found []int
-		for i := range topics {
-			if hasPrefixedWord(texts[i], word) {
-				found = append(found, i)
-			}
-		}
-		if len(found)*commonWordShare > len(topics) {
-			continue
-		}
-		for _, i := range found {
-			matches[i].words++
-			if hasPrefixedWord(titles[i], word) {
-				matches[i].wordsInTitle++
-			}
-		}
+	for _, word := range listQueryWords(query) {
+		countWord(matches, titles, texts, word)
 	}
 	matches = slices.DeleteFunc(matches, func(one match) bool { return one.words == 0 })
 	slices.SortStableFunc(matches, func(a, b match) int {
@@ -132,6 +111,32 @@ func rank(topics []host.HelpTopic, query string) []host.HelpTopic {
 		ranked[i] = one.topic
 	}
 	return ranked
+}
+
+func listQueryWords(query string) []string {
+	words := splitWords(query)
+	slices.Sort(words)
+	return slices.DeleteFunc(slices.Compact(words), func(word string) bool {
+		return utf8.RuneCountInString(word) < minWordLength
+	})
+}
+
+func countWord(matches []match, titles, texts [][]string, word string) {
+	var found []int
+	for i := range matches {
+		if hasPrefixedWord(texts[i], word) {
+			found = append(found, i)
+		}
+	}
+	if len(found)*commonWordShare > len(matches) {
+		return
+	}
+	for _, i := range found {
+		matches[i].words++
+		if hasPrefixedWord(titles[i], word) {
+			matches[i].wordsInTitle++
+		}
+	}
 }
 
 func splitWords(text string) []string {

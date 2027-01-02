@@ -25,7 +25,7 @@ func TestTheExampleOfTheHelpOfPresets(t *testing.T) {
 	}
 }
 
-func TestAValueOutsideItsRangeGivesTheDefault(t *testing.T) {
+func TestAValueOutsideItsRangeReturnsTheDefault(t *testing.T) {
 	preset, problems := review.ReadPreset(map[string]any{"retention": 0.5, "new_a_day": 10000})
 	defaults := review.NewDefaultPreset()
 	if len(problems) != 2 || preset.Retention != defaults.Retention || preset.NewADay != defaults.NewADay {

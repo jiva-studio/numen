@@ -47,7 +47,7 @@ func (e *helpEndpoint) ListHelpTopics(
 	return connect.NewResponse(res), nil
 }
 
-// ReadHelpTopic returns one topic with its text.
+// ReadHelpTopic answers ERROR_CODE_NOT_FOUND for a topic no plugin has for the application.
 func (e *helpEndpoint) ReadHelpTopic(
 	ctx context.Context, req *connect.Request[v1.ReadHelpTopicRequest],
 ) (*connect.Response[v1.ReadHelpTopicResponse], error) {

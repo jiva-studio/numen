@@ -14,14 +14,12 @@ import (
 
 // HelpTopic is one topic of the help of an installed plugin.
 type HelpTopic struct {
-	PluginID   string
-	PluginName string
-	// ID names the topic in its plugin.
+	PluginID    string
+	PluginName  string
 	ID          string
 	Title       string
 	Description string
-	// IsEnabled reports whether the plugin of the topic is enabled.
-	IsEnabled bool
+	IsEnabled   bool
 }
 
 // HelpText is one topic of the help with its Markdown text.
@@ -35,7 +33,7 @@ type HelpClient struct {
 	help numenv1connect.HostHelpServiceClient
 }
 
-// NewHelpClient returns the client of the host at the endpoint.
+// NewHelpClient creates a client whose calls require the vault:read permission.
 func NewHelpClient(endpoint hostcall.Endpoint) *HelpClient {
 	client := numenv1connect.NewHostHelpServiceClient(transport.GetHTTPClient(), endpoint.BaseURL, transport.BuildOptions(endpoint)...)
 	return &HelpClient{help: client}

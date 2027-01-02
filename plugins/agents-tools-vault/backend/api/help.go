@@ -1,6 +1,6 @@
 package api
 
-// HelpSearchInput is the input of the help_search tool.
+// HelpSearchInput holds a query or an id: help_search rejects a call with both.
 type HelpSearchInput struct {
 	Query  string `json:"query,omitempty" jsonschema:"words to find, written in English; left out for the list of all topics"`
 	ID     string `json:"id,omitempty" jsonschema:"the id of one topic to read, as help_search returns it; not together with query"`

@@ -19,7 +19,7 @@ func listHelpIDs(topics HelpTopics) []string {
 	return ids
 }
 
-func TestValidHelpTopicsAreKept(t *testing.T) {
+func TestValidHelpTopicsPassTheFilter(t *testing.T) {
 	topics := HelpTopics{
 		newHelpTopic("tides"),
 		newHelpTopic("charts", "desktop.notes"),
@@ -33,7 +33,7 @@ func TestValidHelpTopicsAreKept(t *testing.T) {
 	}
 }
 
-func TestAPluginWithoutTargetsTakesATopicOfAnyTarget(t *testing.T) {
+func TestAPluginWithoutTargetsAcceptsATopicOfAnyTarget(t *testing.T) {
 	if _, issues := (HelpTopics{newHelpTopic("tides", "mobile.notes")}).Filter(nil); len(issues) != 0 {
 		t.Errorf("issues %v, want none", issues)
 	}
@@ -75,7 +75,7 @@ func TestABadHelpTopicIsLeftOutAndTheOtherStays(t *testing.T) {
 	}
 }
 
-func TestATitleOfEightyCharactersIsKept(t *testing.T) {
+func TestATitleOfEightyCharactersIsValid(t *testing.T) {
 	topic := newHelpTopic("tides")
 	topic.Title, topic.Description = strings.Repeat("ä", 80), strings.Repeat("ä", 200)
 

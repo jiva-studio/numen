@@ -31,7 +31,7 @@ func newHelpEndpoint(help HelpCalls) *helpEndpoint {
 	return &helpEndpoint{endpoint: &Endpoint{callers: host}}
 }
 
-func TestHelpServiceGivesTheTopicsAndTheText(t *testing.T) {
+func TestHelpServiceReturnsTheTopicsAndTheText(t *testing.T) {
 	endpoint := newHelpEndpoint(oneTopicHelp{})
 
 	list, err := endpoint.ListHelpTopics(t.Context(), authorizeAsA(connect.NewRequest(&v1.ListHelpTopicsRequest{})))

@@ -26,7 +26,7 @@ func TestHelpSearchNeedsNoVault(t *testing.T) {
 	}
 }
 
-func TestHelpSearchSaysThatNothingMatches(t *testing.T) {
+func TestHelpSearchReportsThatNothingMatches(t *testing.T) {
 	answer, failure := newToolHost(t).call(t, tools.Call{Name: "help_search", Arguments: []byte(`{"query":"volcano"}`)})
 
 	if failure != "" || !strings.Contains(string(answer), "No topic matches") || !strings.Contains(string(answer), mathID) {

@@ -31,7 +31,7 @@ type HelpTopic struct {
 	Targets     Targets
 }
 
-// HelpTopics are the topics of the help of a plugin.
+// HelpTopics keep the order the manifest declares them in.
 type HelpTopics []HelpTopic
 
 // Filter returns the topics that break no rule in a plugin of the targets, and one error for each

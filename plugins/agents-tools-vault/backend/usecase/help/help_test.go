@@ -144,7 +144,7 @@ func TestTheListOfAllTopicsHasPages(t *testing.T) {
 	}
 }
 
-func TestReadTakesThePluginIDAndTheTopicID(t *testing.T) {
+func TestReadSplitsTheIDIntoPluginAndTopic(t *testing.T) {
 	source := newHelp()
 	source.Texts = map[string]string{"org.example.math/math": "Write $x$."}
 

@@ -32,8 +32,7 @@ type PluginManagement struct {
 	Requirements *plugin.Requirements
 	Revocations  *supervision.Slot[plugin.RevocationList]
 	linkedFiles  *themefiles.LinkedFiles
-	// target is the window the plugins are discovered for.
-	target string
+	target       string
 }
 
 // PluginSupervision owns the process, storage and service dependencies of the plugin runtime.
