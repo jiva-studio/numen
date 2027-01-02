@@ -84,7 +84,8 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
       const isClosed = isFoldable && header.isClosed !== toggled.has(line.from)
       const title = drawTitle(state, from, { ...header, isFoldable }, isClosed)
       if (title) marks.push(title)
-      marks.push(Decoration.line({ class: 'cm-callout' }).range(line.from))
+      const kind = header.name.toLowerCase()
+      marks.push(Decoration.line({ class: `cm-callout cm-callout-${kind}` }).range(line.from))
       if (isClosed) {
         // The title keeps its line break during native text input.
         hidden.push(Decoration.replace({ block: true }).range(line.to + 1, node.to))

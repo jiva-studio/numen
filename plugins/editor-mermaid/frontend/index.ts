@@ -5,6 +5,7 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
   if (signal.aborted) return
   mermaid.initialize({
     startOnLoad: false,
+    suppressErrorRendering: true,
     securityLevel: 'strict',
     theme: 'base',
     themeCSS: `
@@ -16,8 +17,9 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
   })
   const { svg } = await mermaid.render(`numen-mermaid-${crypto.randomUUID()}`, input.text)
   if (signal.aborted) return
-  const diagram = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
-  if (diagram.localName !== 'svg') throw new Error('Invalid SVG')
+  // Mermaid labels inside foreignObject use HTML void elements.
+  const diagram = new DOMParser().parseFromString(svg, 'text/html').body.firstElementChild
+  if (diagram?.localName !== 'svg') throw new Error('Invalid SVG')
   element.replaceChildren(diagram)
 }
 

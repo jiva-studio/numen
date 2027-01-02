@@ -1,0 +1,46 @@
+import { GFM, parser } from '@lezer/markdown'
+import { describe, expect, it } from 'vitest'
+import { mathSyntax } from './syntax'
+
+function getDisplays(text: string): string[] {
+  const displays: string[] = []
+  parser
+    .configure([GFM, mathSyntax])
+    .parse(text)
+    .iterate({
+      enter: (node) => {
+        if (node.name === 'MathDisplay') displays.push(text.slice(node.from, node.to))
+      },
+    })
+  return displays
+}
+
+describe('display math ranges', () => {
+  it('keeps the prose before and after each formula outside the range', () => {
+    expect(getDisplays('Before $$x$$ and $$y$$ after.')).toEqual(['$$x$$', '$$y$$'])
+  })
+
+  it('recognizes a multiline formula in the same paragraph as preceding text', () => {
+    expect(getDisplays('Before\n$$\nx^2\n$$\nAfter')).toEqual(['$$\nx^2\n$$'])
+  })
+
+  it('recognizes formulas after text in a quote and keeps the written continuation markers', () => {
+    expect(getDisplays('> Before $$x$$ and $$\n> y^2\n> $$ after.')).toEqual([
+      '$$x$$',
+      '$$\n> y^2\n> $$',
+    ])
+  })
+
+  it('recognizes a standalone multiline formula in a nested quote', () => {
+    expect(getDisplays('> > $$\n> > x^2\n> > $$\n> > After')).toEqual(['$$\n> > x^2\n> > $$'])
+  })
+
+  it('skips an escaped closing delimiter inside a formula', () => {
+    expect(getDisplays('Before $$x \\$$ y$$ after.')).toEqual(['$$x \\$$ y$$'])
+  })
+
+  it.each(['\\$$x$$', 'Before $$x', 'Before `$$x$$`', '```txt\n$$x$$\n```'])(
+    'leaves %s as written',
+    (text) => expect(getDisplays(text)).toEqual([]),
+  )
+})

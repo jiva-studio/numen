@@ -10,7 +10,7 @@ const icons = new Map([
   ['info', 'ⓘ'],
   ['tip', '◇'],
   ['warning', '⚠'],
-  ['danger', '⚠'],
+  ['danger', '⛔︎'],
   ['quote', '❝'],
   ['todo', '□'],
 ])

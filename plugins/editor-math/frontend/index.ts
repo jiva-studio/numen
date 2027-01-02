@@ -1,9 +1,11 @@
 import { definePlugin, type EditorRenderer, type PluginContext } from '@numen/plugin-sdk'
 import { mathSyntax } from './lib/syntax'
-import { createFontSheet } from './ui/fonts'
+import { getDisplayFormula } from './lib/displayFormula'
+import { createMathStyles } from './ui/fonts'
+
+let useStyles: ReturnType<typeof createMathStyles> | undefined
 
 function createRenderer(
-  useFonts: ReturnType<typeof createFontSheet>,
   node: string,
   display: EditorRenderer['display'],
   language = '',
@@ -18,26 +20,26 @@ function createRenderer(
         import('katex/dist/katex.min.css?inline'),
       ])
       if (signal.aborted) return
-      const size = display === 'block' ? 2 : 1
-      const formula = language ? input.text : input.text.trim().slice(size, -size)
-      const styles = element.ownerDocument.createElement('style')
-      styles.textContent = css.default
+      const formula = language
+        ? input.text
+        : display === 'block'
+          ? getDisplayFormula(input.text)
+          : input.text.slice(1, -1)
       katex.default.render(formula, element, { displayMode: display === 'block', trust: false })
-      element.append(styles)
-      return useFonts(element.ownerDocument, css.default)
+      useStyles ??= createMathStyles(css.default)
+      return useStyles(element)
     },
   }
 }
 
 export function activate(plugin: PluginContext): void {
-  const useFonts = createFontSheet()
   plugin.register.addEditorExtension?.({
     id: 'math',
     syntax: mathSyntax,
     renderers: [
-      createRenderer(useFonts, 'MathInline', 'inline'),
-      createRenderer(useFonts, 'MathDisplay', 'block'),
-      createRenderer(useFonts, 'FencedCode', 'block', 'math'),
+      createRenderer('MathInline', 'inline'),
+      createRenderer('MathDisplay', 'block'),
+      createRenderer('FencedCode', 'block', 'math'),
     ],
   })
 }

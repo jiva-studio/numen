@@ -14,6 +14,42 @@ describe('images in a note', () => {
     expect(readImage('![[Lake#Survey]]').ok).toBe(false)
   })
 
+  it('keeps wiki images with aliases, relative paths and vault paths in use', () => {
+    const paths = new Set<string>()
+    const names = new Set<string>()
+    collectReferences(
+      'Lake/Survey/Day.md',
+      '![[photo.png|Lake]] ![[folder/image.png]] ![[../bird.jpg|Bird]] ![[/root.png]]',
+      paths,
+      names,
+    )
+    expect(paths).toEqual(
+      new Set([
+        'Lake/Survey/photo.png',
+        'photo.png',
+        'Lake/Survey/folder/image.png',
+        'folder/image.png',
+        'Lake/bird.jpg',
+        'root.png',
+      ]),
+    )
+    expect(names).toEqual(new Set(['photo.png']))
+  })
+
+  it('resolves Markdown paths relative to the note or from the vault root', () => {
+    const paths = new Set<string>()
+    collectReferences('Lake/Survey/Day.md', '![Lake](../../lake.png) ![Bird](/bird.png)', paths)
+    expect(paths).toEqual(new Set(['lake.png', 'bird.png']))
+  })
+
+  it('ignores wiki image examples in code and leaves note embeds alone', () => {
+    const paths = new Set<string>()
+    const names = new Set<string>()
+    collectReferences('Day.md', '`![[code.png]]` ![[Lake#Survey]]', paths, names)
+    expect(paths.size).toBe(0)
+    expect(names.size).toBe(0)
+  })
+
   it('round trips a file name with spaces, brackets, Cyrillic and a hash', () => {
     const filename = 'Озеро #2 (утро) [вид].png'
     const image = readImage(createLink(filename))

@@ -269,6 +269,46 @@ export const ChecksTaskInCallout: Story = {
   },
 }
 
+/** Labels, quoted formulas and repeated formulas share the same editor. */
+export const RendersDiagramAndFormulas: Story = {
+  tags: ['behavior'],
+  play: async ({ canvasElement, loaded }) => {
+    if (!('__vitest_browser__' in window)) return
+    const editor = getEditor(canvasElement)
+    await checkExtensions(editor)
+    const source = [
+      '# Survey',
+      '',
+      'The mean depth',
+      '$$x^2$$',
+      '',
+      '> [!note] Field notes',
+      '> $$',
+      '> y^2',
+      '> $$',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A["North<br/>shore"] --> B',
+      '```',
+      '',
+      Array.from({ length: 50 }, (_, index) => `$x_{${index}}$`).join(' '),
+    ].join('\n')
+    loaded.state.updateBody(source)
+    await waitFor(
+      async () => {
+        await expect(editor.querySelector('svg foreignObject br')).toBeInTheDocument()
+        await expect(editor.querySelectorAll('.katex-display')).toHaveLength(2)
+        await expect(editor.querySelectorAll('.katex')).toHaveLength(52)
+      },
+      { timeout: 10000 },
+    )
+    await expect(editor.querySelector('.cm-render-error')).toBeNull()
+    await expect(editor.querySelector('style')).toBeNull()
+    await expect(loaded.host.readBody()).toBe(source)
+  },
+}
+
 /** The source of a broken diagram and formula stays editable alongside the other blocks. */
 export const RepairsInvalidSource: Story = {
   tags: ['behavior'],
@@ -293,6 +333,7 @@ export const RepairsInvalidSource: Story = {
       { timeout: 10000 },
     )
     await expect(loaded.host.readBody()).toBe(broken)
+    await expect(document.querySelector('[id^="dnumen-mermaid-"]')).toBeNull()
     loaded.state.updateBody(original)
     await checkExtensions(editor)
     await expect(editor.querySelector('.cm-render-error')).toBeNull()

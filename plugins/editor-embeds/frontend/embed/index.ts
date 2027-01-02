@@ -12,9 +12,11 @@ export function createEmbed(host: HostServices): EditorWidget {
     canRender: (input) => syntax.test(input.source),
     create: (state, node) => {
       const text = state.sliceDoc(node.from + 3, node.to - 2)
-      const separator = text.indexOf('#')
-      const name = separator < 0 ? text : text.slice(0, separator)
-      const section = separator < 0 ? '' : text.slice(separator + 1).trim()
+      const alias = text.indexOf('|')
+      const target = alias < 0 ? text : text.slice(0, alias)
+      const separator = target.indexOf('#')
+      const name = separator < 0 ? target : target.slice(0, separator)
+      const section = separator < 0 ? '' : target.slice(separator + 1).trim()
       const chain = [...state.facet(ancestors), state.facet(editorNotePath)]
       return new EmbeddedNote(host, { name: name.trim(), section, chain }, state.readOnly)
     },
@@ -26,7 +28,6 @@ export const embedTheme = EditorView.baseTheme({
     display: 'flex',
     flexDirection: 'column',
     minHeight: '2rem',
-    borderInlineStart: '0.15rem solid var(--numen-rule)',
     '--editor-lead': '0rem',
     '--editor-room-above': '0rem',
     '--editor-room-below': '0rem',

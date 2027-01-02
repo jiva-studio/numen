@@ -60,13 +60,16 @@ export function createLink(name: string): string {
   return `![${label}](${address})`
 }
 
-export function createName(name: string, type: string, attempt: number): string {
+export function createName(name: string, type: string): string {
   const safe = Array.from(name, (char) => (char.charCodeAt(0) < 32 ? '-' : char))
     .join('')
     .replace(/[\\/:*?"<>|]/gu, '-')
     .trim()
   const suffix = [...imageTypes].find(([, mime]) => mime === type)?.[0] ?? 'png'
-  const file = safe && getImageType(safe) ? safe : `image.${suffix}`
+  return safe && getImageType(safe) ? safe : `image.${suffix}`
+}
+
+export function getNumberedName(file: string, attempt: number): string {
   const dot = file.lastIndexOf('.')
   return attempt <= 1 ? file : `${file.slice(0, dot)}-${attempt}${file.slice(dot)}`
 }

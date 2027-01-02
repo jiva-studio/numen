@@ -1,7 +1,7 @@
 import { parser, Table } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
 import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
-import { resolvePath } from './paths'
+import { getImageType, resolvePath } from './paths'
 
 const markdown = parser.configure(Table)
 
@@ -31,13 +31,33 @@ export function readImage(source: string): Result<Image, 'invalid'> {
   return asValue({ address, alt, ...(size && { width: Number(size[1]) }) })
 }
 
-export function collectReferences(note: string, body: string, used: Set<string>): void {
+function addPath(note: string, address: string, used: Set<string>): void {
+  const path = resolvePath(note, address)
+  if (path.ok) used.add(path.value)
+}
+
+function addWikiImage(note: string, source: string, used: Set<string>, names: Set<string>): void {
+  const match = /^!\[\[([^\[\]\n]+)\]\]$/u.exec(source)
+  const address = match?.[1]?.split(/[|#]/u)[0]?.trim()
+  if (!address || !getImageType(address)) return
+  if (!address.includes('/')) names.add(address)
+  addPath(note, address, used)
+  if (!address.startsWith('.')) addPath('', address, used)
+}
+
+export function collectReferences(
+  note: string,
+  body: string,
+  used: Set<string>,
+  names = new Set<string>(),
+): void {
   markdown.parse(body).iterate({
     enter(node) {
       if (node.name !== 'Image' && node.name !== 'Link' && node.name !== 'LinkReference') return
       const address = readAddress(body, node.node)
-      const path = resolvePath(note, address)
-      if (path.ok) used.add(path.value)
+      if (address) addPath(note, address, used)
+      else if (node.name === 'Image')
+        addWikiImage(note, body.slice(node.from, node.to), used, names)
     },
   })
 }

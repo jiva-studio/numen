@@ -84,3 +84,24 @@ it('draws an external image without reading a vault file', async () => {
   expect(image?.alt).toBe('Lake')
   expect(image?.width).toBe(320)
 })
+
+it.each(['../../Images/lake.png', '/Images/lake.png', '<../../Images/lake.png>'])(
+  'reads an image elsewhere in the vault from %s',
+  async (address) => {
+    const plugin = createMockPluginContext()
+    const readBytes = vi.fn(files.readBytes)
+    activate(plugin, createMockHostServices({ attachments: { ...files, readBytes } }))
+    const renderer = plugin.getRegisteredEditorExtensions()[0]?.renderers?.[0]
+    const element = document.createElement('span')
+    const source = `![Lake](${address})`
+    const controller = new AbortController()
+    const attachment = await renderer?.render(
+      { source, text: source, path: 'Notes/Travel/Survey.md', language: '', isReadOnly: true },
+      element,
+      controller.signal,
+    )
+    controller.abort()
+    attachment?.dispose()
+    expect(readBytes).toHaveBeenCalledWith('Images/lake.png')
+  },
+)

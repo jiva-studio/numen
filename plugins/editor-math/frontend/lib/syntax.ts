@@ -8,8 +8,26 @@ function canOpenMath(context: InlineContext, position: number): boolean {
   )
 }
 
+function getDisplayEnd(text: string, start: number): number {
+  for (let end = start + 2; end < text.length; end++) {
+    if (text[end] === '\\') {
+      end++
+      continue
+    }
+    if (text.startsWith('$$', end)) return end === start + 2 ? -1 : end + 2
+  }
+  return -1
+}
+
 function parseInlineMath(context: InlineContext, next: number, position: number): number {
-  if (next !== 36 || !canOpenMath(context, position)) return -1
+  if (next !== 36) return -1
+  if (context.char(position + 1) === 36) {
+    if (context.char(position - 1) === 36) return -1
+    const end = getDisplayEnd(context.text, position - context.offset)
+    if (end < 0) return -1
+    return context.addElement(context.elt('MathDisplay', position, context.offset + end))
+  }
+  if (!canOpenMath(context, position)) return -1
   for (let end = position + 1; end < context.end; end++) {
     const code = context.char(end)
     if (code === 10) return -1
@@ -28,7 +46,7 @@ function parseInlineMath(context: InlineContext, next: number, position: number)
 
 function finishDisplay(context: BlockContext, block: LeafBlock): boolean {
   const source = block.content.trimEnd()
-  if (source.length <= 4 || !source.endsWith('$$')) return false
+  if (!source.endsWith('$$') || getDisplayEnd(source, 0) !== source.length) return false
   context.addLeafElement(
     block,
     context.elt('MathDisplay', block.start, block.start + source.length),
