@@ -17,18 +17,35 @@ const survey = readFileSync(new URL('Lake survey.md', fixture), 'utf8')
 const log = readFileSync(new URL('Survey log.md', fixture), 'utf8')
 const picture = readFileSync(new URL('lake.png', fixture))
 
-async function pastePicture(editor: Locator, name: string): Promise<void> {
-  await editor.press('ControlOrMeta+Home')
-  await editor.press('End')
+async function transferPicture(
+  editor: Locator,
+  name: string,
+  action: 'paste' | 'drop',
+): Promise<void> {
   await editor.evaluate(
-    (element, { name, bytes }) => {
+    (element, { name, bytes, action }) => {
       const transfer = new DataTransfer()
       transfer.items.add(new File([new Uint8Array(bytes)], name, { type: 'image/png' }))
+      if (action === 'drop') {
+        const line = element.querySelector('.cm-line')
+        if (!line) throw new Error('The first line is missing')
+        const bounds = line.getBoundingClientRect()
+        line.dispatchEvent(
+          new DragEvent('drop', {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: transfer,
+            clientX: bounds.left + 1,
+            clientY: bounds.top + bounds.height / 2,
+          }),
+        )
+        return
+      }
       element.dispatchEvent(
         new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }),
       )
     },
-    { name, bytes: [...picture] },
+    { name, bytes: [...picture], action },
   )
 }
 
@@ -64,7 +81,10 @@ test(
       await page.keyboard.type('x')
       await waitForSavedBody(request, linked, 'The wind picked up at the pier.x')
       expect((await readNote(request, linked)).body).toContain('The depth gauge is in the boat.')
-      await pastePicture(pane.locator('.cm-content').first(), image)
+      const editor = pane.locator('.cm-content').first()
+      await editor.press('ControlOrMeta+Home')
+      await editor.press('End')
+      await transferPicture(editor, image, 'paste')
       await waitForSavedBody(request, path, `![${image}](${encodeURIComponent(image)})`)
       expect(readFileSync(join(getVaultPath(), 'notes', image))).toEqual(picture)
       await page.keyboard.press('ArrowDown')
@@ -73,6 +93,32 @@ test(
       await page.close()
       await destroyNote(request, path)
       await destroyNote(request, linked)
+      await destroyNote(request, `notes/${image}`)
+    }
+  },
+)
+
+test(
+  'drops a picture at the pointer and undoes the link in one step',
+  { tag: '@smoke' },
+  async ({ page, request }) => {
+    const title = createUniqueTitle('Picture drop')
+    const image = `${title} #1.png`
+    const path = await createNoteWithBody(request, title, 'notes', 'North shore\n\nSouth shore')
+    try {
+      await openFromFiles(page, ['notes', path])
+      const editor = getNotePanel(page, path).locator('.cm-content')
+      await editor.press('ControlOrMeta+End')
+      const { body } = await readNote(request, path)
+      const link = `![${image}](${encodeURIComponent(image)})`
+      await transferPicture(editor, image, 'drop')
+      await waitForSavedBody(request, path, `${link}\nNorth shore`)
+      expect(readFileSync(join(getVaultPath(), 'notes', image))).toEqual(picture)
+      await editor.press('ControlOrMeta+z')
+      await expect.poll(async () => (await readNote(request, path)).body).toBe(body)
+    } finally {
+      await page.close()
+      await destroyNote(request, path)
       await destroyNote(request, `notes/${image}`)
     }
   },
