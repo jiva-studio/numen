@@ -42,6 +42,16 @@ describe('the pairs of two texts', () => {
     expect(pair('red red red', 'red red')).toStrictEqual([0, 1])
   })
 
+  it('matches a word after an insertion in the middle of two edits', () => {
+    expect(pair('a b c', 'x y b z')).toStrictEqual([0, undefined, 1, 2])
+    expect(pair('a b c', 'x b y c')).toStrictEqual([0, 1, undefined, 2])
+  })
+
+  it('matches a repeated last word without taking a different word before it', () => {
+    expect(pair('red blue red', 'blue red red')).toStrictEqual([1, undefined, 2])
+    expect(pair('blue red red', 'red blue red')).toStrictEqual([1, undefined, 2])
+  })
+
   it('keeps the earlier word of the new text when two words exchange places', () => {
     expect(pair('one two three four', 'one three two four')).toStrictEqual([0, 2, undefined, 3])
   })

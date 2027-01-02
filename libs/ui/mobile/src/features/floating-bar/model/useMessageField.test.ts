@@ -41,7 +41,11 @@ const lift = (type: 'pointerup' | 'pointercancel' = 'pointerup') =>
 describe('a tap on the agent button', () => {
   it('opens a closed field and starts no dictation', () => {
     const { ports, field } = createField()
+    expect(field.icon.value).toBe('chat')
+    expect(field.tone.value).toBe('glass')
     tap(field.agentPress)
+    expect(field.icon.value).toBe('microphone')
+    expect(field.tone.value).toBe('accent')
     expect(ports.isOpen.value).toBe(true)
     expect(ports.send).not.toHaveBeenCalled()
     expect(ports.record).not.toHaveBeenCalled()
@@ -175,6 +179,16 @@ describe('a finger that holds the agent button', () => {
     scope.stop()
     lift()
     expect(ports.record.mock.calls).toEqual([['start'], ['stop']])
+  })
+
+  it('stops only once when the closed field is removed', async () => {
+    const { ports, field, scope, isRecording } = createField('', true)
+    isRecording.value = true
+    ports.record.mockImplementation(() => undefined)
+    field.close()
+    await nextTick()
+    scope.stop()
+    expect(ports.record).toHaveBeenCalledExactlyOnceWith('stop')
   })
 
   it('stops nothing when the dictation could not start', () => {

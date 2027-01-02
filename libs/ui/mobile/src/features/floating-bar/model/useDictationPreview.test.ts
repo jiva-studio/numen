@@ -69,7 +69,7 @@ describe('the words a dictation adds', () => {
     const first = dictation.preview.value!.lastId
     advance(200)
     await hear('buy ripe peas', 0)
-    expect(dictation.preview.value!.lastId).not.toBe(first)
+    expect(dictation.preview.value!.lastId).toBeGreaterThan(first)
   })
 
   it('keeps the letter that starts at the arrival time in its original place', async () => {

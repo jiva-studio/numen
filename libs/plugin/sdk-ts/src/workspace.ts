@@ -298,6 +298,11 @@ export interface PathRename {
   readonly to: string
 }
 
+// normalizeName returns the comparison key for a vault name or path.
+export function normalizeName(name: string): string {
+  return name.normalize('NFC').toLowerCase()
+}
+
 // getFileName returns the file name: the last segment of its vault path.
 export function getFileName(path: string): string {
   return path.split('/').pop() ?? path

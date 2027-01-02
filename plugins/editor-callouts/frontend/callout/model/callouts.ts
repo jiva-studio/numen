@@ -63,11 +63,17 @@ function drawTitle(state: EditorState, from: number, header: Header, isClosed: b
   return Decoration.replace({ widget }).range(from, to)
 }
 
+function getQuotePrefix(text: string): string {
+  return /^(?:\s*>)+\s*/u.exec(text)?.[0] ?? ''
+}
+
 function getBodyEnd(state: EditorState, first: number, end: number) {
-  let last = state.doc.line(first).to
+  const title = state.doc.line(first)
+  const depth = getQuotePrefix(title.text).split('>').length
+  let last = title.to
   while (last < end) {
     const next = state.doc.lineAt(last + 1)
-    if (!/^\s*>/u.test(next.text)) break
+    if (getQuotePrefix(next.text).split('>').length < depth) break
     last = next.to
   }
   return last
@@ -127,18 +133,46 @@ function insertLineAfterCallout(tr: Transaction) {
   return [tr, { changes: { from: end, insert: '\n' }, sequential: true }]
 }
 
-function moveBreakAfterBody(tr: Transaction) {
-  if (!tr.docChanged || !tr.isUserEvent('input') || tr.isUserEvent('input.paste')) return tr
+function getBreakStart(tr: Transaction, at: number): number | undefined {
+  if (!tr.docChanged || !tr.isUserEvent('input') || tr.isUserEvent('input.paste')) return
   const { selection } = tr.startState
-  if (!selection.main.empty || selection.ranges.length !== 1) return tr
-  const at = selection.main.head
-  const body = tr.startState.field(calloutState).hidden.iter(at + 1)
-  if (body.from !== at + 1 || !tr.changes.touchesRange(at)) return tr
-  const inserted = tr.newDoc.sliceString(at, tr.changes.mapPos(at, 1))
-  if (!/^\n(?:> ?)?$/u.test(inserted)) return tr
+  if (!selection.main.empty || selection.ranges.length !== 1) return
+  let start: number | undefined
+  tr.changes.iterChangedRanges((from, to, newFrom, newTo) => {
+    if (to !== at || !/^\n(?:[ \t]*>)*[ \t]*$/u.test(tr.newDoc.sliceString(newFrom, newTo))) return
+    if (/^\s*$/u.test(tr.startState.sliceDoc(from, to))) start = from
+  })
+  return start
+}
+
+function moveBreakAfterBody(tr: Transaction) {
+  const at = tr.startState.selection.main.head
+  const start = getBreakStart(tr, at)
+  if (start === undefined) return tr
+  const line = tr.startState.doc.lineAt(at)
+  const body = tr.startState.field(calloutState).hidden.iter(line.to + 1)
+  if (body.from !== line.to + 1) return tr
+  const prefix = getQuotePrefix(line.text).length
+  const header = readHeader(line.text.slice(prefix))
+  if (!header) return tr
+  const markerEnd = line.from + prefix + header.marker.trimEnd().length
+  if (at < markerEnd) {
+    return {
+      changes: { from: line.from, insert: '\n' },
+      selection: { anchor: line.from },
+      userEvent: 'input',
+      scrollIntoView: true,
+    }
+  }
+  const split = Math.max(markerEnd, start)
+  const tail = tr.startState.sliceDoc(at, line.to)
+  const separator = /^\s*>/u.test(tail) ? '\n\n' : '\n'
   return {
-    changes: { from: body.to, insert: '\n' },
-    selection: { anchor: body.to + 1 },
+    changes: [
+      { from: split, to: line.to },
+      { from: body.to, insert: separator + tail },
+    ],
+    selection: { anchor: body.to + separator.length - (line.to - split) },
     userEvent: 'input',
     scrollIntoView: true,
   }

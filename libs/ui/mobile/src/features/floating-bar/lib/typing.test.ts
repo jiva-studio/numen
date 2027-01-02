@@ -14,7 +14,15 @@ describe('the words of a dictation', () => {
     const again = updateWords(words, 'buy peas', { now: 1060, createId })
     expect(again[0]).toBe(before[0])
     expect(again[1]).toStrictEqual(words[1])
+    expect(again[1]!.letters.map(({ text }) => text).join('')).toBe(' peas')
     expect(again[1]!.letters.map(({ startAt }) => startAt)).toEqual([1000, 1060, 1120, 1180, 1240])
+  })
+
+  it('keeps a word whose last letter starts exactly as the text arrives again', () => {
+    const createId = createIds()
+    const words = updateWords([], 'buy', { now: 1000, createId })
+    const again = updateWords(words, 'buy', { now: 1120, createId })
+    expect(again[0]).toBe(words[0])
   })
 
   it('keeps later letters waiting after the first letter has finished', () => {

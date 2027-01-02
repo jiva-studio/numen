@@ -15,8 +15,8 @@ const createWideField = () => {
       () => isRowTaken.value,
     ),
   )!
-  const write = async (length: number) => {
-    text.value = 'a'.repeat(length)
+  const write = async (length: number, padding = '') => {
+    text.value = 'a'.repeat(length) + padding
     await nextTick()
     await nextTick()
   }
@@ -50,6 +50,13 @@ describe('the width of a message field', () => {
     expect(isWide.value).toBe(false)
   })
 
+  it('counts only the text inside the surrounding blanks when going narrow again', async () => {
+    const { isWide, write } = createWideField()
+    await write(LINE + 2)
+    await write(10, '  ')
+    expect(isWide.value).toBe(false)
+  })
+
   it('goes back between the buttons when the text is cleared', async () => {
     const { isWide, write } = createWideField()
     await write(LINE + 2)
@@ -60,6 +67,7 @@ describe('the width of a message field', () => {
   it('takes the whole width with the first word of a dictation, and not before it', async () => {
     const { isWide, write, takeRow } = createWideField()
     await takeRow(true)
+    await write(0, '  ')
     expect(isWide.value).toBe(false)
     await write(1)
     expect(isWide.value).toBe(true)

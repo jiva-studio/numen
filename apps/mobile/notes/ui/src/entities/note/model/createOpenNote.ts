@@ -1,4 +1,4 @@
-import { ref, toValue, type MaybeRef } from 'vue'
+import { ref, toValue, type MaybeRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { t } from '@/shared/lib/t'
 import type { NoteApi, NoteBaseline, NoteRead } from '../lib/note'
@@ -19,6 +19,7 @@ function createTextWriter(
   notes: NoteFiles,
   path: MaybeRef<string>,
   text: ReturnType<typeof createEditedText>,
+  missingError: Ref<string>,
 ) {
   async function send(prose: string, baseline: NoteBaseline | null) {
     const applyAnswer = text.startWrite(prose)
@@ -28,6 +29,7 @@ function createTextWriter(
   }
 
   return async (canCreate: boolean): Promise<Result<null>> => {
+    if (missingError.value && !canCreate) return asFailure(missingError.value)
     if (text.hasUnansweredText()) {
       const read = await notes.readNote(toValue(path))
       if (read.ok) text.applyReadAfterWrite(read.value)
@@ -48,18 +50,31 @@ function createTextWriter(
  * reads and writes run one at a time, and each starts from what the one before it left. Edits stay as they are when the
  * note changes elsewhere: the core writes them and keeps the other version in a conflict copy.
  */
-export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
-  const text = createEditedText()
-  const writeText = createTextWriter(notes, path, text)
+export function createOpenNote(
+  notes: NoteFiles,
+  path: MaybeRef<string>,
+  missingError = ref(''),
+  text = createEditedText(),
+) {
+  const writeText = createTextWriter(notes, path, text, missingError)
   const runAfterLastCall = createCallQueue()
   const isReading = ref(true)
   let hasRead = false
   let isWriting = false
   let isRefreshPending = false
+  let lastPath = toValue(path)
 
   async function readCurrent(discardEdits = false): Promise<Result<NoteRead>> {
-    const answer = await notes.readNote(toValue(path))
-    if (!answer.ok) return answer
+    const target = toValue(path)
+    if (target !== lastPath) missingError.value = ''
+    lastPath = target
+    if (missingError.value && !discardEdits) return asFailure(missingError.value)
+    const answer = await notes.readNote(target)
+    if (!answer.ok) {
+      if ('isMissing' in answer && hasRead && text.hasEdits()) missingError.value = answer.error
+      return answer
+    }
+    missingError.value = ''
     text.applyRead(answer.value, discardEdits)
     hasRead = true
     return answer
@@ -84,10 +99,7 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     return asValue(null)
   }
 
-  /**
-   * Reads the note again after it changed underneath, once the read under way is done. Edits not yet written are
-   * written when the text of the note changed, and the text shown stays when the note cannot be read or written.
-   */
+  /** A change during a read queues one more refresh. */
   async function refresh(): Promise<void> {
     isRefreshPending = isReading.value
     if (isRefreshPending || !hasRead) return
@@ -99,29 +111,18 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     if (!text.hasEdits()) return asValue(null)
     isWriting = true
     try {
-      return await writeText(canCreate)
+      const answer = await writeText(canCreate)
+      if (answer.ok) missingError.value = ''
+      else if ('isMissing' in answer) missingError.value = answer.error
+      return answer
     } finally {
       isWriting = false
     }
   }
 
-  /**
-   * Writes the edits against the version `read` gave; a note removed elsewhere is made again. Refuses until a read has
-   * succeeded.
-   */
+  /** Saves against the last read version and recreates a missing note. */
   async function keep(): Promise<Result<null>> {
     if (isReading.value) return asFailure(t('note.notRead'))
-    return runAfterLastCall(() => write(true))
-  }
-
-  /** Writes the edits as `keep` does, but a note that is missing at its path is an error and is not made again. */
-  async function keepExisting(): Promise<Result<null>> {
-    return runAfterLastCall(() => write(false))
-  }
-
-  /** Writes the edits the core does not hold yet as `keep` does, also while the note is being read. */
-  async function keepEdits(): Promise<Result<null>> {
-    if (!isWriting && !text.hasEdits()) return asValue(null)
     return runAfterLastCall(() => write(true))
   }
 
@@ -132,7 +133,10 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     read,
     refresh,
     keep,
-    keepExisting,
-    keepEdits,
+    keepExisting: () => runAfterLastCall(() => write(false)),
+    keepEdits: () =>
+      isWriting || text.hasEdits()
+        ? runAfterLastCall(() => write(true))
+        : Promise.resolve(asValue(null)),
   }
 }

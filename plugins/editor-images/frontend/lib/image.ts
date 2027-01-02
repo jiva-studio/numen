@@ -2,6 +2,7 @@ import { parser, Table } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
 import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
 import { getImageType, resolvePath } from './paths'
+import { decodeEntities, getHtmlAddresses } from './htmlImages'
 
 const markdown = parser.configure(Table)
 
@@ -10,7 +11,10 @@ function readAddress(source: string, node: SyntaxNode): string {
   if (!url) return ''
   const address = source.slice(url.from, url.to)
   const path = address.startsWith('<') && address.endsWith('>') ? address.slice(1, -1) : address
-  return path.replace(/\\([()<>])/gu, '$1')
+  return path
+    .split(/(\\[!-/:-@[-`{-~])/gu)
+    .map((part, index) => (index % 2 ? part.slice(1) : decodeEntities(part)))
+    .join('')
 }
 
 export interface Image {
@@ -22,8 +26,10 @@ export interface Image {
 
 function getWikiImagePath(source: string): string | undefined {
   const match = /^!?\[\[([^\][\n]+)\]\]$/u.exec(source)
-  const path = match?.[1]?.split(/[|#]/u)[0]?.trim()
-  return path && getImageType(path) ? path : undefined
+  const path = match?.[1]?.split('|')[0]?.trim()
+  if (!path) return undefined
+  const file = getImageType(path) ? path : path.split('#')[0]
+  return file && getImageType(file) ? file : undefined
 }
 
 function readWikiImage(source: string): Result<Image, 'invalid'> {
@@ -46,32 +52,32 @@ export function readImage(source: string): Result<Image, 'invalid'> {
   return asValue({ address, alt, ...(size && { width: Number(size[1]) }) })
 }
 
+export function resolveWikiPath(note: string, address: string) {
+  return resolvePath(note, address.replaceAll('#', '%23'))
+}
+
 function addPath(note: string, address: string, used: Set<string>): void {
   const path = resolvePath(note, address)
   if (path.ok) used.add(path.value)
+  if (!address.includes('#') || !getImageType(address)) return
+  const literal = resolveWikiPath(note, address)
+  if (literal.ok) used.add(literal.value)
 }
 
 function addWikiImage(note: string, source: string, used: Set<string>, names: Set<string>): void {
   const address = getWikiImagePath(source.replace(/\\\|/gu, '|'))
   if (!address) return
-  if (!address.includes('/')) names.add(address)
+  if (!address.includes('/')) {
+    names.add(address)
+    for (const hash of address.matchAll(/#/gu)) {
+      const base = address.slice(0, hash.index)
+      if (getImageType(base)) names.add(base)
+    }
+    const decoded = resolveWikiPath('', address)
+    if (decoded.ok) names.add(decoded.value)
+  }
   addPath(note, address, used)
   if (!address.startsWith('.')) addPath('', address, used)
-}
-
-function addHtmlImages(note: string, source: string, used: Set<string>): void {
-  const tags = source.matchAll(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/giu)
-  for (const tag of tags) {
-    const attributes = tag[0].matchAll(
-      /([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gu,
-    )
-    for (const attribute of attributes) {
-      if (attribute[1]?.toLowerCase() !== 'src') continue
-      const address = attribute[2] ?? attribute[3] ?? attribute[4]
-      if (address) addPath(note, address.trim(), used)
-      break
-    }
-  }
 }
 
 function addReference(
@@ -85,7 +91,9 @@ function addReference(
 ): void {
   const { used, names } = references
   if (node.name === 'HTMLTag' || node.name === 'HTMLBlock') {
-    addHtmlImages(note, body.slice(node.from, node.to), used)
+    for (const address of getHtmlAddresses(body.slice(node.from, node.to))) {
+      addPath(note, address, used)
+    }
     return
   }
   if (node.name !== 'Image' && node.name !== 'Link' && node.name !== 'LinkReference') return

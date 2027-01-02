@@ -1,4 +1,4 @@
-import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
+import { definePlugin, isNotePath, type HostServices, type PluginContext } from '@numen/plugin-sdk'
 import { findUnusedImages } from './api/unused'
 import { t } from './lib/t'
 import { createInsertion } from './ui/insertion'
@@ -36,9 +36,12 @@ function watchChanges(
     if (event.renamed?.length) insertion?.followRenames(event.renamed)
     const renamed = event.renamed?.flatMap(({ from, to }) => [from, to]) ?? []
     const paths = [...(event.paths ?? []), ...renamed]
-    refresh(paths.length ? paths : undefined)
+    refresh(
+      paths,
+      renamed.filter((path) => !isNotePath(path)),
+    )
   })
-  attachments?.watchDownloads?.(refresh)
+  attachments?.watchDownloads?.((paths) => refresh(paths))
 }
 
 export function activate(plugin: PluginContext, host: HostServices): void {

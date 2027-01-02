@@ -33,6 +33,9 @@ describe('a finger that drags a field', () => {
     expect(drag.progress.value).toBeNull()
     send('pointermove', 150, 100)
     expect(drag.progress.value).toBe(0.25)
+    drag.onPointerDown(createEvent('pointerdown', 150, 110, 2))
+    send('pointermove', 160, 120)
+    expect(drag.progress.value).toBe(0.3)
     send('pointermove', 900, 200)
     expect(drag.progress.value).toBe(1)
   })
@@ -49,8 +52,11 @@ describe('a finger that drags a field', () => {
     press(100, 0)
     send('pointermove', 200, 100, 2)
     send('pointerup', 200, 600, 2)
+    send('pointercancel', 200, 600, 2)
     expect(drag.progress.value).toBeNull()
     expect(close).not.toHaveBeenCalled()
+    send('pointermove', 200, 700)
+    expect(drag.progress.value).toBe(0.5)
   })
 
   it('does nothing to a field that cannot close', () => {
@@ -79,13 +85,33 @@ describe('the end of a drag', () => {
     expect(drag.progress.value).toBeNull()
   })
 
+  it('uses the point exactly one hundred milliseconds before the release', () => {
+    const { press, send, close } = createDrag()
+    press(100, 0)
+    send('pointermove', 101, 95)
+    send('pointerup', 120, 100)
+    expect(close).not.toHaveBeenCalled()
+  })
+
+  it('closes on a quick flick between press and release alone', () => {
+    const { press, send, close } = createDrag()
+    press(100, 0)
+    send('pointerup', 110, 10)
+    expect(close).toHaveBeenCalledOnce()
+  })
+
   it('leaves the field open when the system takes the touch away', () => {
     const { drag, close, press, send } = createDrag()
     press(100, 0)
     send('pointermove', 200, 100)
     send('pointercancel', 200, 200)
+    send('pointermove', 240, 300)
+    send('pointerup', 240, 400)
     expect(drag.progress.value).toBeNull()
     expect(close).not.toHaveBeenCalled()
+    press(100, 500)
+    send('pointermove', 200, 600)
+    expect(drag.progress.value).toBe(0.5)
   })
 
   it('leaves the field open when it may no longer close', () => {

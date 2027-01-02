@@ -87,11 +87,14 @@ class Grid extends WidgetType {
       else rest.appendChild(draw(row, index, 'td'))
     })
     table.append(top, rest)
+    const scroll = doc.createElement('div')
+    scroll.className = 'cm-table-scroll'
+    scroll.append(table)
 
     const expanded = this.isWritable
       ? [createAddButton('cm-add-column'), createAddButton('cm-add-row')]
       : []
-    frame.replaceChildren(table, ...expanded)
+    frame.replaceChildren(scroll, ...expanded)
     measureSpan(frame, this.table)
   }
 }
