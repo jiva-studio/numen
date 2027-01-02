@@ -3,7 +3,7 @@ package searchquery
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"fmt"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/shared/rerank"
@@ -21,18 +21,12 @@ func (u *GetRerankingRevision) Execute() (string, error) {
 	if err != nil || len(rows) == 0 {
 		return "", err
 	}
-	type service struct {
-		ConnectionID string            `json:"connectionId"`
-		Options      map[string]string `json:"options"`
+	digest := sha256.New()
+	for _, row := range rows {
+		// %q quotes the id and the options and prints the keys of a map in order.
+		if _, err := fmt.Fprintf(digest, "%q %q\n", row.ConnectionID, row.Options); err != nil {
+			return "", err
+		}
 	}
-	services := make([]service, len(rows))
-	for i, row := range rows {
-		services[i] = service{ConnectionID: row.ConnectionID, Options: row.Options}
-	}
-	raw, err := json.Marshal(services)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
+	return hex.EncodeToString(digest.Sum(nil)), nil
 }
