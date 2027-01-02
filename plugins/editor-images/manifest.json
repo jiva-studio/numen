@@ -30,7 +30,7 @@
       ]
     },
     "feature": "plugin.feature",
-    "category": "editors"
+    "category": "editor"
   },
   "permissions": ["vault:read", "vault:write"],
   "frontend": {}

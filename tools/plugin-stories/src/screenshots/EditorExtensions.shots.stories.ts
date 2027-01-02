@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { onBeforeUnmount } from 'vue'
-import { createEditorHost } from './fixtures/editorHost'
+import { createEditorHost } from '../fixtures/editorHost'
 
 const meta: Meta = {
   title: 'Screenshots/Desktop/Plugins/Editor extensions',

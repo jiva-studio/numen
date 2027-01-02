@@ -17,7 +17,7 @@
       ]
     },
     "feature": "plugin.feature",
-    "category": "editors"
+    "category": "editor"
   },
   "permissions": ["vault:read"],
   "frontend": {}

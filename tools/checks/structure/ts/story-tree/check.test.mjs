@@ -27,6 +27,7 @@ describe("the tree of the story titles", () => {
         at(PLUGIN, "Plugins/Garden Shed/Tool rack"),
         at(PLUGIN_SHOTS, "Screenshots/Desktop/Manual/Tool rack", "Rakes"),
         at(PLUGIN_BOOK, "Components/Common/Controls/Key order"),
+        at("tools/plugin-stories/src/screenshots/Shed.shots.stories.ts", "Screenshots/Desktop/Plugins/Tool rack", "Rakes"),
         at(PHONE_SHOTS, "Screenshots/Phone/Google Play/Home"),
       ),
       [],

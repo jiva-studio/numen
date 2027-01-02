@@ -23,7 +23,12 @@ const plugins = defineCollection({
           })),
         )
         const rank = registry.featured.indexOf(plugin.id)
-        const data = { ...plugin, changelog, featuredRank: rank === -1 ? null : rank }
+        const data = {
+          ...plugin,
+          category: plugin.category === 'editor' ? 'editors' : plugin.category,
+          changelog,
+          featuredRank: rank === -1 ? null : rank,
+        }
         if (plugin.readme) {
           const rendered = await context.renderMarkdown(plugin.readme.text)
           store.set({ id: plugin.id, data, rendered })
