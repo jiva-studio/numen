@@ -306,3 +306,127 @@ func TestHistoryWriteReportsFailureListingTheNewFile(t *testing.T) {
 		t.Errorf("files = %v, want the file saved before the failed listing", files)
 	}
 }
+
+type historyContentReads struct {
+	historyusecase.KeptContents
+	size  int64
+	reads map[string]int
+}
+
+func (c historyContentReads) GetContentSize(context.Context, string) (int64, error) {
+	return c.size, nil
+}
+
+func (c historyContentReads) ReadContent(ctx context.Context, hash string) ([]byte, error) {
+	c.reads[hash]++
+	return c.KeptContents.ReadContent(ctx, hash)
+}
+
+func TestHistoryWriteIncludesTheEntryThatPassesTheFileLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		size   int64
+		writes int
+	}{
+		{"two entries reach the limit", historydomain.FileSizeLimit/2 - 300, 1},
+		{"two entries exceed the limit", historydomain.FileSizeLimit/2 - 299, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := openDevice(t)
+			for _, path := range []string{"Beds/Peppers.md", "Beds/Beans.md", "Beds/Peas.md"} {
+				d.write(t.Context(), t, path, "Water at noon.\n")
+				d.clock.Advance(time.Minute)
+			}
+			reads := map[string]int{}
+			d.writeDeps.Contents = historyContentReads{KeptContents: d.objects, size: tc.size, reads: reads}
+			writes := 0
+			d.writeDeps.Report = func(domain.VaultID) { writes++ }
+			d.writeFiles = historyusecase.NewWriteFiles(d.writeDeps)
+			d.flush(t)
+
+			_, file := d.currentFile(t)
+			if len(file.Entries) != 3 || len(file.Contents) != 1 {
+				t.Fatalf("saved %d entries with %d contents, want three entries with one shared content", len(file.Entries), len(file.Contents))
+			}
+			hash := file.Entries[0].Entry.HashAfter
+			if writes != tc.writes || len(reads) != 1 || reads[hash] != tc.writes {
+				t.Errorf("writes = %d, reads = %v, want %d writes with one read of %s each", writes, reads, tc.writes, hash)
+			}
+		})
+	}
+}
+
+type historyFormatFailure struct {
+	historyusecase.FileFormat
+}
+
+func (historyFormatFailure) AppendToFile(context.Context, []byte, historydomain.File) ([]byte, error) {
+	return nil, errHistoryAccess
+}
+
+func TestHistoryWriteReleasesTheClaimWhenEncodingFails(t *testing.T) {
+	d := openDevice(t)
+	d.write(t.Context(), t, "Beds/Peppers.md", "Water at night.\n")
+	deps := d.writeDeps
+	deps.Format = historyFormatFailure{FileFormat: deps.Format}
+	deps.Report = func(domain.VaultID) { t.Error("reported a write after encoding failed") }
+	if err := historyusecase.NewWriteFiles(deps).Execute(t.Context(), d.vault, true); !errors.Is(err, errHistoryAccess) {
+		t.Fatalf("write = %v, want %v", err, errHistoryAccess)
+	}
+	if files := d.listFiles(t); len(files) != 0 {
+		t.Fatalf("files after encoding failed = %v", files)
+	}
+	d.flush(t)
+	_, file := d.currentFile(t)
+	if len(file.Entries) != 1 || file.Entries[0].Entry.Path != "Beds/Peppers.md" {
+		t.Errorf("retry saved %+v, want the released entry", file.Entries)
+	}
+}
+
+type historyClaimFailure struct {
+	historyusecase.Unwritten
+}
+
+func (historyClaimFailure) ClaimEntries(context.Context, []historydomain.EntryID, string, time.Time) ([]historydomain.SharedEntry, error) {
+	return nil, errHistoryAccess
+}
+
+func TestHistoryWriteReportsClaimFailuresBeforeWritingOrSkipping(t *testing.T) {
+	for _, name := range []string{"write", "skip"} {
+		t.Run(name, func(t *testing.T) {
+			d := openDevice(t)
+			d.write(t.Context(), t, "Beds/Peppers.md", "Water at night.\n")
+			if name == "skip" {
+				d.limits.Limits.Size = 1
+			}
+			deps := d.writeDeps
+			deps.Entries = historyClaimFailure{Unwritten: deps.Entries}
+			deps.Report = func(domain.VaultID) { t.Error("reported a write after a failed claim") }
+			if err := historyusecase.NewWriteFiles(deps).Execute(t.Context(), d.vault, true); !errors.Is(err, errHistoryAccess) {
+				t.Fatalf("write = %v, want %v", err, errHistoryAccess)
+			}
+			if files := d.listFiles(t); len(files) != 0 {
+				t.Fatalf("files after the failed claim = %v", files)
+			}
+			pending, err := d.writeDeps.Entries.ListUnwritten(t.Context(), d.vault.ID, d.clock.Now())
+			if err != nil || len(pending) != 1 {
+				t.Errorf("pending = %v, error = %v, want the entry left to write", pending, err)
+			}
+		})
+	}
+}
+
+type historyReleaseFailure struct{}
+
+func (historyReleaseFailure) Claim(context.Context, domain.Vault, string) (func() error, error) {
+	return func() error { return errHistoryAccess }, nil
+}
+
+func TestHistoryLockReturnsBothWriteAndReleaseErrors(t *testing.T) {
+	lock := historyusecase.NewFilesLock(historyReleaseFailure{})
+	writeError := errors.New("write failed")
+	err := lock.RunLocked(t.Context(), domain.Vault{}, func() error { return writeError })
+	if !errors.Is(err, writeError) || !errors.Is(err, errHistoryAccess) {
+		t.Errorf("lock returned %v, want the write and release errors", err)
+	}
+}
