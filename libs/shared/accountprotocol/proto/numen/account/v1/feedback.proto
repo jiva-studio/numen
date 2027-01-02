@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package numen.account.v1;
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1;accountv1";
+
+// FeedbackService receives what a person chose to tell about the app, such as a rating of a reply of the agent. It needs
+// no session, only the protocol version header, and a client sends none: an item names no account and no device. The
+// limits of the fields are the MaxFeedback constants of accountprotocol, in bytes of UTF-8. The address of its server is its
+// own: a client does not take it from the account server.
+service FeedbackService {
+  // SendFeedback stores one item. A repeat of its id succeeds and stores nothing. It is INVALID_ARGUMENT for a malformed
+  // id, an empty topic or a field over its limit, and RESOURCE_EXHAUSTED while the server takes no more items, with the
+  // detail RateLimited when it names a wait.
+  rpc SendFeedback(SendFeedbackRequest) returns (SendFeedbackResponse);
+}
+
+enum FeedbackRating {
+  // UNSPECIFIED: the person gave no rating.
+  FEEDBACK_RATING_UNSPECIFIED = 0;
+  FEEDBACK_RATING_UP = 1;
+  FEEDBACK_RATING_DOWN = 2;
+}
+
+message SendFeedbackRequest {
+  // id names the item. The client makes it at random for the item and sends the same id on every retry. Its shape is
+  // that of a request_id (accountprotocol.CheckRequestID).
+  string id = 1;
+  // topic is what the item is about, such as chat. The server knows no list of topics.
+  string topic = 2;
+  FeedbackRating rating = 3;
+  // comment is what the person wrote, empty for none.
+  string comment = 4;
+  // question is the message of the person that the rated reply answers, empty for an item about no reply.
+  string question = 5;
+  // reply is the rated text, empty for an item about no reply.
+  string reply = 6;
+  // model is the model that gave the reply, empty for an item about no reply.
+  string model = 7;
+  // platform is the system the app runs on, such as android or ios.
+  string platform = 8;
+  string app_version = 9;
+  // conversation is the text of the whole conversation, oldest message first. It is set only when the person added it.
+  string conversation = 10;
+}
+
+message SendFeedbackResponse {}

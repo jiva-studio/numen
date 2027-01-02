@@ -1,10 +1,10 @@
 # libs/shared/accountprotocol
 
-The protocol between a device and the account server: sign-in, the device chain of the account, device linking and the subscription. The plugins that sign in and the account server share it. Where a shared library goes is the skill [`nm-place-library`](../../../.agents/skills/nm-place-library/SKILL.md) and `architecture.md` §11 (e).
+The protocol between a device and the account server: sign-in, the device chain of the account, device linking, the subscription and feedback. The plugins that sign in and the account server share it. Where a shared library goes is the skill [`nm-place-library`](../../../.agents/skills/nm-place-library/SKILL.md) and `architecture.md` §11 (e).
 
 ## Which server serves what
 
-The account server (`https://account.numen.md`) serves `SignInService`, `AccountService`, `LinkService` and `SubscriptionService` of `numen.account.v1`. The sync server serves the services of `numen.sync.v1` in `libs/shared/syncprotocol`: catalog, revisions, blobs, restore epochs, shares and watch. A session token opened at the account server is the bearer of the sync server and of the Compute server.
+The account server (`https://account.numen.md`) serves `SignInService`, `AccountService`, `LinkService` and `SubscriptionService` of `numen.account.v1`. `FeedbackService` is a service of its own: its client takes the address of the server that serves it, which need not be the account server. The sync server serves the services of `numen.sync.v1` in `libs/shared/syncprotocol`: catalog, revisions, blobs, restore epochs, shares and watch. A session token opened at the account server is the bearer of the sync server and of the Compute server.
 
 The Go services of the account server import this module only. The Go services of the sync server import `syncprotocol`, and this module for the version interceptor, the bearer and the error details both servers send.
 
@@ -40,7 +40,7 @@ A Connect error detail is decoded by its full message name, so each detail both 
 
 ## Clients
 
-The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `NewLinkClient` and `NewSubscriptionClient`. The account and subscription clients apply the version interceptor and `NewBearerInterceptor`, which reads the session token again for each request and sends none over plain http to a host that is not loopback. `SignInClient.GetChallengeWithMessage` runs the checks of `GetChallenge` and builds the message with a layout of another protocol, such as the vault deletion of `syncprotocol`, whose call goes to another server. `signintest` is a sign-in service for the tests of a client that signs in.
+The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `NewLinkClient`, `NewSubscriptionClient` and `NewFeedbackClient`. The account and subscription clients apply the version interceptor and `NewBearerInterceptor`, which reads the session token again for each request and sends none over plain http to a host that is not loopback. `SignInClient.GetChallengeWithMessage` runs the checks of `GetChallenge` and builds the message with a layout of another protocol, such as the vault deletion of `syncprotocol`, whose call goes to another server. `signintest` is a sign-in service for the tests of a client that signs in.
 
 `AccountService.ExportAccount` is a server stream of `ExportAccountResponse{data}`, each chunk at most `MaxExportChunk` (256 KiB) and free to end inside a JSON token; the chunks in stream order concatenate to one JSON document. `AccountClient.ExportAccount` joins them and returns the bytes. An error after the first chunk fails the read; no partial document is returned.
 
@@ -57,3 +57,7 @@ The package `client` holds the clients: `NewSignInClient`, `NewAccountClient`, `
 `CreateCheckout`, `ChangePlan`, `UnlinkSubscription` and `ResumeSubscription` carry a `request_id` that names one action of the person: the client makes it at random for the action and sends it again on every retry of that action, so a retry after a lost answer gets the outcome of the first call. `CheckRequestID` is the shape both sides check: 1 to `MaxRequestID` (64) bytes of ASCII letters, digits, `-` and `_`.
 
 `PrepareStorePurchase`, `ReportStorePurchase` and `RestoreStorePurchase` carry no `request_id`. `PrepareStorePurchase` returns the same id for the account each time and buys nothing, and `purchase_token` names the purchase in the other two.
+
+## Feedback
+
+`SendFeedback` stores what a person chose to tell about the app. It carries no session, so the item names no account, and a client sends nothing before the person confirms. The topic is a free string: a new place in the app that asks for feedback needs no change here. The id has the shape `CheckRequestID` checks and stays the same on a retry, so a retry after a lost answer stores nothing twice. The limits are the `MaxFeedback` constants in `limits.go`; the client keeps an item within them, and the server refuses one over them.
