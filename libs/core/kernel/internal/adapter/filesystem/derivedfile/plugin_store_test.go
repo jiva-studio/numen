@@ -95,6 +95,18 @@ func TestAPluginReachesNothingOutsideItsFolder(t *testing.T) {
 		if err := store.Append(ctx, name, []byte("x")); !errors.Is(err, vault.ErrOutside) {
 			t.Errorf("%q was appended to with %v", name, err)
 		}
+		if err := store.Write(ctx, name, []byte("x")); !errors.Is(err, vault.ErrOutside) {
+			t.Errorf("Write(%q) = %v, want outside", name, err)
+		}
+		if err := store.Delete(ctx, name); !errors.Is(err, vault.ErrOutside) {
+			t.Errorf("Delete(%q) = %v, want outside", name, err)
+		}
+		if err := store.Rename(ctx, name, "target"); !errors.Is(err, vault.ErrOutside) {
+			t.Errorf("Rename(%q) = %v, want outside", name, err)
+		}
+		if file, size, err := store.Open(ctx, name); !errors.Is(err, vault.ErrOutside) || file != nil || size != 0 {
+			t.Errorf("Open(%q) = (%v, %d, %v), want nil, zero and outside", name, file, size, err)
+		}
 	}
 	if err := store.Append(ctx, "out", []byte("x")); !errors.Is(err, vault.ErrOutside) {
 		t.Errorf("a link out of the folder was appended to with %v", err)
@@ -105,6 +117,31 @@ func TestAPluginReachesNothingOutsideItsFolder(t *testing.T) {
 	}
 	if string(on) != "mine" {
 		t.Errorf("the note now holds %q", on)
+	}
+}
+
+func TestPluginFoldersPropagateOpeningAndListingErrors(t *testing.T) {
+	root := t.TempDir()
+	stores := derivedfile.PluginStores{}
+	v := domain.Vault{Path: filepath.Join(root, "missing")}
+	if _, err := stores.OpenWriter(v, pluginID); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("opening missing vault = %v, want missing", err)
+	}
+	if err := stores.DeleteFolder(t.Context(), v, pluginID); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("deleting from missing vault = %v, want missing", err)
+	}
+	if _, err := stores.OpenWriter(v, "texts"); !errors.Is(err, vault.ErrOutside) {
+		t.Errorf("opening reserved folder = %v, want outside", err)
+	}
+	store, folder := openPluginStore(t)
+	if err := os.MkdirAll(filepath.Dir(folder), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := store.List(t.Context()); err == nil || files != nil {
+		t.Errorf("listing a file = (%v, %v), want error", files, err)
 	}
 }
 
