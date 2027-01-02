@@ -3,11 +3,11 @@ package container
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/help"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/helpfiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/collectionbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
@@ -162,6 +162,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	lender := hostendpoint.NewLenderWith(hostendpoint.Lent{
 		Audio:            audiousecase.NewSessions(audio, audio),
 		CollectionReader: reader.Read,
+		Help:             newHelpUseCases(management),
 	})
 	lendHostEndpoint(management, roles, lender)
 	types := providerbridge.NewConnectionTypes(management.Registry, management.Config)
@@ -256,17 +257,16 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 		Processes:  hostendpoint.ProcessUseCases{Release: management.Teardown, Keep: management.Settings, Details: processes.RunningProcesses},
 		Manifests:  plugin.NewCallerManifests(management.ContentTypes, management.Registry),
 		Lent:       services, CallCancels: searchcancel.NewSearches(processes.clock),
-		Help:     newHelpUseCases(management),
 		GetTools: func() hostendpoint.PluginTools { return tools },
 		Health:   hostendpoint.HealthUseCases{Report: pluginhealth.NewReport(processes.Health, management.Registry), Clear: pluginhealth.NewClear(processes.Health)},
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
 }
 
-func newHelpUseCases(management *PluginManagement) hostendpoint.HelpUseCases {
-	files := helpfiles.New(management.linkedFiles)
-	return hostendpoint.HelpUseCases{
-		List: pluginhelp.NewListTopics(management.Registry, files, management.target),
-		Read: pluginhelp.NewReadTopic(management.Registry, files, management.target),
+func newHelpUseCases(management *PluginManagement) help.UseCases {
+	target := management.Discovery.GetTarget()
+	return help.UseCases{
+		List: pluginhelp.NewListTopics(management.Registry, management.linkedFiles, target),
+		Read: pluginhelp.NewReadTopic(management.Registry, management.linkedFiles, target),
 	}
 }

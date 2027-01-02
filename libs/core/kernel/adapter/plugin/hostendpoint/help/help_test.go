@@ -1,14 +1,18 @@
-package hostendpoint
+package help_test
 
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/help"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
@@ -25,14 +29,35 @@ func (h oneTopicHelp) ReadHelpTopic(ctx context.Context, _, _ string) (plugin.He
 	return plugin.HelpText{Topic: h.ListHelpTopics(ctx)[0], Text: "Tap a port."}, nil
 }
 
-func newHelpEndpoint(help HelpCalls) *helpEndpoint {
-	host := newCallers().asCallers()
-	host.Help = help
-	return &helpEndpoint{endpoint: &Endpoint{callers: host}}
+type tokenA struct{}
+
+func (tokenA) Authenticate(header string) (string, error) {
+	if header != "Bearer token-a" {
+		return "", connect.NewError(connect.CodeUnauthenticated, errors.New("unknown token"))
+	}
+	return "org.example.caller", nil
+}
+
+type lentHelp struct{ calls help.Calls }
+
+func (l lentHelp) GetPluginHelp() help.Calls { return l.calls }
+
+func newHelpClient(t *testing.T, calls help.Calls) numenv1connect.HostHelpServiceClient {
+	t.Helper()
+	mux := http.NewServeMux()
+	help.Mount(mux, tokenA{}, lentHelp{calls: calls}, connect.WithHandlerOptions())
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return numenv1connect.NewHostHelpServiceClient(server.Client(), server.URL)
+}
+
+func authorizeAsA[T any](req *connect.Request[T]) *connect.Request[T] {
+	req.Header().Set("Authorization", "Bearer token-a")
+	return req
 }
 
 func TestHelpServiceReturnsTheTopicsAndTheText(t *testing.T) {
-	endpoint := newHelpEndpoint(oneTopicHelp{})
+	endpoint := newHelpClient(t, oneTopicHelp{})
 
 	list, err := endpoint.ListHelpTopics(t.Context(), authorizeAsA(connect.NewRequest(&v1.ListHelpTopicsRequest{})))
 	if err != nil {
@@ -53,7 +78,7 @@ func TestHelpServiceReturnsTheTopicsAndTheText(t *testing.T) {
 }
 
 func TestHelpServiceAnswersAnUnknownTopicWithNotFound(t *testing.T) {
-	endpoint := newHelpEndpoint(oneTopicHelp{err: plugin.ErrNoHelpTopic})
+	endpoint := newHelpClient(t, oneTopicHelp{err: plugin.ErrNoHelpTopic})
 
 	read, err := endpoint.ReadHelpTopic(t.Context(), authorizeAsA(connect.NewRequest(&v1.ReadHelpTopicRequest{})))
 
@@ -64,7 +89,7 @@ func TestHelpServiceAnswersAnUnknownTopicWithNotFound(t *testing.T) {
 
 func TestHelpServiceFailures(t *testing.T) {
 	ctx := t.Context()
-	read := func(endpoint *helpEndpoint, req *connect.Request[v1.ReadHelpTopicRequest]) error {
+	read := func(endpoint numenv1connect.HostHelpServiceClient, req *connect.Request[v1.ReadHelpTopicRequest]) error {
 		_, err := endpoint.ReadHelpTopic(ctx, req)
 		return err
 	}
@@ -75,9 +100,9 @@ func TestHelpServiceFailures(t *testing.T) {
 		err  error
 		code connect.Code
 	}{
-		"no token":      {read(newHelpEndpoint(oneTopicHelp{}), request()), connect.CodeUnauthenticated},
-		"no help":       {read(newHelpEndpoint(nil), authorizeAsA(request())), connect.CodeUnavailable},
-		"other failure": {read(newHelpEndpoint(oneTopicHelp{err: errors.New("disk")}), authorizeAsA(request())), connect.CodeInternal},
+		"no token":      {read(newHelpClient(t, oneTopicHelp{}), request()), connect.CodeUnauthenticated},
+		"no help":       {read(newHelpClient(t, nil), authorizeAsA(request())), connect.CodeUnavailable},
+		"other failure": {read(newHelpClient(t, oneTopicHelp{err: errors.New("disk")}), authorizeAsA(request())), connect.CodeInternal},
 	} {
 		if connect.CodeOf(one.err) != one.code {
 			t.Errorf("%s: %v, want %s", name, one.err, one.code)

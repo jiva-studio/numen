@@ -170,7 +170,10 @@ func TestPluginPackage_ContainsOnlyShippedFiles(t *testing.T) {
 		zipped = append(zipped, f.Name)
 	}
 	slices.Sort(zipped)
-	want := []string{"README.md", "bin/view-sample", "dist/assets/nested.zip", "dist/assets/view.css", "dist/view.js", "help/desktop/views.md", "manifest.json", "screenshots/main-dark.webp", "screenshots/main-light.webp"}
+	want := []string{
+		"README.md", "bin/view-sample", "dist/assets/nested.zip", "dist/assets/view.css", "dist/view.js",
+		"help/desktop/views.md", "manifest.json", "screenshots/main-dark.webp", "screenshots/main-light.webp",
+	}
 	if !slices.Equal(zipped, want) {
 		t.Errorf("archive holds %v, want %v", zipped, want)
 	}

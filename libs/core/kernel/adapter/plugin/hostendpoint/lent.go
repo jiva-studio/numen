@@ -3,6 +3,7 @@ package hostendpoint
 import (
 	"sync/atomic"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/help"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 )
@@ -23,6 +24,7 @@ type Lent struct {
 	Work             WorkQueue
 	Logs             LogWriter
 	Audio            AudioReads
+	Help             help.Calls
 }
 
 // Lender keeps the Lent the services read. It is replaced whole at each change, so a call reads one
@@ -99,6 +101,9 @@ func (s *Services) GetPluginWork() WorkQueue { return s.getLent().Work }
 
 // GetPluginLogs returns the log writer the plugins use, or nil.
 func (s *Services) GetPluginLogs() LogWriter { return s.getLent().Logs }
+
+// GetPluginHelp returns the help of the installed plugins, or nil.
+func (s *Services) GetPluginHelp() help.Calls { return s.getLent().Help }
 
 // GetPluginAudio returns the reads of the audio sessions, or nil.
 func (s *Services) GetPluginAudio() AudioReads { return s.getLent().Audio }

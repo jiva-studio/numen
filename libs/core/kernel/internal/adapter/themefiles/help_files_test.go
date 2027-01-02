@@ -1,4 +1,4 @@
-package helpfiles_test
+package themefiles_test
 
 import (
 	"errors"
@@ -8,7 +8,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/helpfiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -24,7 +23,7 @@ func TestAPluginWithAFolderIsReadFromIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := helpfiles.New(themefiles.NewLinkedFiles()).ReadHelpFile(manifest.DiscoveredPlugin{Dir: dir}, "help/tides.md")
+	got, err := themefiles.NewLinkedFiles().ReadHelpFile(manifest.DiscoveredPlugin{Dir: dir}, "help/tides.md")
 
 	if err != nil || got != "From the folder." {
 		t.Errorf("read %q and %v", got, err)
@@ -43,13 +42,13 @@ func TestALinkedPluginIsReadFromItsFiles(t *testing.T) {
 	}
 	tides := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "org.example.tides"}}
 
-	got, err := helpfiles.New(linked).ReadHelpFile(tides, "help/tides.md")
+	got, err := linked.ReadHelpFile(tides, "help/tides.md")
 
 	if err != nil || got != "From the binary." {
 		t.Errorf("read %q and %v", got, err)
 	}
 	other := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: "org.example.birds"}}
-	if _, err := helpfiles.New(linked).ReadHelpFile(other, "help/tides.md"); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := linked.ReadHelpFile(other, "help/tides.md"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a plugin without files: %v", err)
 	}
 }

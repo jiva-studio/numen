@@ -32,7 +32,6 @@ type PluginManagement struct {
 	Requirements *plugin.Requirements
 	Revocations  *supervision.Slot[plugin.RevocationList]
 	linkedFiles  *themefiles.LinkedFiles
-	target       string
 }
 
 // PluginSupervision owns the process, storage and service dependencies of the plugin runtime.
@@ -123,7 +122,6 @@ func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*P
 		Revocations:  revocations,
 		Keeper:       keeper,
 		linkedFiles:  themefiles.NewLinkedFiles(),
-		target:       target,
 	}, processHost
 }
 

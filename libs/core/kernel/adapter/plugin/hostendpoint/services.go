@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhelp"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
@@ -150,33 +149,11 @@ func (d DependencyUseCases) FetchDeclaredModel(ctx context.Context, pluginID, id
 	return d.Declared.Execute(ctx, pluginID, id)
 }
 
-// HelpCalls is what a plugin may read of the help of the installed plugins. A host without them answers
-// that it reads no help.
-type HelpCalls interface {
-	ListHelpTopics(ctx context.Context) []plugin.HelpTopic
-	// ReadHelpTopic returns plugin.ErrNoHelpTopic for a topic no installed plugin has.
-	ReadHelpTopic(ctx context.Context, pluginID, topicID string) (plugin.HelpText, error)
-}
-
-// HelpUseCases serves HelpCalls with the use cases that list the topics and read one.
-type HelpUseCases struct {
-	List *pluginhelp.ListTopics
-	Read *pluginhelp.ReadTopic
-}
-
-func (h HelpUseCases) ListHelpTopics(ctx context.Context) []plugin.HelpTopic {
-	return h.List.Execute(ctx)
-}
-
-func (h HelpUseCases) ReadHelpTopic(ctx context.Context, pluginID, topicID string) (plugin.HelpText, error) {
-	return h.Read.Execute(ctx, pluginID, topicID)
-}
-
 // Callers is what the host endpoint queries the host for about a call: who made it, what that
 // plugin may do, and what the host lends the plugin to work with. Dependencies fetches the files the plugin asks for. Lent holds what exists only while a
 // window shows a vault; the tools are read at each call. Manifests tells which files a plugin takes and whether it is a
 // vault provider; without it a plugin takes every file and is none. CallCancels holds the cancels of the calls of
-// connections. Help reads the help of the installed plugins.
+// connections.
 type Callers struct {
 	Dependencies DependencyCalls
 	Activation   Activation
@@ -186,7 +163,6 @@ type Callers struct {
 	Processes    ProcessCalls
 	Manifests    Manifests
 	CallCancels  *searchcancel.Searches
-	Help         HelpCalls
 }
 
 // AccountCalls is what a plugin with the identity permission may ask of the identity of this device. Each part is nil
