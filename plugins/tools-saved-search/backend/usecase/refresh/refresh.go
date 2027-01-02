@@ -32,14 +32,15 @@ type Change struct {
 
 // Vault is what a run reads and writes of one vault.
 type Vault struct {
-	Feed              host.FileChangeLister
-	IndexStates       ports.IndexStates
-	GetEmbeddingState func(context.Context) (host.EmbeddingState, error)
-	Notes             ports.Notes
-	Lookup            ports.NoteLookup
-	Search            ports.Search
-	Store             ports.Store
-	Records           ports.Records
+	Feed                 host.FileChangeLister
+	IndexStates          ports.IndexStates
+	GetEmbeddingState    func(context.Context) (host.EmbeddingState, error)
+	GetRerankingRevision func(context.Context) (string, error)
+	Notes                ports.Notes
+	Lookup               ports.NoteLookup
+	Search               ports.Search
+	Store                ports.Store
+	Records              ports.Records
 }
 
 // Dependencies are the vaults the runs open, the task list of the host, the log of the runs in the

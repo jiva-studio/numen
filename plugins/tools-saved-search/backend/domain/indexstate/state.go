@@ -9,8 +9,9 @@ type File struct {
 
 // State records the last applied event before Follow advances the cursor.
 type State struct {
-	FeedID string
-	Seq    int64
-	Recipe string
-	Files  map[int64]File
+	FeedID    string
+	Seq       int64
+	Recipe    string
+	Reranking string
+	Files     map[int64]File
 }

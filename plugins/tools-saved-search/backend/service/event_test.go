@@ -103,6 +103,30 @@ func TestARepeatedBatchAfterLosingTheCursorDoesNotRunTheSearchAgain(t *testing.T
 	}
 }
 
+func TestAChangeOfTheRerankingSettingRerunsOnlyRerankedSearches(t *testing.T) {
+	f := newFixture(t, 0)
+	f.feed.reranking = "local"
+	answer := getStormsAnswer(mooringText)
+	answer.ScoreKind, answer.Reranks = "rerank", []host.SearchRerank{{ConnectionName: "Local"}}
+	f.searches.SetAnswer(stormsQuery, answer)
+	f.addStormsNote()
+	f.vault.WriteFile("Harbor/Words.md", formatSearchNote("01JCX6Q4ZB3W8N2V7T5R9K1M0W", wordsQuery))
+	f.handleFilesChanged(t)
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 2 {
+		t.Fatalf("searches with an unchanged setting = %d, want 2", got)
+	}
+
+	f.feed.reranking = "cloud"
+	f.handleFilesChanged(t)
+	f.handleFilesChanged(t)
+
+	started := f.searches.ListStarted()
+	if len(started) != 3 || started[2].Query != stormsQuery {
+		t.Errorf("searches after changing the setting = %+v, want one more run of the reranked search", started)
+	}
+}
+
 func TestAWordSearchWorksWithoutAnEmbeddingModel(t *testing.T) {
 	f := newFixture(t, 0)
 	f.feed.recipe = ""

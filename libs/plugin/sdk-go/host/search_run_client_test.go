@@ -70,6 +70,10 @@ func (h *runHost) ListSearchFunctions(context.Context, *connect.Request[v1.ListS
 	}}}), nil
 }
 
+func (h *runHost) GetRerankingRevision(context.Context, *connect.Request[v1.GetRerankingRevisionRequest]) (*connect.Response[v1.GetRerankingRevisionResponse], error) {
+	return connect.NewResponse(&v1.GetRerankingRevisionResponse{Error: h.code, Revision: "reranking-1"}), nil
+}
+
 func dialRuns(t *testing.T, h *runHost) *host.SearchClient {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -116,6 +120,17 @@ func TestASearchClientStartsReadsAndRemovesASearch(t *testing.T) {
 		functions.Functions[0].Summary != "passages close in meaning" ||
 		!slices.Equal(functions.Functions[0].Signatures, []string{"meaning(string) -> SearchResults"}) {
 		t.Errorf("functions %+v (%v)", functions, err)
+	}
+}
+
+func TestTheSearchClientReadsTheRerankingRevision(t *testing.T) {
+	got, err := dialRuns(t, &runHost{}).GetRerankingRevision(t.Context())
+	if err != nil || got != "reranking-1" {
+		t.Errorf("revision = %q, %v", got, err)
+	}
+	c := dialRuns(t, &runHost{code: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE})
+	if got, err := c.GetRerankingRevision(t.Context()); !errors.Is(err, host.ErrNoSearchSource) || got != "" {
+		t.Errorf("without a search source: %q, %v", got, err)
 	}
 }
 

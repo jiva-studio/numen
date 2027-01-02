@@ -48,6 +48,9 @@ const (
 	// HostSearchRunServiceCheckSearchQueryProcedure is the fully-qualified name of the
 	// HostSearchRunService's CheckSearchQuery RPC.
 	HostSearchRunServiceCheckSearchQueryProcedure = "/numen.v1.HostSearchRunService/CheckSearchQuery"
+	// HostSearchRunServiceGetRerankingRevisionProcedure is the fully-qualified name of the
+	// HostSearchRunService's GetRerankingRevision RPC.
+	HostSearchRunServiceGetRerankingRevisionProcedure = "/numen.v1.HostSearchRunService/GetRerankingRevision"
 )
 
 // HostSearchRunServiceClient is a client for the numen.v1.HostSearchRunService service.
@@ -66,6 +69,8 @@ type HostSearchRunServiceClient interface {
 	ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error)
 	// CheckSearchQuery parses and checks a query against the current catalog without starting a search.
 	CheckSearchQuery(context.Context, *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error)
+	// GetRerankingRevision is the revision of the Reranking setting, which a rerank stage reads.
+	GetRerankingRevision(context.Context, *connect.Request[v1.GetRerankingRevisionRequest]) (*connect.Response[v1.GetRerankingRevisionResponse], error)
 }
 
 // NewHostSearchRunServiceClient constructs a client for the numen.v1.HostSearchRunService service.
@@ -109,16 +114,23 @@ func NewHostSearchRunServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(hostSearchRunServiceMethods.ByName("CheckSearchQuery")),
 			connect.WithClientOptions(opts...),
 		),
+		getRerankingRevision: connect.NewClient[v1.GetRerankingRevisionRequest, v1.GetRerankingRevisionResponse](
+			httpClient,
+			baseURL+HostSearchRunServiceGetRerankingRevisionProcedure,
+			connect.WithSchema(hostSearchRunServiceMethods.ByName("GetRerankingRevision")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // hostSearchRunServiceClient implements HostSearchRunServiceClient.
 type hostSearchRunServiceClient struct {
-	startSearch         *connect.Client[v1.StartSearchRequest, v1.StartSearchResponse]
-	getSearch           *connect.Client[v1.GetSearchRequest, v1.GetSearchResponse]
-	deleteSearch        *connect.Client[v1.DeleteSearchRequest, v1.DeleteSearchResponse]
-	listSearchFunctions *connect.Client[v1.ListSearchFunctionsRequest, v1.ListSearchFunctionsResponse]
-	checkSearchQuery    *connect.Client[v1.CheckSearchQueryRequest, v1.CheckSearchQueryResponse]
+	startSearch          *connect.Client[v1.StartSearchRequest, v1.StartSearchResponse]
+	getSearch            *connect.Client[v1.GetSearchRequest, v1.GetSearchResponse]
+	deleteSearch         *connect.Client[v1.DeleteSearchRequest, v1.DeleteSearchResponse]
+	listSearchFunctions  *connect.Client[v1.ListSearchFunctionsRequest, v1.ListSearchFunctionsResponse]
+	checkSearchQuery     *connect.Client[v1.CheckSearchQueryRequest, v1.CheckSearchQueryResponse]
+	getRerankingRevision *connect.Client[v1.GetRerankingRevisionRequest, v1.GetRerankingRevisionResponse]
 }
 
 // StartSearch calls numen.v1.HostSearchRunService.StartSearch.
@@ -146,6 +158,11 @@ func (c *hostSearchRunServiceClient) CheckSearchQuery(ctx context.Context, req *
 	return c.checkSearchQuery.CallUnary(ctx, req)
 }
 
+// GetRerankingRevision calls numen.v1.HostSearchRunService.GetRerankingRevision.
+func (c *hostSearchRunServiceClient) GetRerankingRevision(ctx context.Context, req *connect.Request[v1.GetRerankingRevisionRequest]) (*connect.Response[v1.GetRerankingRevisionResponse], error) {
+	return c.getRerankingRevision.CallUnary(ctx, req)
+}
+
 // HostSearchRunServiceHandler is an implementation of the numen.v1.HostSearchRunService service.
 type HostSearchRunServiceHandler interface {
 	// StartSearch starts a query of the search language over the vault and returns its id at once. An equal
@@ -162,6 +179,8 @@ type HostSearchRunServiceHandler interface {
 	ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error)
 	// CheckSearchQuery parses and checks a query against the current catalog without starting a search.
 	CheckSearchQuery(context.Context, *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error)
+	// GetRerankingRevision is the revision of the Reranking setting, which a rerank stage reads.
+	GetRerankingRevision(context.Context, *connect.Request[v1.GetRerankingRevisionRequest]) (*connect.Response[v1.GetRerankingRevisionResponse], error)
 }
 
 // NewHostSearchRunServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -201,6 +220,12 @@ func NewHostSearchRunServiceHandler(svc HostSearchRunServiceHandler, opts ...con
 		connect.WithSchema(hostSearchRunServiceMethods.ByName("CheckSearchQuery")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostSearchRunServiceGetRerankingRevisionHandler := connect.NewUnaryHandler(
+		HostSearchRunServiceGetRerankingRevisionProcedure,
+		svc.GetRerankingRevision,
+		connect.WithSchema(hostSearchRunServiceMethods.ByName("GetRerankingRevision")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HostSearchRunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostSearchRunServiceStartSearchProcedure:
@@ -213,6 +238,8 @@ func NewHostSearchRunServiceHandler(svc HostSearchRunServiceHandler, opts ...con
 			hostSearchRunServiceListSearchFunctionsHandler.ServeHTTP(w, r)
 		case HostSearchRunServiceCheckSearchQueryProcedure:
 			hostSearchRunServiceCheckSearchQueryHandler.ServeHTTP(w, r)
+		case HostSearchRunServiceGetRerankingRevisionProcedure:
+			hostSearchRunServiceGetRerankingRevisionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -240,4 +267,8 @@ func (UnimplementedHostSearchRunServiceHandler) ListSearchFunctions(context.Cont
 
 func (UnimplementedHostSearchRunServiceHandler) CheckSearchQuery(context.Context, *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchRunService.CheckSearchQuery is not implemented"))
+}
+
+func (UnimplementedHostSearchRunServiceHandler) GetRerankingRevision(context.Context, *connect.Request[v1.GetRerankingRevisionRequest]) (*connect.Response[v1.GetRerankingRevisionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchRunService.GetRerankingRevision is not implemented"))
 }

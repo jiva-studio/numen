@@ -12,10 +12,11 @@ type indexedFile struct {
 }
 
 type index struct {
-	FeedID string                `json:"feedId"`
-	Seq    int64                 `json:"seq"`
-	Recipe string                `json:"recipe"`
-	Files  map[int64]indexedFile `json:"files"`
+	FeedID    string                `json:"feedId"`
+	Seq       int64                 `json:"seq"`
+	Recipe    string                `json:"recipe"`
+	Reranking string                `json:"reranking,omitempty"`
+	Files     map[int64]indexedFile `json:"files"`
 }
 
 // IndexCodec is the JSON form of the indexed sources of a vault.
@@ -27,7 +28,7 @@ func (IndexCodec) Encode(state indexstate.State) ([]byte, error) {
 	for id, file := range state.Files {
 		files[id] = indexedFile(file)
 	}
-	return json.Marshal(index{FeedID: state.FeedID, Seq: state.Seq, Recipe: state.Recipe, Files: files})
+	return json.Marshal(index{FeedID: state.FeedID, Seq: state.Seq, Recipe: state.Recipe, Reranking: state.Reranking, Files: files})
 }
 
 // Decode returns false for missing or invalid state.
@@ -40,5 +41,5 @@ func (IndexCodec) Decode(raw []byte) (indexstate.State, bool) {
 	for id, file := range data.Files {
 		files[id] = indexstate.File(file)
 	}
-	return indexstate.State{FeedID: data.FeedID, Seq: data.Seq, Recipe: data.Recipe, Files: files}, true
+	return indexstate.State{FeedID: data.FeedID, Seq: data.Seq, Recipe: data.Recipe, Reranking: data.Reranking, Files: files}, true
 }

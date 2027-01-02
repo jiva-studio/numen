@@ -211,6 +211,18 @@ func (c *SearchClient) DeleteSearch(ctx context.Context, id string) error {
 	return readSearchError(res.Msg.GetError())
 }
 
+// GetRerankingRevision returns the revision of the Reranking setting of the core, empty with no service.
+func (c *SearchClient) GetRerankingRevision(ctx context.Context) (string, error) {
+	res, err := c.runs.GetRerankingRevision(ctx, newSearchRequest(c, &v1.GetRerankingRevisionRequest{}))
+	if err != nil {
+		return "", readSearchCallError(err)
+	}
+	if err := readSearchError(res.Msg.GetError()); err != nil {
+		return "", err
+	}
+	return res.Msg.GetRevision(), nil
+}
+
 // ListSearchFunctions returns the functions, variables and stages of the search language.
 func (c *SearchClient) ListSearchFunctions(ctx context.Context) (SearchFunctions, error) {
 	res, err := c.runs.ListSearchFunctions(ctx, newSearchRequest(c, &v1.ListSearchFunctionsRequest{}))

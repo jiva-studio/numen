@@ -135,3 +135,15 @@ func (e *searchRunEndpoint) ListSearchFunctions(
 	catalog, revision := call.search.Runs.Functions.Execute()
 	return connect.NewResponse(&v1.ListSearchFunctionsResponse{Functions: writeSearchFunctions(catalog), Revision: revision}), nil
 }
+
+func (e *searchRunEndpoint) GetRerankingRevision(
+	ctx context.Context, req *connect.Request[v1.GetRerankingRevisionRequest],
+) (*connect.Response[v1.GetRerankingRevisionResponse], error) {
+	call, code, err := e.beginRun(req.Header())
+	if err != nil || code != 0 {
+		return connect.NewResponse(&v1.GetRerankingRevisionResponse{Error: code}), err
+	}
+	revision, err := call.search.Runs.Reranking.Execute()
+	code, err = answerRun(ctx, err)
+	return connect.NewResponse(&v1.GetRerankingRevisionResponse{Error: code, Revision: revision}), err
+}

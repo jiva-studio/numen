@@ -39,6 +39,7 @@ func (r *fakeRig) setIndexFeed(feed *indexFeed) {
 	v.GetEmbeddingState = func(context.Context) (host.EmbeddingState, error) {
 		return host.EmbeddingState{Recipe: "model"}, nil
 	}
+	v.GetRerankingRevision = func(context.Context) (string, error) { return "", nil }
 	r.batch.open = func(domain.VaultID) Vault { return v }
 }
 
@@ -257,4 +258,47 @@ func TestAnIndexUpdateFailurePreventsSavingTheIndex(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAFailedRerankingCheckKeepsThePreviousRevision(t *testing.T) {
+	failure := errors.New("reranking check failed")
+	for stage, want := range map[string]error{
+		"setting": failure, "no search source": nil, "searches": failure, "record": failure, "encoding": failure,
+	} {
+		t.Run(stage, func(t *testing.T) {
+			rig := newFakeRig(t, 0)
+			rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+			rig.setIndexFeed(&indexFeed{})
+			v := rig.batch.open(unitVault)
+			v.GetRerankingRevision = func(context.Context) (string, error) { return "cloud", nil }
+			switch stage {
+			case "setting":
+				v.GetRerankingRevision = func(context.Context) (string, error) { return "", failure }
+			case "no search source":
+				v.GetRerankingRevision = func(context.Context) (string, error) { return "", host.ErrNoSearchSource }
+			case "searches":
+				rig.notes.listErr = failure
+			case "record":
+				v.Store = unreadableRecordStore{fakeStore: rig.store, err: failure}
+			case "encoding":
+				v.IndexStates = failingIndexCodec{err: failure}
+			}
+			state := indexstate.State{FeedID: "first", Reranking: "local"}
+			if err := rig.batch.updateRerankRevision(t.Context(), unitVault, v, &state); !errors.Is(err, want) {
+				t.Errorf("updateRerankRevision = %v, want %v", err, want)
+			}
+			if _, ok := rig.store.files[indexFile]; ok {
+				t.Error("the failed check saved the index")
+			}
+		})
+	}
+}
+
+type unreadableRecordStore struct {
+	*fakeStore
+	err error
+}
+
+func (s unreadableRecordStore) Read(context.Context, string) ([]byte, error) {
+	return nil, s.err
 }
