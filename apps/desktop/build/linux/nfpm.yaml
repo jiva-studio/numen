@@ -1,7 +1,7 @@
 # What a Debian or Redhat machine is handed. The packaging workflow gathers the
 # binary and this file's neighbours into one directory and packages from there.
 name: numen
-arch: amd64
+arch: ${ARCH}
 platform: linux
 version: ${VERSION}
 section: utils

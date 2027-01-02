@@ -110,6 +110,18 @@ function writeBuilds(runnerTemp, version) {
     ['numen-macos-universal/Numen-' + version + '.dmg']: 'an invented mac image of ' + version,
     ['numen-linux-amd64/numen_' + version + '_linux_amd64.tar.gz']:
       'an invented linux archive of ' + version,
+    ['numen-linux-amd64/numen_' + version + '_linux_amd64.deb']:
+      'an invented amd64 deb of ' + version,
+    ['numen-linux-arm64/numen_' + version + '_linux_arm64.deb']:
+      'an invented arm64 deb of ' + version,
+    ['numen-linux-amd64/numen_' + version + '_linux_amd64.rpm']:
+      'an invented amd64 rpm of ' + version,
+    ['numen-linux-arm64/numen_' + version + '_linux_arm64.rpm']:
+      'an invented arm64 rpm of ' + version,
+    ['numen-linux-amd64-flatpak/numen_' + version + '_linux_amd64.flatpak']:
+      'an invented amd64 flatpak of ' + version,
+    ['numen-linux-arm64-flatpak/numen_' + version + '_linux_arm64.flatpak']:
+      'an invented arm64 flatpak of ' + version,
     ['numen-linux-amd64-snap/numen_' + version + '_linux_amd64.snap']:
       'an invented amd64 snap of ' + version,
     ['numen-linux-arm64-snap/numen_' + version + '_linux_arm64.snap']:
@@ -134,6 +146,18 @@ function writeBuilds(runnerTemp, version) {
     'numen-macos.dmg': builds['numen-macos-universal/Numen-' + version + '.dmg'],
     'numen-linux-amd64.tar.gz':
       builds['numen-linux-amd64/numen_' + version + '_linux_amd64.tar.gz'],
+    'numen-linux-amd64.deb':
+      builds['numen-linux-amd64/numen_' + version + '_linux_amd64.deb'],
+    'numen-linux-arm64.deb':
+      builds['numen-linux-arm64/numen_' + version + '_linux_arm64.deb'],
+    'numen-linux-amd64.rpm':
+      builds['numen-linux-amd64/numen_' + version + '_linux_amd64.rpm'],
+    'numen-linux-arm64.rpm':
+      builds['numen-linux-arm64/numen_' + version + '_linux_arm64.rpm'],
+    'numen-linux-amd64.flatpak':
+      builds['numen-linux-amd64-flatpak/numen_' + version + '_linux_amd64.flatpak'],
+    'numen-linux-arm64.flatpak':
+      builds['numen-linux-arm64-flatpak/numen_' + version + '_linux_arm64.flatpak'],
     'numen-linux-amd64.snap':
       builds['numen-linux-amd64-snap/numen_' + version + '_linux_amd64.snap'],
     'numen-linux-arm64.snap':
