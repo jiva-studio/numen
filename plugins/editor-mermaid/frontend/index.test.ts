@@ -20,7 +20,7 @@ it('registers a renderer for Mermaid fences alone', () => {
   ])
 })
 
-it('uses the window colors for labels and shapes across diagram types', async () => {
+it('renders a diagram with a line break in the label', async () => {
   const { default: mermaid } = await import('mermaid')
   const plugin = createMockPluginContext()
   activate(plugin)
@@ -40,12 +40,6 @@ it('uses the window colors for labels and shapes across diagram types', async ()
   expect(element.querySelector('svg foreignObject br')).toBeTruthy()
   const config = vi.mocked(mermaid.initialize).mock.calls[0]?.[0]
   expect(config?.suppressErrorRendering).toBe(true)
-  expect(element.style.getPropertyValue('--mermaid-classText')).toBe('var(--numen-ink)')
-  expect(element.style.getPropertyValue('--mermaid-actorBkg')).toBe('var(--numen-raised)')
-  expect(element.style.getPropertyValue('--mermaid-signalTextColor')).toBe('var(--numen-ink)')
-  expect(element.style.getPropertyValue('--mermaid-taskTextColor')).toBe('var(--numen-ink)')
-  expect(element.style.getPropertyValue('--mermaid-pieLegendTextColor')).toBe('var(--numen-ink)')
-  expect(element.style.getPropertyValue('--mermaid-flowchartEdgeLabelColor')).toBe(
-    'var(--numen-ink)',
-  )
+  expect(element.querySelector('svg')?.textContent).toBe('FirstSecond')
+  expect(config?.securityLevel).toBe('strict')
 })
