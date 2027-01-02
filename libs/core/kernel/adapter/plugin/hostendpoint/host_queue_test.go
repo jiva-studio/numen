@@ -2,6 +2,7 @@ package hostendpoint
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -55,6 +56,75 @@ func readState(t *testing.T, stream *connect.ServerStreamForClient[v1.EnqueueWor
 	if got := stream.Msg().GetState(); got != want {
 		t.Fatalf("got %s, want %s", got, want)
 	}
+}
+
+type queueError struct{ WorkQueue }
+
+func (queueError) EnqueueWork(context.Context, string, bool, func()) (*run.Lease, error) {
+	return nil, errors.New("queue failure")
+}
+
+func TestQueueFailureAndCancellationReleaseProcessLease(t *testing.T) {
+	fake := newCallers()
+	fake.work = queueError{}
+	endpoint := &queueEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	req := authorizeAsA(connect.NewRequest(&v1.EnqueueWorkRequest{}))
+	ctx, cancel := context.WithCancel(t.Context())
+	err := endpoint.EnqueueWork(ctx, req, nil)
+	cancel()
+	if connect.CodeOf(err) != connect.CodeAborted {
+		t.Errorf("queue error = %v, want aborted", err)
+	}
+	err = endpoint.EnqueueWork(ctx, req, nil)
+	if connect.CodeOf(err) != connect.CodeCanceled {
+		t.Errorf("queue error = %v, want canceled", err)
+	}
+	if got := fake.getAcquireCount("md.numen.a"); got != 0 {
+		t.Errorf("leases after queue errors = %d, want 0", got)
+	}
+}
+
+func TestQueueRequiresAuthenticationAndAWorkService(t *testing.T) {
+	endpoint := &queueEndpoint{endpoint: &Endpoint{callers: newCallers().asCallers()}}
+	ctx := t.Context()
+	work := connect.NewRequest(&v1.EnqueueWorkRequest{})
+	finish := connect.NewRequest(&v1.FinishTaskRequest{})
+	enqueueErr := endpoint.EnqueueWork(ctx, work, nil)
+	_, finishErr := endpoint.FinishTask(ctx, finish)
+	checkHostCodes(t, connect.CodeUnauthenticated, map[string]error{"enqueue": enqueueErr, "finish": finishErr})
+	enqueueErr = endpoint.EnqueueWork(ctx, authorizeAsA(work), nil)
+	_, finishErr = endpoint.FinishTask(ctx, authorizeAsA(finish))
+	checkHostCodes(t, connect.CodeUnavailable, map[string]error{"enqueue": enqueueErr, "finish": finishErr})
+}
+
+func TestTaskLeasePerProcessAndTask(t *testing.T) {
+	fake := newCallers()
+	fake.work = run.NewPluginWork(&run.Lock{}, run.NewTasks(), nil)
+	host := &Endpoint{callers: fake.asCallers()}
+	endpoint := &queueEndpoint{endpoint: host}
+	ctx := t.Context()
+	const id = "md.numen.a"
+	report := func(token, taskID string, count, total int64, want int) {
+		t.Helper()
+		req := connect.NewRequest(&v1.ReportTaskRequest{Task: &v1.Task{Id: taskID, Title: "Read", CompletedCount: count, TotalCount: total}})
+		req.Header().Set("Authorization", "Bearer "+token)
+		if _, err := endpoint.ReportTask(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+		if got := fake.getAcquireCount(id); got != want {
+			t.Fatalf("token %q task %q: leases = %d, want %d", token, taskID, got, want)
+		}
+	}
+	report("token-a", "scan", 0, 1, 1)
+	report("token-a", "scan", 1, 1, 0)
+	report("token-a", "scan", 1, 1, 0)
+	report("token-a", "scan", 0, 0, 1)
+	report("token-a", "scan", 1, 0, 1)
+	report("token-a", "read", 1, 3, 2)
+	fake.plugins["token-new"] = id
+	report("token-new", "read", 2, 3, 3)
+	host.ClearPluginTasks(id)
+	report("token-new", "read", 2, 3, 4)
 }
 
 func TestEnqueueWorkRunsUserWorkFirst(t *testing.T) {

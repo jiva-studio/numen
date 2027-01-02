@@ -49,6 +49,35 @@ func newRowsClient(t *testing.T, rows RowLists, token string) numenv1connect.Con
 	return client
 }
 
+func TestConnectionRowsUseCallerAndInitialServices(t *testing.T) {
+	rows := &meadowRows{}
+	services := NewLenderWith(Lent{RowLists: rows})
+	callers := newCallers().asCallers()
+	callers.Lent = NewServices(services.Get)
+	endpoint := &Endpoint{callers: callers}
+	request := connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{Operation: "llm.chat"})
+	request.Header().Set("Authorization", "Bearer token-b")
+	reply, err := newConnectionCalls(endpoint, nil).ListRows(t.Context(), request)
+	if err != nil || len(reply.Msg.GetRows()) != 1 || reply.Msg.GetRows()[0].GetConnectionId() != "c-meadow" {
+		t.Fatalf("rows = %v, %v, want Meadow", reply, err)
+	}
+}
+
+func TestConnectionIdentityPreservesContextOnErrors(t *testing.T) {
+	endpoint := &Endpoint{callers: newCallers().asCallers()}
+	ctx := t.Context()
+	request := authorizeAsA(connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{}))
+	got, _, err := endpoint.identifyCaller(ctx, request.Header(), "md.numen.b")
+	if got != ctx || connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("wrong plugin: context = %v, error = %v", got, err)
+	}
+	request.Header().Del("Authorization")
+	got, _, err = endpoint.identifyCaller(ctx, request.Header(), "")
+	if got != ctx || connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("missing token: context = %v, error = %v", got, err)
+	}
+}
+
 func TestListRowsWithoutAKnownTokenIsUnauthenticated(t *testing.T) {
 	rows := &meadowRows{}
 	client := newRowsClient(t, rows, "token-unknown")

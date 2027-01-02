@@ -122,6 +122,52 @@ func newWindowClient(t *testing.T, window WindowControl, token string) (numenv1c
 	return numenv1connect.NewHostWindowServiceClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor(token))), fakeCallers
 }
 
+func TestWindowServiceRequiresAuthentication(t *testing.T) {
+	endpoint := &windowEndpoint{endpoint: &Endpoint{callers: newCallers().asCallers()}}
+	ctx := t.Context()
+	_, focusNoteErr := endpoint.FocusNote(ctx, connect.NewRequest(&v1.FocusNoteRequest{}))
+	_, focusFileErr := endpoint.FocusFile(ctx, connect.NewRequest(&v1.FocusFileRequest{}))
+	_, openErr := endpoint.ReadOpenTabs(ctx, connect.NewRequest(&v1.HostWindowServiceReadOpenTabsRequest{}))
+	_, activateErr := endpoint.ActivateTab(ctx, connect.NewRequest(&v1.ActivateTabRequest{}))
+	checkHostCodes(t, connect.CodeUnauthenticated, map[string]error{"focus note": focusNoteErr, "focus file": focusFileErr, "open": openErr, "activate": activateErr})
+}
+
+func TestWindowReadErrorsReturnNoTabs(t *testing.T) {
+	fake := newCallers()
+	window := &recordingWindow{err: plugin.ErrNoWindow}
+	fake.window = window
+	endpoint := &windowEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	req := authorizeAsA(connect.NewRequest(&v1.HostWindowServiceReadOpenTabsRequest{}))
+	reply, err := endpoint.ReadOpenTabs(t.Context(), req)
+	if err != nil || reply.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_WINDOW || len(reply.Msg.GetTabs()) != 0 {
+		t.Errorf("without window: %v, %v, want NO_WINDOW", reply, err)
+	}
+	for failure, code := range map[error]connect.Code{plugin.ErrInvalidFocus: connect.CodeInvalidArgument, plugin.ErrTabNotShown: connect.CodeDeadlineExceeded, errors.New("failure"): connect.CodeInternal} {
+		window.err = failure
+		reply, err := endpoint.ReadOpenTabs(t.Context(), req)
+		if connect.CodeOf(err) != code || reply.Msg.GetError() != 0 {
+			t.Errorf("failure %v: %v, %v, want %s and no domain error", failure, reply, err, code)
+		}
+	}
+}
+
+type emptyTabList struct{ *recordingWindow }
+
+func (emptyTabList) ActivateTab(context.Context, string) (windowdomain.OpenTabs, error) {
+	return windowdomain.OpenTabs{}, nil
+}
+
+func TestWindowActivationWithoutTabInLatestSnapshot(t *testing.T) {
+	fake := newCallers()
+	fake.window = emptyTabList{&recordingWindow{}}
+	endpoint := &windowEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	req := authorizeAsA(connect.NewRequest(&v1.ActivateTabRequest{TabId: "tab-1"}))
+	reply, err := endpoint.ActivateTab(t.Context(), req)
+	if err != nil || reply.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || reply.Msg.GetTab() != nil {
+		t.Errorf("activation = %v, %v, want NOT_FOUND", reply, err)
+	}
+}
+
 func TestHostWindowPreservesCancellationWhenTheWindowFails(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

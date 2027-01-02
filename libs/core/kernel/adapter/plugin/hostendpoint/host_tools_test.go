@@ -121,6 +121,49 @@ func TestAPluginCallsTheToolsInTheVaultItsHeaderNames(t *testing.T) {
 	}
 }
 
+func TestToolCallPreservesOriginalVaultHeader(t *testing.T) {
+	tools := &recordedTools{}
+	endpoint := &toolEndpoint{endpoint: &Endpoint{callers: newTwoVaults(tools).asCallers()}}
+	request := authorizeAsA(connect.NewRequest(&v1.CallToolRequest{Name: "note_read", VaultId: "v2"}))
+	request.Header().Set(vaultapi.Header, "v1")
+	if _, err := endpoint.CallTool(t.Context(), request); err != nil {
+		t.Fatal(err)
+	}
+	if got := request.Header().Get(vaultapi.Header); got != "v1" {
+		t.Errorf("request header = %q, want v1", got)
+	}
+}
+
+func TestToolServiceWithoutTools(t *testing.T) {
+	host := &Endpoint{callers: newCallers().asCallers()}
+	endpoint := &toolEndpoint{endpoint: host}
+	report := &hostToolEndpoint{endpoint: host}
+	ctx := t.Context()
+	_, listErr := endpoint.ListTools(ctx, authorizeAsA(connect.NewRequest(&v1.ListToolsRequest{})))
+	_, callErr := endpoint.CallTool(ctx, authorizeAsA(connect.NewRequest(&v1.CallToolRequest{})))
+	_, reportErr := report.ReportToolsChanged(ctx, authorizeAsA(connect.NewRequest(&v1.ReportToolsChangedRequest{})))
+	checkHostCodes(t, connect.CodeUnavailable, map[string]error{"list": listErr, "call": callErr, "report": reportErr})
+	_, listErr = endpoint.ListTools(ctx, connect.NewRequest(&v1.ListToolsRequest{}))
+	_, callErr = endpoint.CallTool(ctx, connect.NewRequest(&v1.CallToolRequest{}))
+	_, reportErr = report.ReportToolsChanged(ctx, connect.NewRequest(&v1.ReportToolsChangedRequest{}))
+	checkHostCodes(t, connect.CodeUnauthenticated, map[string]error{"list": listErr, "call": callErr, "report": reportErr})
+}
+
+func TestToolCallWithoutOpenVault(t *testing.T) {
+	tools := &recordedTools{}
+	fake := newCallers()
+	fake.tools = tools
+	endpoint := &toolEndpoint{endpoint: &Endpoint{callers: fake.asCallers()}}
+	request := authorizeAsA(connect.NewRequest(&v1.CallToolRequest{Name: "note_read"}))
+	for _, access := range []*vaultapi.Access{nil, vaultOf(&memoryVault{})} {
+		fake.vault = access
+		reply, err := endpoint.CallTool(t.Context(), request)
+		if err != nil || reply.Msg.GetResult().GetText() != "" {
+			t.Errorf("tool result = %v, %v, want empty vault ID", reply, err)
+		}
+	}
+}
+
 // A call that names a vault in the request runs in it, whatever the header names.
 func TestAPluginCallsTheToolsInTheVaultTheRequestNames(t *testing.T) {
 	tools := &recordedTools{}

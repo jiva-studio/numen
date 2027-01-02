@@ -3,6 +3,7 @@ package hostendpoint
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -14,7 +15,9 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
@@ -148,6 +151,19 @@ func TestAPluginWithoutThePermissionOfAProcedureIsRefusedBeforeTheHandlerRuns(t 
 		if !strings.Contains(answer, "permission_denied") {
 			t.Errorf("%s without %s answered %s", procedure, permission, answer)
 		}
+	}
+}
+
+func TestHostPermissionErrorsPreserveCause(t *testing.T) {
+	endpoint := &Endpoint{callers: newCallers().asCallers()}
+	gate := permissionGate{endpoint: endpoint, permissions: getProcedurePermissions()}
+	header := authorizeAsA(connect.NewRequest(&v1.ReadAudioRequest{})).Header()
+	if err := gate.check("/unknown/Call", header); !errors.Is(err, errProcedureRefused) {
+		t.Errorf("unlisted procedure: %v, want procedure error", err)
+	}
+	header.Set("Authorization", "Bearer token-b")
+	if err := gate.check(numenv1connect.HostAudioServiceReadAudioProcedure, header); !errors.Is(err, plugin.ErrPermissionDenied) {
+		t.Errorf("missing permission: %v, want permission denied", err)
 	}
 }
 

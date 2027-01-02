@@ -296,6 +296,20 @@ func TestAnIdentityThatExistsAnswersErrorCodeAlreadyExists(t *testing.T) {
 	}
 }
 
+func TestOpenDataSealedSizeLimit(t *testing.T) {
+	operations := &accountOperations{}
+	endpoint := &accountEndpoint{auth: &Endpoint{callers: newCallers().asCallers()}, calls: AccountCalls{Account: operations}}
+	const limit = 32*1024 + 256
+	request := authorizeAsA(connect.NewRequest(&v1.OpenDataRequest{Sealed: make([]byte, limit)}))
+	if _, err := endpoint.OpenData(t.Context(), request); err != nil || operations.callCount() != 1 {
+		t.Fatalf("size %d: error = %v, calls = %d, want one call", limit, err, operations.callCount())
+	}
+	request.Msg.Sealed = make([]byte, limit+1)
+	if _, err := endpoint.OpenData(t.Context(), request); connect.CodeOf(err) != connect.CodeInvalidArgument || operations.callCount() != 1 {
+		t.Errorf("size %d: error = %v, calls = %d, want invalid argument and one call", limit+1, err, operations.callCount())
+	}
+}
+
 func TestAKeyStoreFailureOfARestoreCallIsInternal(t *testing.T) {
 	h := newAccountHost(t)
 	h.operations.err = errors.New("the keychain refuses")
