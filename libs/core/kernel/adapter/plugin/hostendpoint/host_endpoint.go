@@ -17,6 +17,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/connections"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/help"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/logwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -67,6 +69,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	mux.Handle(numenv1connect.NewConnectionCallServiceHandler(newConnectionCalls(endpoint, callers.CallCancels), gate))
 	vault.Mount(mux, endpoint, callers.Lent, gate)
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: accounts}, gate))
+	help.Mount(mux, endpoint, callers.Lent, gate)
 	mux.Handle(numenv1connect.NewHostStoreServiceHandler(&storeEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewHostTextServiceHandler(&textEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewHostCollectionServiceHandler(&collectionEndpoint{endpoint: endpoint}, gate))
@@ -80,7 +83,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	mux.Handle(numenv1connect.NewHostWindowServiceHandler(&windowEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewPluginHealthServiceHandler(&healthEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: endpoint}, gate))
-	mux.Handle(numenv1connect.NewLogServiceHandler(&logsEndpoint{endpoint: endpoint}, gate))
+	logwriter.Mount(mux, endpoint, endpoint.getLogWriter, gate)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		endpoint.connections.StartCall(r.Context())
 		if pluginID, err := endpoint.Authenticate(r.Header.Get("Authorization")); err == nil {
@@ -129,6 +132,13 @@ func (e *Endpoint) Close(ctx context.Context) error {
 
 func (e *Endpoint) getVault(header http.Header) (*vault.Access, error) {
 	return vault.Select(e.callers.Lent.GetPluginVault(), header)
+}
+
+func (e *Endpoint) getLogWriter() logwriter.Writer {
+	if e.callers.Lent == nil {
+		return nil
+	}
+	return e.callers.Lent.GetPluginLogs()
 }
 
 func (e *Endpoint) Authenticate(header string) (string, error) {

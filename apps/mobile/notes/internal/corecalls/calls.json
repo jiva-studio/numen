@@ -164,6 +164,7 @@
     "numen.v1.HostCollectionService",
     "numen.v1.HostDependencyService",
     "numen.v1.HostFileService",
+    "numen.v1.HostHelpService",
     "numen.v1.HostLinkService",
     "numen.v1.HostNoteService",
     "numen.v1.HostProcessService",

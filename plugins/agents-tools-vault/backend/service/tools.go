@@ -19,6 +19,7 @@ type Tools struct {
 	functions          host.SearchFunctions
 	getSearchFunctions func(ctx context.Context) (host.SearchFunctions, error)
 	list               ports.VaultList
+	help               ports.HelpSource
 }
 
 // Vault is the calls the tools make on one vault, each through the narrow interface it needs.
@@ -47,13 +48,19 @@ type Library struct {
 // New creates a Tools instance. vaults gives the calls on the vault with an identity, and on the vault
 // the host shows for the empty identity.
 func New(vaults func(domain.VaultID) Vault) *Tools {
-	return &Tools{getVault: vaults, getLibrary: nil, functions: host.SearchFunctions{Functions: nil, Revision: ""}, getSearchFunctions: nil, list: nil}
+	return &Tools{getVault: vaults, getLibrary: nil, functions: host.SearchFunctions{Functions: nil, Revision: ""}, getSearchFunctions: nil, list: nil, help: nil}
 }
 
 // WithVaultList sets the installation's list of vaults, which vault_list reads and the
 // tools that add, rename and open vaults change.
 func (t *Tools) WithVaultList(list ports.VaultList) *Tools {
 	t.list = list
+	return t
+}
+
+// WithHelp sets the help of the installed plugins, which help_search reads.
+func (t *Tools) WithHelp(source ports.HelpSource) *Tools {
+	t.help = source
 	return t
 }
 
@@ -80,6 +87,9 @@ func (t *Tools) BuildRegistry() (*tools.Registry, error) {
 	)
 	if t.list != nil {
 		registrations = append(registrations, createVaultListTools()...)
+	}
+	if t.help != nil {
+		registrations = append(registrations, createHelpTools()...)
 	}
 	for _, register := range registrations {
 		if err := register(t, registry); err != nil {

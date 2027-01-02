@@ -7,6 +7,14 @@
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "embedded-notes",
+        "title": "Embedded notes: show a note or a section inside a note",
+        "description": "![[Note]] and ![[Note#Heading]]: include another note or only one of its sections",
+        "file": "help/embedded-notes.md"
+      }
+    ],
     "editor": {
       "extensions": [
         {

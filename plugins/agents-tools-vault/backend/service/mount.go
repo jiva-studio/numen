@@ -14,12 +14,12 @@ func Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	return mount(s, host.NewHost(endpoint), host.NewTextClient(endpoint), host.NewSearchClient(endpoint))
+	return mount(s, host.NewHost(endpoint), host.NewTextClient(endpoint), host.NewSearchClient(endpoint), host.NewHelpClient(endpoint))
 }
 
-func mount(s *server.Server, client *host.Host, texts *host.TextClient, search *host.SearchClient) error {
+func mount(s *server.Server, client *host.Host, texts *host.TextClient, search *host.SearchClient, help *host.HelpClient) error {
 	registry, err := New(createVaultGetter(client)).WithLibrary(createLibraryGetter(texts, search), host.SearchFunctions{}).
-		WithFunctionLister(search.ListSearchFunctions).WithVaultList(client.Vaults).BuildRegistry()
+		WithFunctionLister(search.ListSearchFunctions).WithVaultList(client.Vaults).WithHelp(help).BuildRegistry()
 	if err != nil {
 		return err
 	}

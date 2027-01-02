@@ -6,6 +6,14 @@
   "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "proofread",
+        "title": "Proofread transcripts and recognized text with a language model",
+        "description": "Fix spelling, punctuation and recognition errors of a transcript, OCR text or captions; connections, automatic proofreading, undo.",
+        "file": "help/proofread.md"
+      }
+    ],
     "textKinds": [{ "kind": "proofreading", "title": "text.proofreading" }],
     "category": "tools",
     "slots": [

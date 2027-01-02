@@ -1,4 +1,4 @@
-// Package editorembeds holds the manifest and the locales of the Embedded notes plugin, for a host that links the plugin in.
+// Package editorembeds holds the manifest, the locales and the help of the Embedded notes plugin, for a host that links the plugin in.
 package editorembeds
 
 import "embed"
@@ -8,7 +8,7 @@ import "embed"
 //go:embed manifest.json
 var Manifest []byte
 
-// Files holds the locales folder, rooted at the folder of the plugin.
+// Files holds the locales and help folders, rooted at the folder of the plugin.
 //
-//go:embed locales
+//go:embed locales help
 var Files embed.FS

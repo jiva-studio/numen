@@ -129,6 +129,9 @@ func (d *Discovery) discoverPlugins() error {
 	return nil
 }
 
+// GetTarget returns the target the discovered plugins run in.
+func (d *Discovery) GetTarget() string { return d.target }
+
 // ListPluginsOfOtherTargets returns the ids of the plugins the last scan met that do not run in the target of the host.
 func (d *Discovery) ListPluginsOfOtherTargets() []string {
 	ids := d.others.Load()

@@ -7,6 +7,20 @@
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "links",
+        "title": "Links between notes",
+        "description": "Wikilinks [[Note]], aliases, headings, how a name is found, following a link",
+        "file": "help/links.md"
+      },
+      {
+        "id": "relations",
+        "title": "Parents, children and jumps in the frontmatter",
+        "description": "Relations between notes for the plex: links with roles, labels and arrows; title and tags keys",
+        "file": "help/relations.md"
+      }
+    ],
     "tabKinds": [
       {
         "kind": "note",

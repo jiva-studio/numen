@@ -7,6 +7,14 @@
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "math",
+        "title": "Math: formulas and equations in notes",
+        "description": "LaTeX formulas in a sentence with $, on their own lines with $$ or a math block; what is not drawn",
+        "file": "help/math.md"
+      }
+    ],
     "editor": {
       "extensions": [
         {

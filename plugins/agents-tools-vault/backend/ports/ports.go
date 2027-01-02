@@ -111,3 +111,10 @@ type QueryRunner interface {
 	GetSearch(ctx context.Context, id string, read host.SearchRead) (host.SearchState, error)
 	DeleteSearch(ctx context.Context, id string) error
 }
+
+// HelpSource reads the help of the installed plugins.
+type HelpSource interface {
+	ListHelpTopics(ctx context.Context) ([]host.HelpTopic, error)
+	// ReadHelpTopic returns host.ErrNotExist for a topic no installed plugin has.
+	ReadHelpTopic(ctx context.Context, pluginID, topicID string) (host.HelpText, error)
+}

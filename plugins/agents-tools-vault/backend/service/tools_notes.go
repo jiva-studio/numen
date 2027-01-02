@@ -15,17 +15,17 @@ func createNoteTools() []registration {
 		bind(createWriteSpec("note_create", "Create Note",
 			"Create a note with a title and its prose in a folder; the title names the file. With related and role, the new "+
 				"note is connected to an existing note as its parent, child or jump, and is created in the folder of that "+
-				"note when no folder is given. A note that exists is not overwritten."),
+				"note when no folder is given. A note that exists is not overwritten."+helpSentence),
 			(*call).createCreator, noteswire.CreateNote),
 		bind(createWriteSpec("note_write", "Write Note",
 			"Replace the whole prose of an existing note below its frontmatter. The frontmatter is kept as it is; "+
 				"a text that begins with a frontmatter block is rejected. A note that does not exist is rejected: note_create "+
-				"creates notes. With the fingerprint note_read returned, a write over a newer version of the note is rejected."),
+				"creates notes. With the fingerprint note_read returned, a write over a newer version of the note is rejected."+helpSentence),
 			(*call).createNotes, noteswire.WriteNote),
 		bind(createWriteSpec("note_edit", "Edit Note",
 			"Replace one passage of the prose of a note: oldText must occur exactly once in the prose, and newText is put "+
 				"in its place. The rest of the note, its frontmatter included, is kept as it is. It needs no fingerprint: the note is "+
-				"read and written in one call, and a note that changes in between is left alone with an error."),
+				"read and written in one call, and a note that changes in between is left alone with an error."+helpSentence),
 			(*call).createNotes, noteswire.EditNote),
 		bind(createReadSpec("note_heading_list", "Extract Note Headings",
 			"Extract the outline and headings from a note in the vault."),

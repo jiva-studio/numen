@@ -7,6 +7,14 @@
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "tables",
+        "title": "Tables",
+        "description": "Markdown table syntax, column alignment, editing the grid and what a cell cannot hold",
+        "file": "help/tables.md"
+      }
+    ],
     "editor": {
       "extensions": [
         {

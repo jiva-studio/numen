@@ -6,6 +6,14 @@
   "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
+    "help": [
+      {
+        "id": "antigravity",
+        "title": "Use Google Antigravity as the agent",
+        "description": "Set up Antigravity (agy, Gemini models) in the agent chat and what it can access.",
+        "file": "help/antigravity.md"
+      }
+    ],
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [

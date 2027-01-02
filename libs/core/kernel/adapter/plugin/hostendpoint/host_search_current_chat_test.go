@@ -54,7 +54,7 @@ func newPublishedChats(t *testing.T) publishedChats {
 	host := newSearchCallers(search)
 	callers := host.asCallers()
 	callers.Lent = NewServices(func() Lent {
-		return Lent{Vault: host.vault, Search: host.search, Collections: sources}
+		return Lent{Vault: host.vault, Search: host.search, Collections: pluginindex.CollectionAccess{Sources: sources}}
 	})
 	endpoint := &Endpoint{callers: callers}
 	mux := http.NewServeMux()
@@ -125,7 +125,7 @@ func TestSearchOfTheCurrentChatDiscardsResultsWhenTheCollectionClosesDuringSearc
 	host := newSearchCallers(&closingChatSearch{sources: chats.sources})
 	callers := host.asCallers()
 	callers.Lent = NewServices(func() Lent {
-		return Lent{Vault: host.vault, Search: host.search, Collections: chats.sources}
+		return Lent{Vault: host.vault, Search: host.search, Collections: pluginindex.CollectionAccess{Sources: chats.sources}}
 	})
 	endpoint := &searchTextEndpoint{searchEndpoint: searchEndpoint{endpoint: &Endpoint{callers: callers}}}
 	req := connect.NewRequest(&v1.SearchTextRequest{

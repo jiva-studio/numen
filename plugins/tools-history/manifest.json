@@ -6,6 +6,15 @@
   "description": "plugin.description",
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "history",
+        "title": "History of changes and undo",
+        "description": "See what you, agents or plugins changed in files and undo a change or a whole agent run on the computer.",
+        "targets": ["desktop.notes"],
+        "file": "help/desktop/history.md"
+      }
+    ],
     "category": "tools",
     "feature": "plugin.feature",
     "tabKinds": [

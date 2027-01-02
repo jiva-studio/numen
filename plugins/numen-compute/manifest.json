@@ -13,6 +13,22 @@
     }
   ],
   "contributes": {
+    "help": [
+      {
+        "id": "compute",
+        "title": "Numen Compute: transcription, search by meaning, limits",
+        "description": "Use the Numen server for the agent, embeddings, dictation and audio transcription, and its monthly limit, on the computer.",
+        "file": "help/desktop/compute.md",
+        "targets": ["desktop.notes"]
+      },
+      {
+        "id": "compute",
+        "title": "Numen Compute: AI services, transcription, limits",
+        "description": "Allow AI services, dictate and transcribe recordings, and see the monthly limit on the phone.",
+        "file": "help/mobile/compute.md",
+        "targets": ["mobile.notes"]
+      }
+    ],
     "textKinds": [
       {
         "kind": "transcript",

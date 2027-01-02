@@ -23,6 +23,7 @@ func getToolEffects() map[string]tools.Effect {
 		"library_query": tools.ReadOnly, "library_query_results": tools.ReadOnly,
 		"vault_get": tools.ReadOnly, "vault_list": tools.ReadOnly, "vault_problem_list": tools.ReadOnly,
 		"vault_add": tools.ReadWrite, "vault_rename": tools.ReadWrite, "vault_open": tools.ReadWrite,
+		"help_search": tools.ReadOnly,
 	}
 }
 
@@ -69,6 +70,8 @@ func TestVaultListWithoutAVaultListReturnsTheVaultsOfTheHost(t *testing.T) {
 
 func TestACallOfAnyToolWithoutAVaultIsRejected(t *testing.T) {
 	missing := getToolEffects()
+	// The help belongs to the installation, so its call takes no vault.
+	delete(missing, "help_search")
 	for _, c := range getToolCases() {
 		h := newToolHost(t)
 		before := maps.Clone(h.vault.Notes)

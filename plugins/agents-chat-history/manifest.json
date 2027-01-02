@@ -18,7 +18,25 @@
       "description": "data.chats.description"
     }
   ],
-  "contributes": { "category": "agents" },
+  "contributes": {
+    "help": [
+      {
+        "id": "chats",
+        "title": "Chat history: find, rename, delete and keep chats",
+        "description": "Past conversations with agents on the computer: search, rename, delete, how long they are kept.",
+        "targets": ["desktop.notes"],
+        "file": "help/desktop/chats.md"
+      },
+      {
+        "id": "chats",
+        "title": "Chat history: find, rename, delete and keep chats",
+        "description": "Past conversations with agents on the phone: search, rename, delete, how long they are kept.",
+        "targets": ["mobile.notes"],
+        "file": "help/mobile/chats.md"
+      }
+    ],
+    "category": "agents"
+  },
   "permissions": ["vault:read"],
   "services": ["md.numen.agents.chat.history"],
   "settings": [

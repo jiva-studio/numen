@@ -12,7 +12,7 @@ import (
 type PluginFiles = fs.FS
 
 // LinkedFiles holds the files of the plugins linked into the binary, by plugin id. A plugin linked in has no folder,
-// so the stylesheets of its themes are read from these files.
+// so the stylesheets of its themes and the texts of its help are read from these files.
 type LinkedFiles struct {
 	mu   sync.RWMutex
 	byID map[string]PluginFiles

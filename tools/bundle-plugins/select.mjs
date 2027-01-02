@@ -11,7 +11,7 @@
  *       prints the folder name of each selected plugin, one per line, ordered by name
  *   node select.mjs --target <target> [--plugins <dir>] --verify <appPluginsDir>
  *       exits with an error naming each selected plugin that has no folder in <appPluginsDir>, and
- *       each README.md, screenshots or locales folder that a plugin holds and its folder there lacks
+ *       each README.md, screenshots, locales or help folder that a plugin holds and its folder there lacks
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -64,11 +64,11 @@ export const listSelectedPlugins = (target, pluginsDir = PLUGINS_DIR) => {
 export const listMissingPlugins = (selected, appPluginsDir) =>
   selected.filter((name) => !existsSync(join(appPluginsDir, name)))
 
-/** What a plugin folder holds that every build carries: the README, the pictures it shows and the locales. */
-export const PLUGIN_ABOUT_ENTRIES = ['README.md', 'screenshots', 'locales']
+/** What a plugin folder holds that every build carries: the README, the pictures it shows, the locales and the help. */
+export const PLUGIN_ABOUT_ENTRIES = ['README.md', 'screenshots', 'locales', 'help']
 
 /**
- * The README.md, the screenshots and the locales folder that a selected plugin holds and its folder in the
+ * The README.md, the screenshots, the locales and the help folder that a selected plugin holds and its folder in the
  * application lacks. A plugin with no folder in the application is named by listMissingPlugins.
  *
  * @param {string[]} selected - the folder names the application must hold

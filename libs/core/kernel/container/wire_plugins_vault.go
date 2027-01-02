@@ -58,13 +58,13 @@ func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	sources := createPluginSources(install.Endpoints, db, vaultDeps, hooks.WriteWake)
 	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) {
 		l.Vault = opened
-		l.Collections = sources
+		l.Collections.Sources = sources
 	})
 	return nil
 }
 
 func createPluginSources(endpoints *PluginEndpoints, db *vaultwiring.Index, deps vaultwiring.Parts, wake indexing.WriteWake) *pluginindex.PluginSources {
-	reader := endpoints.lender.Get().CollectionReader
+	reader := endpoints.lender.Get().Collections.Read
 	if reader == nil {
 		return nil
 	}
@@ -77,7 +77,7 @@ func createPluginSources(endpoints *PluginEndpoints, db *vaultwiring.Index, deps
 
 // GetPluginSources is nil until the installation lends a vault to its plugins.
 func GetPluginSources(endpoints *PluginEndpoints) *pluginindex.PluginSources {
-	return endpoints.lender.Get().Collections
+	return endpoints.lender.Get().Collections.Sources
 }
 
 func getPluginReader(endpoints *PluginEndpoints) func() sourceport.PluginReader {

@@ -6,6 +6,14 @@
   "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
+    "help": [
+      {
+        "id": "claude-code",
+        "title": "Use Claude Code as the agent",
+        "description": "Set up Anthropic Claude Code in the agent chat: what it can access, hooks and skills.",
+        "file": "help/claude-code.md"
+      }
+    ],
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [

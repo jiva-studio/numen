@@ -25,6 +25,36 @@
     }
   ],
   "contributes": {
+    "help": [
+      {
+        "id": "transcribe",
+        "title": "Transcribe a recording on this device",
+        "description": "Turn a WAV, MP3, FLAC or M4A audio file into a timed transcript offline on the computer.",
+        "targets": ["desktop.notes"],
+        "file": "help/desktop/transcribe.md"
+      },
+      {
+        "id": "transcribe",
+        "title": "Transcribe a recording on this device",
+        "description": "Turn an audio recording into a timed transcript on the phone, also offline.",
+        "targets": ["mobile.notes"],
+        "file": "help/mobile/transcribe.md"
+      },
+      {
+        "id": "dictation",
+        "title": "Dictation: speak instead of typing",
+        "description": "Voice input, speech to text, microphone. What the computer application offers.",
+        "targets": ["desktop.notes"],
+        "file": "help/desktop/dictation.md"
+      },
+      {
+        "id": "dictation",
+        "title": "Dictation: speak instead of typing",
+        "description": "Speak to the agent on the phone: hold or tap the button, choose the language, work offline.",
+        "targets": ["mobile.notes"],
+        "file": "help/mobile/dictation.md"
+      }
+    ],
     "textKinds": [
       {
         "kind": "transcript",

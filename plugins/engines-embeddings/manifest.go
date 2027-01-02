@@ -8,7 +8,7 @@ import "embed"
 //go:embed manifest.json
 var Manifest []byte
 
-// Files holds the locales folder, rooted at the folder of the plugin.
+// Files holds the locales and help folders, rooted at the folder of the plugin.
 //
-//go:embed locales
+//go:embed locales help
 var Files embed.FS

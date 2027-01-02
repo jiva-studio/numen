@@ -12,7 +12,7 @@ import (
 //go:embed manifest.json
 var Manifest []byte
 
-// Files holds the locales and themes folders, rooted at the folder of the plugin as the manifest names its files.
+// Files holds the locales, help and themes folders, rooted at the folder of the plugin as the manifest names its files.
 //
-//go:embed locales themes
+//go:embed locales help themes
 var Files embed.FS

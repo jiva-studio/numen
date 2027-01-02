@@ -41,6 +41,8 @@ func getHostPermissions() map[string]string {
 		numenv1connect.HostQueueServiceEnqueueWorkProcedure:           noPermission,
 		numenv1connect.HostQueueServiceReportTaskProcedure:            noPermission,
 		numenv1connect.HostQueueServiceFinishTaskProcedure:            noPermission,
+		numenv1connect.HostHelpServiceListHelpTopicsProcedure:         manifest.PermissionVaultRead,
+		numenv1connect.HostHelpServiceReadHelpTopicProcedure:          manifest.PermissionVaultRead,
 		numenv1connect.HostAudioServiceReadAudioProcedure:             manifest.PermissionAudioRead,
 		numenv1connect.PluginHealthServiceReportHealthProcedure:       noPermission,
 		numenv1connect.PluginHealthServiceClearHealthProcedure:        noPermission,

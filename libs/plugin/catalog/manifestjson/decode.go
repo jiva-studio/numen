@@ -18,7 +18,8 @@ import (
 )
 
 // Read decodes a manifest from JSON input and returns it only when it breaks no rule; the error of a
-// manifest that breaks rules joins one error for each.
+// manifest that breaks rules joins one error for each. A help topic that breaks a rule is left out of the
+// manifest and listed in its warnings.
 func Read(r io.Reader) (manifest.Manifest, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -42,7 +43,7 @@ func Decode(data []byte) (manifest.Manifest, error) {
 }
 
 // ListIssues returns what is wrong with a plugin whose folder is dir and whose manifest.json holds
-// data, one text each: every rule the manifest breaks, then what the folder lacks for the manifest.
+// data, one text each: every rule the manifest and its help topics break, then what the folder lacks for the manifest.
 // The error is that of JSON that is no manifest.
 func ListIssues(data []byte, dir string) ([]string, error) {
 	m, err := decode(data)
@@ -50,7 +51,8 @@ func ListIssues(data []byte, dir string) ([]string, error) {
 		return nil, err
 	}
 	var issues []string
-	for _, issue := range listIssues(m) {
+	_, helpIssues := m.Contributes.Help.Filter(m.Targets)
+	for _, issue := range append(listIssues(m), helpIssues...) {
 		issues = append(issues, issue.Error())
 	}
 	return append(issues, listPackageIssues(m, dir)...), nil
@@ -79,6 +81,11 @@ func DecodeSettings(data []byte) (manifest.Settings, manifest.SettingGroups, err
 func check(m manifest.Manifest) (manifest.Manifest, error) {
 	if err := errors.Join(listIssues(m)...); err != nil {
 		return manifest.Manifest{}, err
+	}
+	var leftOut []error
+	m.Contributes.Help, leftOut = m.Contributes.Help.Filter(m.Targets)
+	for _, issue := range leftOut {
+		m.Warnings = append(m.Warnings, issue.Error())
 	}
 	return m, nil
 }

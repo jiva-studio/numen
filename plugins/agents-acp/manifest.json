@@ -7,6 +7,14 @@
   "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
+    "help": [
+      {
+        "id": "acp-agents",
+        "title": "Use Gemini CLI, OpenCode, Goose and other agents",
+        "description": "Set up an installed agent that implements the Agent Client Protocol (ACP), such as Cursor or Copilot.",
+        "file": "help/acp-agents.md"
+      }
+    ],
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [

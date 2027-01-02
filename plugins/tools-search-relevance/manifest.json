@@ -5,7 +5,18 @@
   "protocol": 1,
   "description": "plugin.description",
   "targets": ["desktop.notes"],
-  "contributes": { "category": "tools", "icon": "sliders-horizontal" },
+  "contributes": {
+    "help": [
+      {
+        "id": "relevance",
+        "title": "Search relevance threshold: too many or missing results",
+        "description": "Adjust how similar a note must be to appear in search by meaning: Auto or Manual threshold, Recalculate, check a query.",
+        "file": "help/relevance.md"
+      }
+    ],
+    "category": "tools",
+    "icon": "sliders-horizontal"
+  },
   "activationEvents": [{ "event": "onFilesChanged" }],
   "vaultData": [
     {

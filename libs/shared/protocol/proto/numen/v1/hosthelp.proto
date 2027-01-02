@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package numen.v1;
+
+import "numen/v1/shared.proto";
+
+option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
+
+// HostHelpService gives plugins the help of the installed plugins: those that are enabled, those that
+// are disabled and those linked into the application. It starts no plugin and needs no vault. Every
+// call needs vault:read.
+service HostHelpService {
+  // ListHelpTopics returns the topics of the application that runs, without their texts, in the order
+  // of the plugin ids and of the topics in each manifest.
+  rpc ListHelpTopics(ListHelpTopicsRequest) returns (ListHelpTopicsResponse);
+  // ReadHelpTopic returns one topic with its text. ERROR_CODE_NOT_FOUND is a topic that no installed
+  // plugin has for this application.
+  rpc ReadHelpTopic(ReadHelpTopicRequest) returns (ReadHelpTopicResponse);
+}
+
+// A HelpTopic is one topic of the help of a plugin.
+message HelpTopic {
+  string plugin_id = 1;
+  string plugin_name = 2;
+  // topic_id names the topic in its plugin.
+  string topic_id = 3;
+  string title = 4;
+  string description = 5;
+  bool is_enabled = 6;
+}
+
+message ListHelpTopicsRequest {}
+
+message ListHelpTopicsResponse {
+  repeated HelpTopic topics = 1;
+}
+
+message ReadHelpTopicRequest {
+  string plugin_id = 1;
+  string topic_id = 2;
+}
+
+message ReadHelpTopicResponse {
+  ErrorCode error = 1;
+  HelpTopic topic = 2;
+  // text is the Markdown of the topic.
+  string text = 3;
+}

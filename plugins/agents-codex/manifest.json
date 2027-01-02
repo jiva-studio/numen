@@ -7,6 +7,14 @@
   "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
+    "help": [
+      {
+        "id": "codex",
+        "title": "Use OpenAI Codex as the agent",
+        "description": "Set up OpenAI Codex in the agent chat and what it can access.",
+        "file": "help/codex.md"
+      }
+    ],
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [

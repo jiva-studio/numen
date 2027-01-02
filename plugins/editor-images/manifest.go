@@ -1,4 +1,4 @@
-// Package editorimages holds the manifest and the locales of the Images plugin, for a host that links the plugin in.
+// Package editorimages holds the manifest, the locales and the help of the Images plugin, for a host that links the plugin in.
 package editorimages
 
 import "embed"
@@ -8,7 +8,7 @@ import "embed"
 //go:embed manifest.json
 var Manifest []byte
 
-// Files holds the locales folder, rooted at the folder of the plugin.
+// Files holds the locales and help folders, rooted at the folder of the plugin.
 //
-//go:embed locales
+//go:embed locales help
 var Files embed.FS

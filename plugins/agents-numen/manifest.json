@@ -7,6 +7,22 @@
   "capabilities": ["store.cleanup"],
   "targets": ["desktop.notes", "desktop.cards", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "agent",
+        "title": "Numen agent: set up and choose a model",
+        "description": "The built-in AI assistant on the computer: connection, model, temperature and step limit.",
+        "file": "help/desktop/agent.md",
+        "targets": ["desktop.notes", "desktop.cards"]
+      },
+      {
+        "id": "agent",
+        "title": "Numen agent on the phone",
+        "description": "The built-in AI assistant on the phone: permission, settings and error messages.",
+        "file": "help/mobile/agent.md",
+        "targets": ["mobile.notes"]
+      }
+    ],
     "category": "agents",
     "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [
