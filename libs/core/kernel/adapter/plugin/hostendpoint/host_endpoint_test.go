@@ -271,7 +271,10 @@ func TestHostEndpointClosePropagatesServeError(t *testing.T) {
 	results := make(chan error, 1)
 	results <- failure
 	close(results)
-	endpoint := &Endpoint{server: &http.Server{}, serveResult: results, connections: connections.NewTracker()}
+	endpoint := &Endpoint{
+		server:      &http.Server{ReadHeaderTimeout: time.Second},
+		serveResult: results, connections: connections.NewTracker(),
+	}
 	if err := endpoint.Close(t.Context()); !errors.Is(err, failure) {
 		t.Errorf("close = %v, want serve failure", err)
 	}
