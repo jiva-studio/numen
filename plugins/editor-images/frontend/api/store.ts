@@ -34,11 +34,16 @@ async function hasSameContent(
   files: VaultAttachments,
   entry: VaultEntry,
   bytes: Uint8Array,
+  fingerprint: number,
+  isOriginal: boolean,
 ): Promise<boolean> {
   if (entry.isFolder || entry.isAbsent || entry.isDownloading) return false
+  const uploads = getUploads(files)
+  const previous = uploads.get(entry.path)
+  if (previous !== fingerprint && !(previous === undefined && isOriginal)) return false
   const existing = await files.readBytes(entry.path)
   if (!existing.ok) return false
-  getUploads(files).set(entry.path, getFingerprint(existing.value))
+  uploads.set(entry.path, getFingerprint(existing.value))
   return (
     existing.value.length === bytes.length &&
     existing.value.every((byte, index) => byte === bytes[index])
@@ -63,9 +68,8 @@ export async function saveImage(
     const path = folder ? `${folder}/${name}` : name
     const entry = entries.get(name)
     if (entry) {
-      const previous = hashes.get(path)
-      if (previous !== fingerprint && !(previous === undefined && attempt === 1)) continue
-      if (await hasSameContent(files, entry, image.bytes)) return asValue(name)
+      const same = await hasSameContent(files, entry, image.bytes, fingerprint, attempt === 1)
+      if (same) return asValue(name)
       continue
     }
     const saved = await files.createBytes(path, image.bytes)

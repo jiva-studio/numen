@@ -20,17 +20,15 @@ export interface Image {
   readonly isWiki?: boolean
 }
 
+function readWikiImage(source: string): Result<Image, 'invalid'> {
+  const address = getWikiImagePath(source)
+  if (!address) return asFailure('invalid')
+  const size = /\|([1-9]\d{0,4})\]\]$/u.exec(source)
+  return asValue({ address, alt: address, isWiki: true, ...(size && { width: Number(size[1]) }) })
+}
+
 export function readImage(source: string): Result<Image, 'invalid'> {
-  const wiki = source.startsWith('!') && getWikiImagePath(source)
-  if (wiki) {
-    const size = /\|([1-9]\d{0,4})\]\]$/u.exec(source)
-    return asValue({
-      address: wiki,
-      alt: wiki,
-      isWiki: true,
-      ...(size && { width: Number(size[1]) }),
-    })
-  }
+  if (source.startsWith('![[') && source.endsWith(']]')) return readWikiImage(source)
   const node = markdown.parse(source).topNode.firstChild?.firstChild
   if (node?.name !== 'Image') return asFailure('invalid')
   const address = readAddress(source, node)
@@ -65,8 +63,16 @@ export function collectReferences(
     enter(node) {
       if (node.name !== 'Image' && node.name !== 'Link' && node.name !== 'LinkReference') return
       const address = readAddress(body, node.node)
-      if (address) addPath(note, address, used)
-      else addWikiImage(note, body.slice(node.from, node.to), used, names)
+      if (address) {
+        addPath(note, address, used)
+        return
+      }
+      // Lezer includes the outer brackets of embeds and only the inner brackets of wiki links.
+      const source =
+        node.name === 'Link'
+          ? body.slice(node.from - 1, node.to + 1)
+          : body.slice(node.from, node.to)
+      addWikiImage(note, source, used, names)
     },
   })
 }
