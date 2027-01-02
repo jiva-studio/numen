@@ -28,6 +28,7 @@ func TestCanceledSearchesDoNotAdvanceTheRefreshTask(t *testing.T) {
 		t.Errorf("reports = %+v, finished = %v, want only the initial report and one finish", rig.tasks.reports, rig.tasks.finished)
 	}
 	tasks.report(ctx, unitVault, unitPathA, resultcache.Record{}, nil)
+	tasks.advance(ctx, unitVault)
 	if len(rig.tasks.reports) != 1 {
 		t.Errorf("reports after finishing = %+v, want no more progress", rig.tasks.reports)
 	}

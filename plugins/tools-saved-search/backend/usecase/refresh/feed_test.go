@@ -125,8 +125,12 @@ func TestAReviewInvalidatesSearchesWhenTheIndexChanges(t *testing.T) {
 			reset := head
 			reset.IsReset = true
 			rig.setIndexFeed(&indexFeed{pages: []host.FileChangePage{reset, head, page, head}})
+			before := rig.runs.records.getGeneration(unitVault)
 			if err := rig.batch.Follow(t.Context(), unitVault); err != nil {
 				t.Fatal(err)
+			}
+			if changed := rig.runs.records.getGeneration(unitVault) != before; changed != test.isStale {
+				t.Errorf("generation changed = %v, want %v", changed, test.isStale)
 			}
 			record, ok := rig.readRecord(unitIDA + ".json")
 			if !ok || (record.StaleSince != nil) != test.isStale {
