@@ -102,6 +102,20 @@ it('links only the files imported for the current desktop editor', () => {
   expect(createBytes).not.toHaveBeenCalled()
 })
 
+it('links the imported image when the note moves during the drop', () => {
+  const { view, path, host } = createEditor(vi.fn())
+  const target = view.dom.getAttribute('data-file-drop-id')
+  vi.spyOn(view, 'posAtCoords').mockReturnValue(0)
+  host.events.emitVaultChange({ renamed: [{ from: 'Survey/Day.md', to: 'Other/New.md' }] })
+  view.dispatch({ effects: path.reconfigure(editorNotePath.of('Other/New.md')) })
+  view.dom.dispatchEvent(
+    new CustomEvent('numen:files-dropped', {
+      detail: { target, x: 10, y: 12, paths: ['Survey/lake view.png'] },
+    }),
+  )
+  expect(view.state.doc.toString()).toBe('![lake view.png](/Survey/lake%20view.png)')
+})
+
 it('accepts a file drop in the editor before the desktop window handles it', async () => {
   const createBytes = vi.fn((path: string) => Promise.resolve(asValue(path)))
   const { view } = createEditor(createBytes)

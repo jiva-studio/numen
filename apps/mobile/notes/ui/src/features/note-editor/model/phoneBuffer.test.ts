@@ -50,7 +50,7 @@ describe('mounted note views on the phone', () => {
     buffer.discard('next')
   })
 
-  it('recreates a deleted note only when asked to keep the draft', async () => {
+  it('recreates a deleted note only after explicit confirmation', async () => {
     const { buffer, writeNote } = createViews()
     buffer.open('embed', 'Water.md')
     await flushPromises()

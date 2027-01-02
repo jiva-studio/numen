@@ -58,11 +58,13 @@ export function resolvePath(note: string, address: string): Result<string, 'inva
   return resolveSegments(note, path)
 }
 
-export function createLink(name: string): string {
+export function createLink(name: string, path = name): string {
   const label = name.replace(/[\\[\]]/gu, '\\$&')
-  const address = encodeURIComponent(name).replace(/[()]/gu, (char) =>
-    char === '(' ? '%28' : '%29',
-  )
+  const address = path
+    .split('/')
+    .map(encodeURIComponent)
+    .join('/')
+    .replace(/[()]/gu, (char) => (char === '(' ? '%28' : '%29'))
   return `![${label}](${address})`
 }
 

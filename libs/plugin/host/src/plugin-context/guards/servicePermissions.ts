@@ -349,7 +349,12 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
       drop: requirePermissionsAsync(WRITE),
     },
   },
-  editor: { get: EDITOR_LIST, onChange: EDITOR_LIST, fail: EDITOR_LIST },
+  editor: {
+    get: EDITOR_LIST,
+    onChange: EDITOR_LIST,
+    fail: EDITOR_LIST,
+    reportConflict: EDITOR_LIST,
+  },
   work: {
     connections: {
       call: requireNothing(CONNECTION_GRANT),

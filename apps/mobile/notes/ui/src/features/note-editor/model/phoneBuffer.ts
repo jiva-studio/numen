@@ -231,7 +231,8 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
     keep: (id) => {
       const entry = entries.get(id)
       if (!entry) return
-      runInBackground(entry.isMissing.value ? entry.note.keep() : entry.save(), reportFailure)
+      if (entry.isMissing.value) runInBackground(entry.note.keep(), reportFailure)
+      else runInBackground(entry.save(), reportFailure)
     },
     take: (id) => {
       const entry = entries.get(id)

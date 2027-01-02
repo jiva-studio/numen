@@ -390,7 +390,7 @@ func importDroppedFiles(ctx context.Context, opened *editor.Installation, window
 		return
 	}
 	accepted := selectDroppedFiles(files, landed.Attributes["data-file-drop-extensions"])
-	paths := opened.ImportFiles(ctx, into, accepted)
+	paths := opened.ImportWithUniqueNames(ctx, into, accepted)
 	if len(paths) == 0 {
 		return
 	}

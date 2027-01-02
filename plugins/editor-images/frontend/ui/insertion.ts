@@ -3,6 +3,7 @@ import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import {
   editorNotePath,
   type NoticeHost,
+  type PathRename,
   type VaultAttachments,
   type VaultsHost,
 } from '@numen/plugin-sdk'
@@ -42,8 +43,8 @@ class Insertion {
     this.view = view
     this.services = services
     if (services.isDesktop) {
-      this.nativeDrop = createNativeDrop(view, (names, position) => {
-        if (this.canInsert()) this.insertLinks(names.map(createLink), position, position)
+      this.nativeDrop = createNativeDrop(view, (links, position) => {
+        if (this.canInsert()) this.insertLinks(links, position, position)
       })
       this.nativeDrop.update(this.canInsert() ? this.path : '', this.getVault())
     }
@@ -85,6 +86,10 @@ class Insertion {
   destroy(): void {
     this.pending.clear()
     this.nativeDrop?.dispose()
+  }
+
+  followRenames(renames: readonly PathRename[]): void {
+    this.nativeDrop?.followRenames(renames)
   }
 
   private async saveFile(source: File, target: Target): Promise<string> {
@@ -214,5 +219,11 @@ export function createInsertion(services: Services) {
     const editor = [...editors].find((one) => one.path === path)
     editor?.choose()
   }
-  return { extension, choose }
+  return {
+    extension,
+    choose,
+    followRenames: (renames: readonly PathRename[]) => {
+      for (const editor of editors) editor.followRenames(renames)
+    },
+  }
 }

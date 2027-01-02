@@ -46,6 +46,15 @@ func NewImportFiles(imports Import, gate WriteGate, tasks windowport.Tasks, chan
 // path and a window that is closing import nothing.
 // The watcher does not report images or archives, so the change names what arrived itself.
 func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, paths []string) []string {
+	return u.execute(ctx, v, into, paths, false)
+}
+
+// ExecuteWithUniqueNames numbers conflicting file names in the destination folder.
+func (u ImportFiles) ExecuteWithUniqueNames(ctx context.Context, v domain.Vault, into string, paths []string) []string {
+	return u.execute(ctx, v, into, paths, true)
+}
+
+func (u ImportFiles) execute(ctx context.Context, v domain.Vault, into string, paths []string, useUniqueNames bool) []string {
 	if len(paths) == 0 || v.ID == "" || !u.gate.BeginWrite() {
 		return nil
 	}
@@ -54,7 +63,7 @@ func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, p
 	task := work.Task{ID: importingFiles + " " + into, Title: "task.importFiles", About: into}
 	u.tasks.AddTask(task)
 
-	imported, err := u.imports.Execute(ctx, v, into, paths)
+	imported, err := u.imports.execute(ctx, v, into, paths, useUniqueNames)
 	direct := imported.ListDirectChildren(into)
 	if len(direct) > 0 {
 		u.changes.Publish(window.Change{Paths: direct})

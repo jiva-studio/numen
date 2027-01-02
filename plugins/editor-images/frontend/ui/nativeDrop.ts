@@ -1,6 +1,6 @@
 import type { EditorView } from '@codemirror/view'
-import { getFileName } from '@numen/plugin-sdk'
-import { getFolder, getImageType, imageExtensions } from '../lib/paths'
+import { getFileName, getRenamedPath, type PathRename } from '@numen/plugin-sdk'
+import { createLink, getFolder, getImageType, imageExtensions } from '../lib/paths'
 
 interface FileDrop {
   readonly target: string
@@ -11,12 +11,14 @@ interface FileDrop {
 
 export function createNativeDrop(
   view: EditorView,
-  insert: (names: readonly string[], position: number) => void,
+  insert: (links: readonly string[], position: number) => void,
 ) {
   const root = view.root
   const target = root instanceof ShadowRoot ? root.host : view.dom
   let id = ''
   let note = ''
+  let movedTo = ''
+  let previousFolder: string | undefined
   let vault: string | undefined
 
   function onDrop(event: Event) {
@@ -24,10 +26,13 @@ export function createNativeDrop(
     if (!id || drop?.target !== id) return
     const position = view.posAtCoords({ x: drop.x, y: drop.y })
     if (position === null) return
-    const names = drop.paths
-      .filter((path) => getFolder(path) === getFolder(note) && getImageType(path))
-      .map(getFileName)
-    if (names.length) insert(names, position)
+    const folder = getFolder(movedTo || note)
+    const links = drop.paths
+      .filter((path) => getImageType(path) && [folder, previousFolder].includes(getFolder(path)))
+      .map((path) =>
+        createLink(getFileName(path), getFolder(path) === folder ? undefined : '/' + path),
+      )
+    if (links.length) insert(links, position)
   }
 
   function clearTarget() {
@@ -37,10 +42,26 @@ export function createNativeDrop(
     target.removeAttribute('data-file-drop-extensions')
     target.removeEventListener('numen:files-dropped', onDrop)
     id = ''
+    movedTo = ''
+    previousFolder = undefined
+  }
+
+  function followRenames(renames: readonly PathRename[]) {
+    if (!id) return
+    const next = getRenamedPath(renames, movedTo || note)
+    if (!next) return
+    previousFolder ??= getFolder(note)
+    movedTo = next
+    target.setAttribute('data-file-drop-target', getFolder(next))
   }
 
   function update(path: string, vaultId: string | undefined) {
     if (path === note && vaultId === vault) return
+    if (path && path === movedTo && vaultId === vault) {
+      note = path
+      movedTo = ''
+      return
+    }
     clearTarget()
     note = path
     vault = vaultId
@@ -51,5 +72,5 @@ export function createNativeDrop(
     target.setAttribute('data-file-drop-extensions', imageExtensions)
     target.addEventListener('numen:files-dropped', onDrop)
   }
-  return { update, dispose: clearTarget }
+  return { update, followRenames, dispose: clearTarget }
 }

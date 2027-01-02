@@ -56,7 +56,15 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
       }
       .nodeLabel, .edgeLabel, .label text, .cluster-label text { fill: var(--numen-ink); color: var(--numen-ink); }
       .edgeLabel .label rect, .classLabel .box, .cluster rect { fill: var(--numen-raised); }
-      .edgeLabel .label span, .labelBkg { background: var(--numen-raised); }
+      .edgeLabel .label span, .labelBkg, .edgeLabel p, .labelBkg p {
+        background: var(--numen-raised); color: var(--numen-ink);
+      }
+      rect.outer, rect.inner, rect.task, rect[class*="section-"] {
+        fill: var(--numen-raised) !important; stroke: var(--numen-rule);
+      }
+      text.task, text.journey-section, .task .label, .section .label {
+        fill: var(--numen-ink) !important; color: var(--numen-ink);
+      }
       .flowchart-link, .relation { stroke: var(--numen-ink); }
       .marker { fill: var(--numen-ink); stroke: var(--numen-ink); }
       .grid .tick text { stroke: none; }

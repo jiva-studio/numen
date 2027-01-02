@@ -20,7 +20,11 @@ function registerUnusedCommand(plugin: PluginContext, host: HostServices): void 
   })
 }
 
-function watchChanges(host: HostServices, refresh: ReturnType<typeof createPictures>['refresh']) {
+function watchChanges(
+  host: HostServices,
+  refresh: ReturnType<typeof createPictures>['refresh'],
+  insertion?: ReturnType<typeof createInsertion>,
+) {
   const { attachments, vaults } = host.vault
   let vaultId = vaults?.getState().current?.id
   vaults?.watch(({ current }) => {
@@ -29,6 +33,7 @@ function watchChanges(host: HostServices, refresh: ReturnType<typeof createPictu
     refresh()
   })
   host.events.onVaultChange((event) => {
+    if (event.renamed?.length) insertion?.followRenames(event.renamed)
     const renamed = event.renamed?.flatMap(({ from, to }) => [from, to]) ?? []
     const paths = [...(event.paths ?? []), ...renamed]
     refresh(paths.length ? paths : undefined)
@@ -54,7 +59,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     renderers: [renderer],
     ...(insertion && { extension: insertion.extension }),
   })
-  watchChanges(host, refresh)
+  watchChanges(host, refresh, insertion)
   if (insertion) {
     plugin.register.addCommand({
       id: 'image.insert',

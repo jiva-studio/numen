@@ -58,6 +58,18 @@ func newWritableDropScene() dropScene {
 	return newDropScene(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, aFolderOfTwo())
 }
 
+func TestDropAllocatesNamesForConflictingFiles(t *testing.T) {
+	isolateHome(t)
+	v := vaulttest.NewVault(t, nil)
+	scene := newWritableDropScene()
+	files := []string{"content://held/2", "content://held/2", "content://held/2"}
+	got := scene.importFiles.ExecuteWithUniqueNames(t.Context(), v, "photos", files)
+	want := []string{"photos/Cover.png", "photos/Cover-2.png", "photos/Cover-3.png"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("imported %v, want %v", got, want)
+	}
+}
+
 func TestADropShowsItsTaskWhileItRunsAndPublishesWhatArrivedInTheFolder(t *testing.T) {
 	isolateHome(t)
 	v := vaulttest.NewVault(t, nil)

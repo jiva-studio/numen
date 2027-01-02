@@ -61,22 +61,22 @@ function findOpening(context: BlockContext, line: Line): number {
   return -1
 }
 
-function getQuoteDepth(line: Line): number {
-  return line.text.slice(0, line.basePos).match(/>/gu)?.length ?? 0
+function getQuoteDepth(prefix: string): number {
+  return prefix.match(/>/gu)?.length ?? 0
 }
 
 function hasClosingDelimiter(context: BlockContext, line: Line): boolean {
   // The parser must confirm a closing delimiter before consuming any Markdown blocks.
   if (!('input' in context)) return false
   const input = context.input as Input
-  const depth = getQuoteDepth(line)
+  const depth = getQuoteDepth(line.text.slice(0, line.basePos))
   let start = context.lineStart + line.text.length + 1
   while (start < input.length) {
     const chunk = input.chunk(start)
     const newline = chunk.indexOf('\n')
     const text = newline < 0 ? chunk : chunk.slice(0, newline)
     const prefix = /^(?:[ \t]*> ?)*[ \t]*/u.exec(text)?.[0] ?? ''
-    if ((prefix.match(/>/gu)?.length ?? 0) !== depth || prefix.length === text.length) return false
+    if (getQuoteDepth(prefix) !== depth || prefix.length === text.length) return false
     if (findDelimiter(text, prefix.length) >= 0) return true
     start += text.length + 1
   }
@@ -88,10 +88,14 @@ function parseDisplayBlock(context: BlockContext, line: Line): boolean {
   if (opening < 0 || !hasClosingDelimiter(context, line)) return false
   const from = context.lineStart + line.pos
   const prefix = line.text.slice(line.pos, opening)
-  const depth = getQuoteDepth(line)
+  const depth = getQuoteDepth(line.text.slice(0, line.basePos))
   const markers: Line['markers'] = []
   let source = line.text.slice(line.pos)
-  while (context.nextLine() && line.pos < line.text.length && getQuoteDepth(line) === depth) {
+  while (
+    context.nextLine() &&
+    line.pos < line.text.length &&
+    getQuoteDepth(line.text.slice(0, line.basePos)) === depth
+  ) {
     markers.push(...line.markers)
     const end = findDelimiter(line.text, line.pos)
     if (end >= 0) {
