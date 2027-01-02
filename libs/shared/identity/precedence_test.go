@@ -1,7 +1,9 @@
 package identity_test
 
 import (
+	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"testing"
 	"time"
@@ -90,8 +92,22 @@ func TestIsPreferredOver_LowerHashWinsBetweenRecoveryEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if one.IsPreferredOver(two) == two.IsPreferredOver(one) {
-		t.Error("exactly one of two recovery forks must outrank the other")
+	first := sha256.Sum256(split(t, one.Bytes())[m.chain.Len()])
+	second := sha256.Sum256(split(t, two.Bytes())[m.chain.Len()])
+	if one.IsPreferredOver(two) != (bytes.Compare(first[:], second[:]) < 0) ||
+		two.IsPreferredOver(one) != (bytes.Compare(second[:], first[:]) < 0) {
+		t.Error("the recovery fork with the lower entry hash must win")
+	}
+	if one.IsPreferredOver(one) || one.IsPreferredOver(m.chain) || m.chain.IsPreferredOver(one) {
+		t.Error("a chain and its prefix have no fork")
+	}
+}
+
+func TestIsPreferredOverRequiresTheSameGenesis(t *testing.T) {
+	t.Parallel()
+	first, second := newChain(t), newChain(t)
+	if first.chain.IsPreferredOver(second.chain) || second.chain.IsPreferredOver(first.chain) {
+		t.Error("chains with distinct genesis entries have no common fork")
 	}
 }
 

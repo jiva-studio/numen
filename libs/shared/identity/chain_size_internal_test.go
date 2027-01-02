@@ -74,3 +74,30 @@ func TestRecoveryEntryPreservesTheSizeLimitOfTheDevicePrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestChainSizeIncludesTheCountAtTheFirstLengthTransition(t *testing.T) {
+	t.Parallel()
+	const count = 128
+	entries := make(entryLog, count)
+	entries[0] = Entry{Kind: KindGenesis, Genesis: &Genesis{}}
+	for i := 1; i < count; i++ {
+		entries[i] = Entry{Kind: KindAddDevice, Signer: []byte{1}, AddDevice: &AddDevice{}}
+	}
+	entries[1] = Entry{Kind: KindRotateKeys, Revoke: &Revoke{}}
+	chain := Chain{entries: entries}
+	limit := MaxChainBytes - RecoveryReserveBytes
+	// Both encoded lengths occupy three bytes throughout the padding adjustment.
+	const initialSize = 1 << 16
+	for _, size := range []int{limit, limit + 1} {
+		entries[1].Revoke.PreviousKeys = make([]byte, initialSize)
+		padding := size - len(chain.Bytes())
+		entries[1].Revoke.PreviousKeys = make([]byte, initialSize+padding)
+		if got := len(chain.Bytes()); got != size {
+			t.Fatalf("encoded size = %d, want %d", got, size)
+		}
+		err := chain.checkSize()
+		if size == limit && err != nil || size > limit && !errors.Is(err, ErrChainTooLong) {
+			t.Errorf("size %d: error = %v", size, err)
+		}
+	}
+}

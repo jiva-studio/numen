@@ -36,6 +36,13 @@ func TestOpenSealedBox_ReturnsThePlainSealedToTheBoxKey(t *testing.T) {
 	if !bytes.Equal(got, plain) {
 		t.Errorf("opened = %q, want %q", got, plain)
 	}
+	empty := sealToBox(t, account, sealPluginID, []byte(boxContext), nil)
+	if len(empty) != 48 {
+		t.Fatalf("empty box = %d bytes, want 48", len(empty))
+	}
+	if got, err := account.OpenSealedBox(sealPluginID, []byte(boxContext), empty); err != nil || len(got) != 0 {
+		t.Errorf("empty box: plaintext length = %d, error = %v", len(got), err)
+	}
 }
 
 func TestSealToAccountBox_EpochKeyFitsSealLimit(t *testing.T) {

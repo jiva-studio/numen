@@ -7,6 +7,7 @@ import (
 	"crypto/hkdf"
 	"crypto/sha256"
 	"errors"
+	"io"
 	"regexp"
 	"strings"
 	"testing"
@@ -166,12 +167,18 @@ func TestNewDeviceKey_DiffersForEachRandomSeed(t *testing.T) {
 
 func TestNewKeys_FailWhenTheRandomSourceFails(t *testing.T) {
 	t.Parallel()
-	failing := iotest.ErrReader(errors.New("no entropy"))
-	if _, err := identity.NewDeviceKey(failing); err == nil {
-		t.Error("NewDeviceKey returned no error")
+	failure := errors.New("no entropy")
+	failing := iotest.ErrReader(failure)
+	if _, err := identity.NewDeviceKey(failing); !errors.Is(err, failure) {
+		t.Errorf("NewDeviceKey error = %v, want the reader failure", err)
 	}
-	if _, err := identity.NewAccountKeys(failing); err == nil {
-		t.Error("NewAccountKeys returned no error")
+	if _, err := identity.NewAccountKeys(failing); !errors.Is(err, failure) {
+		t.Errorf("NewAccountKeys error = %v, want the reader failure", err)
+	}
+	for _, size := range []int{31, 63} {
+		if _, err := identity.NewAccountKeys(bytes.NewReader(make([]byte, size))); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Errorf("NewAccountKeys with %d bytes: error = %v, want io.ErrUnexpectedEOF", size, err)
+		}
 	}
 }
 

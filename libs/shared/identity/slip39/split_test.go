@@ -371,6 +371,14 @@ func TestSplit_AcceptsOneOfOne(t *testing.T) {
 	}
 }
 
+func TestSplitAcceptsTheMaximumCount(t *testing.T) {
+	t.Parallel()
+	shares := mustSplit(t, repeating(9), secretOf(16), 2, 16)
+	if len(shares) != 16 || shares[15].MemberThreshold != 2 || shares[15].MemberIndex != 15 {
+		t.Fatalf("Split returned %d shares, want 16 indexed from 0 to 15 with threshold 2", len(shares))
+	}
+}
+
 func TestCombine_RestoresTheSecretOfAnySplit(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {

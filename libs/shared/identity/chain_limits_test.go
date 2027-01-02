@@ -66,6 +66,9 @@ func TestChain_RefusesADeviceEntryThatMakesItLongerThanTheDeviceLimit(t *testing
 	if identity.MaxChainBytes != 192*1024 {
 		t.Fatalf("MaxChainBytes = %d, want %d", identity.MaxChainBytes, 192*1024)
 	}
+	if identity.RecoveryReserveBytes != 32*1024 {
+		t.Fatalf("RecoveryReserveBytes = %d, want %d", identity.RecoveryReserveBytes, 32*1024)
+	}
 	full, err := fillChain(t)
 	if !errors.Is(err, identity.ErrChainTooLong) {
 		t.Fatalf("error = %v, want ErrChainTooLong", err)

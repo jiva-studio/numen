@@ -61,9 +61,14 @@ func TestReaderPreservesAnEarlierErrorWithUnconsumedBytes(t *testing.T) {
 
 func TestReaderRejectsAFieldMissingAtTheEndOfTheInput(t *testing.T) {
 	t.Parallel()
-	r := reader{b: []byte{1}}
-	if got := r.sized(); got != nil || !errors.Is(r.err, ErrMalformed) || r.done() {
-		t.Errorf("missing field = %v, error = %v, done = %t", got, r.err, r.done())
+	for _, data := range [][]byte{{1}, {2, 1}} {
+		r := reader{b: data}
+		if got := r.sized(); got != nil || !errors.Is(r.err, ErrMalformed) || r.done() {
+			t.Errorf("missing field = %v, error = %v, done = %t", got, r.err, r.done())
+		}
+		if got := r.takeOrZeros(1); !bytes.Equal(got, []byte{0}) {
+			t.Errorf("field after the failure = %v, want one zero byte", got)
+		}
 	}
 }
 
@@ -104,12 +109,5 @@ func TestReaderRejectsSizesOutsideTheRemainingBytes(t *testing.T) {
 		if got := r.take(size); got != nil || !errors.Is(r.err, ErrMalformed) {
 			t.Errorf("size %d: got %v, error = %v", size, got, r.err)
 		}
-	}
-	r := reader{b: []byte{2, 1}}
-	if got := r.sized(); got != nil || !errors.Is(r.err, ErrMalformed) {
-		t.Fatalf("short field = %v, error = %v", got, r.err)
-	}
-	if got := r.takeOrZeros(1); !bytes.Equal(got, []byte{0}) {
-		t.Errorf("field after the failure = %v, want one zero byte", got)
 	}
 }

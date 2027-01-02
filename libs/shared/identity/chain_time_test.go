@@ -53,13 +53,14 @@ func TestChainVerifyAt_AcceptsAnEntryWithinTheSkew(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)
 	device := newDevice(t)
-	chain, err := a.chain.AppendDevice(a.recovery, device.Public(), "Phone", epoch().Add(identity.MaxClockSkew-time.Minute))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := chain.VerifyAt(epoch()); err != nil {
-		t.Errorf("VerifyAt() error = %v, want none", err)
+	for _, skew := range []time.Duration{identity.MaxClockSkew - time.Minute, 24 * time.Hour} {
+		chain := mustAppend(t, a.chain, a.recovery, device.Public(), "Phone", epoch().Add(skew))
+		if err := chain.VerifyAt(epoch()); err != nil {
+			t.Errorf("VerifyAt() with skew %v: error = %v, want none", skew, err)
+		}
+		if err := chain.VerifyAt(epoch().Add(skew - 24*time.Hour - time.Second)); !errors.Is(err, identity.ErrEntryTime) {
+			t.Errorf("one second beyond the limit: error = %v, want ErrEntryTime", err)
+		}
 	}
 }
 

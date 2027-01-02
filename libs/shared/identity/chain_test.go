@@ -72,6 +72,9 @@ func join(entries [][]byte) []byte {
 func TestNewChain_StartsWithTheAccountGenesis(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)
+	if identity.KindGenesis != 1 || identity.KindRotateKeys != 4 {
+		t.Errorf("entry kinds: genesis = %d, rotation = %d, want 1 and 4", identity.KindGenesis, identity.KindRotateKeys)
+	}
 	if err := a.chain.Verify(); err != nil {
 		t.Fatalf("Verify() = %v", err)
 	}
@@ -179,8 +182,10 @@ func TestAppendDevice_RefusesABadName(t *testing.T) {
 			t.Errorf("%s: error = %v, want ErrDeviceName", name, err)
 		}
 	}
-	if _, err := appended(a.chain, a.recovery, newDevice(t).Public(), strings.Repeat("н", 32), epoch()); err != nil {
-		t.Errorf("a name of 64 bytes is refused: %v", err)
+	name := strings.Repeat("н", 32)
+	chain := mustAppend(t, a.chain, a.recovery, newDevice(t).Public(), name, epoch())
+	if active := chain.GetRoster().ListActive(); len(active) != 1 || active[0].Name != name {
+		t.Errorf("devices = %+v, want a single device with a 64-byte name", active)
 	}
 }
 
@@ -261,10 +266,30 @@ func TestParseChain_RefusesARemovedOrReorderedEntry(t *testing.T) {
 	entries, _ := threeEntries(t)
 	removed := join([][]byte{entries[0], entries[2]})
 	reordered := join([][]byte{entries[0], entries[2], entries[1]})
-	for name, b := range map[string][]byte{"a removed entry": removed, "reordered entries": reordered} {
+	wrongSequence := bytes.Clone(entries[1])
+	wrongSequence[2] = 2
+	wrongPrevious := bytes.Clone(entries[1])
+	wrongPrevious[3] ^= 1
+	for name, b := range map[string][]byte{
+		"a removed entry":          removed,
+		"reordered entries":        reordered,
+		"wrong sequence only":      join([][]byte{entries[0], wrongSequence}),
+		"wrong previous hash only": join([][]byte{entries[0], wrongPrevious}),
+	} {
 		if _, err := identity.ParseChain(b); !errors.Is(err, identity.ErrBrokenLink) {
 			t.Errorf("%s: error = %v, want ErrBrokenLink", name, err)
 		}
+	}
+}
+
+func TestParseChainRejectsGenesisWithAnotherSigner(t *testing.T) {
+	t.Parallel()
+	genesis := split(t, newChain(t).chain.Bytes())[0]
+	// Version, kind, sequence, previous hash and timestamp precede the signer.
+	const signerOffset = 1 + 1 + 1 + 32 + 8
+	genesis[signerOffset] ^= 1
+	if _, err := identity.ParseChain(join([][]byte{genesis})); !errors.Is(err, identity.ErrMalformed) {
+		t.Errorf("genesis with another signer: error = %v, want ErrMalformed", err)
 	}
 }
 
@@ -431,6 +456,16 @@ func TestAppendDevice_RefusesADeviceWithoutASigningKey(t *testing.T) {
 	a := newChain(t)
 	if _, err := a.chain.AppendDevice(a.recovery, identity.DevicePublicKey{}, "Laptop", epoch().Add(time.Hour)); !errors.Is(err, identity.ErrMalformed) {
 		t.Errorf("error = %v, want ErrMalformed", err)
+	}
+}
+
+func TestAppendDeviceRequiresGenesis(t *testing.T) {
+	t.Parallel()
+	var empty identity.Chain
+	a := newChain(t)
+	next, err := empty.AppendDevice(a.recovery, newDevice(t).Public(), "Laptop", epoch())
+	if !errors.Is(err, identity.ErrMalformed) || next.Len() != 0 {
+		t.Errorf("empty chain: length = %d, error = %v, want zero and ErrMalformed", next.Len(), err)
 	}
 }
 

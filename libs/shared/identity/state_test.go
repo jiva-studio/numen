@@ -77,6 +77,20 @@ func TestNewState_RefusesWrappedKeysOfAnotherAccount(t *testing.T) {
 	}
 }
 
+func TestNewStatePreservesTheCauseOfAnUnreadableRecord(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	record := m.firstRecord(t)
+	record.Wrapped = m.secondRecord(t).Wrapped
+	state, err := identity.NewState(record, m.chain)
+	if !errors.Is(err, identity.ErrMalformed) || !errors.Is(err, identity.ErrUnwrap) || state.Chain.Len() != 0 {
+		t.Errorf("NewState() = %v, chain length %d, want ErrMalformed with ErrUnwrap and an empty chain", err, state.Chain.Len())
+	}
+	if _, err := (identity.State{Record: record, Chain: m.chain}).OpenAccountKeys(); !errors.Is(err, identity.ErrUnwrap) {
+		t.Errorf("OpenAccountKeys() = %v, want ErrUnwrap", err)
+	}
+}
+
 func TestNewState_AcceptsWrappedKeysOfAnEarlierEpoch(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
@@ -271,5 +285,9 @@ func TestKeyEpoch_IsTheChainEpochForAnActiveDeviceAndTheLastGivenEpochForARevoke
 	}
 	if got := phone.KeyEpoch(); got != 0 {
 		t.Errorf("KeyEpoch() of the revoked phone = %d, want 0", got)
+	}
+	opened, err := phone.OpenAccountKeys()
+	if err != nil || opened.Epoch() != 0 || opened.BoxPublicKey() != m.keys.BoxPublicKey() {
+		t.Errorf("revoked phone: epoch %d, error = %v, want the original account keys", opened.Epoch(), err)
 	}
 }
