@@ -57,6 +57,30 @@ func knownConnections(name string) ([]string, bool) {
 	return nil, false
 }
 
+func TestDetectionRegistriesHandleMissingProviders(t *testing.T) {
+	for _, registry := range []settingsdomain.Registries{
+		settings.AddDetectedRegistries(knownConnections, nil, fixedDetection{}),
+		settings.AddDetectedRegistries(knownConnections, detectionTypes{}, nil),
+	} {
+		if ids, ok := registry(settingsdomain.RegistryPendingDetections); !ok || len(ids) != 0 {
+			t.Errorf("pending detections = %v, %t", ids, ok)
+		}
+	}
+	settings.AddDetectedConnectionIDs(nil, fixedDetection{})
+	values := settingsdomain.Values{}
+	settings.AddDetectedConnectionIDs(values, nil)
+	if len(values) != 0 {
+		t.Errorf("values without detections = %v", values)
+	}
+	registry := settings.AddOtherTargetsRegistry(knownConnections, func() []string { return []string{rowsPluginID} })
+	if ids, ok := registry(settingsdomain.RegistryPluginsOfOtherTargets); !ok || len(ids) != 1 || ids[0] != rowsPluginID {
+		t.Errorf("other targets = %v, %t", ids, ok)
+	}
+	if ids, ok := registry(settingsdomain.RegistryConnections); !ok || len(ids) != 2 {
+		t.Errorf("connections = %v, %t", ids, ok)
+	}
+}
+
 const rowsFile = `{
 	"connections": [
 		{"id":"c1f0a9e20","type":"md.numen.connections.llm/openrouter","name":"OpenRouter","revision":1},
