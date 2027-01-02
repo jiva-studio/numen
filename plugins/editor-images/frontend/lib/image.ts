@@ -1,7 +1,7 @@
 import { parser, Table } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
-import { asFailure, asValue, getImageType, type Result } from '@numen/plugin-sdk'
-import { resolvePath } from './paths'
+import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
+import { getImageType, resolvePath } from './paths'
 
 const markdown = parser.configure(Table)
 
@@ -52,11 +52,52 @@ function addPath(note: string, address: string, used: Set<string>): void {
 }
 
 function addWikiImage(note: string, source: string, used: Set<string>, names: Set<string>): void {
-  const address = getWikiImagePath(source)
+  const address = getWikiImagePath(source.replace(/\\\|/gu, '|'))
   if (!address) return
   if (!address.includes('/')) names.add(address)
   addPath(note, address, used)
   if (!address.startsWith('.')) addPath('', address, used)
+}
+
+function addHtmlImages(note: string, source: string, used: Set<string>): void {
+  const tags = source.matchAll(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/giu)
+  for (const tag of tags) {
+    const attributes = tag[0].matchAll(
+      /([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gu,
+    )
+    for (const attribute of attributes) {
+      if (attribute[1]?.toLowerCase() !== 'src') continue
+      const address = attribute[2] ?? attribute[3] ?? attribute[4]
+      if (address) addPath(note, address.trim(), used)
+      break
+    }
+  }
+}
+
+function addReference(
+  note: string,
+  body: string,
+  node: SyntaxNode,
+  references: {
+    used: Set<string>
+    names: Set<string>
+  },
+): void {
+  const { used, names } = references
+  if (node.name === 'HTMLTag' || node.name === 'HTMLBlock') {
+    addHtmlImages(note, body.slice(node.from, node.to), used)
+    return
+  }
+  if (node.name !== 'Image' && node.name !== 'Link' && node.name !== 'LinkReference') return
+  const address = readAddress(body, node)
+  if (address) {
+    addPath(note, address, used)
+    return
+  }
+  // Lezer includes the outer brackets of embeds and only the inner brackets of wiki links.
+  const source =
+    node.name === 'Link' ? body.slice(node.from - 1, node.to + 1) : body.slice(node.from, node.to)
+  addWikiImage(note, source, used, names)
 }
 
 export function collectReferences(
@@ -65,20 +106,20 @@ export function collectReferences(
   used: Set<string>,
   names = new Set<string>(),
 ): void {
+  const references = { used, names }
   markdown.parse(body).iterate({
     enter(node) {
-      if (node.name !== 'Image' && node.name !== 'Link' && node.name !== 'LinkReference') return
-      const address = readAddress(body, node.node)
-      if (address) {
-        addPath(note, address, used)
-        return
+      if (node.name === 'TableRow' || node.name === 'TableHeader') {
+        // A width separator can split an image into two table cells.
+        const row = body.slice(node.from, node.to)
+        parser.parse(row).iterate({
+          enter(cell) {
+            addReference(note, row, cell.node, references)
+          },
+        })
+        return false
       }
-      // Lezer includes the outer brackets of embeds and only the inner brackets of wiki links.
-      const source =
-        node.name === 'Link'
-          ? body.slice(node.from - 1, node.to + 1)
-          : body.slice(node.from, node.to)
-      addWikiImage(note, source, used, names)
+      addReference(note, body, node.node, references)
     },
   })
 }

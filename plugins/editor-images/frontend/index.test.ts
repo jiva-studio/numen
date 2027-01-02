@@ -14,6 +14,39 @@ const files: VaultAttachments = {
   createBytes: vi.fn(),
 }
 
+function createEditor(createBytes: VaultAttachments['createBytes']) {
+  const plugin = createMockPluginContext()
+  const host = createMockHostServices({ attachments: { ...files, createBytes } })
+  activate(plugin, host)
+  const view = new EditorView({
+    parent: document.body,
+    extensions: [
+      editorNotePath.of('Survey/Day.md'),
+      plugin.getRegisteredEditorExtensions()[0]?.extension ?? [],
+    ],
+  })
+  onTestFinished(() => view.destroy())
+  return { view, host }
+}
+
+function createImage(name: string) {
+  const file = new File(['png'], name, { type: 'image/png' })
+  Object.defineProperty(file, 'arrayBuffer', {
+    value: () => Promise.resolve(new ArrayBuffer(3)),
+  })
+  return file
+}
+
+function createTransfer(images: File[]) {
+  return {
+    types: ['Files'],
+    items: images.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file })),
+    files: images,
+    getData: () => '',
+    dropEffect: 'none',
+  }
+}
+
 it.each([
   ['Lake', 4, 'Lake![lake.png](lake.png)'],
   ['# Lake', 0, '![lake.png](lake.png)\n# Lake'],
@@ -32,13 +65,10 @@ it.each([
       plugin.getRegisteredEditorExtensions()[0]?.extension ?? [],
     ],
   })
-  const file = new File(['png'], 'lake.png', { type: 'image/png' })
-  Object.defineProperty(file, 'arrayBuffer', {
-    value: () => Promise.resolve(new ArrayBuffer(3)),
-  })
+  const file = createImage('lake.png')
   const paste = () => {
     const event = new Event('paste', { bubbles: true, cancelable: true })
-    Object.defineProperty(event, 'clipboardData', { value: { files: [file] } })
+    Object.defineProperty(event, 'clipboardData', { value: createTransfer([file]) })
     view.contentDOM.dispatchEvent(event)
   }
   onTestFinished(() => view.destroy())
@@ -48,6 +78,43 @@ it.each([
   paste()
   await vi.waitFor(() => expect(view.state.doc.toString()).toBe(expected))
   expect(createBytes).toHaveBeenCalledWith('Survey/lake.png', new Uint8Array(3))
+})
+
+it('accepts a file drop in the editor before the desktop window handles it', async () => {
+  const createBytes = vi.fn((path: string) => Promise.resolve(asValue(path)))
+  const { view } = createEditor(createBytes)
+  const transfer = createTransfer([createImage('lake.png')])
+  const onWindowDrag = vi.fn()
+  document.documentElement.addEventListener('dragover', onWindowDrag)
+  onTestFinished(() => document.documentElement.removeEventListener('dragover', onWindowDrag))
+  const drag = new MouseEvent('dragover', { bubbles: true, cancelable: true })
+  Object.defineProperty(drag, 'dataTransfer', { value: transfer })
+  view.contentDOM.dispatchEvent(drag)
+  expect(drag.defaultPrevented).toBe(true)
+  expect(transfer.dropEffect).toBe('copy')
+  expect(onWindowDrag).not.toHaveBeenCalled()
+  const drop = new MouseEvent('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: transfer })
+  vi.spyOn(view, 'posAtCoords').mockReturnValue(0)
+  view.contentDOM.dispatchEvent(drop)
+  await vi.waitFor(() => expect(view.state.doc.toString()).toBe('![lake.png](lake.png)'))
+  expect(createBytes).toHaveBeenCalledTimes(1)
+})
+
+it('links the saved images even when another file in the same paste fails', async () => {
+  const createBytes = vi.fn<VaultAttachments['createBytes']>(async (path) => asValue(path))
+  createBytes.mockResolvedValueOnce(asValue('Survey/first.png'))
+  createBytes.mockRejectedValueOnce(new Error('write failed'))
+  const { view, host } = createEditor(createBytes)
+  const show = vi.spyOn(host.ui.notices, 'show')
+  const event = new Event('paste', { bubbles: true, cancelable: true })
+  const images = ['first.png', 'second.png', 'third.png'].map(createImage)
+  Object.defineProperty(event, 'clipboardData', { value: createTransfer(images) })
+  view.contentDOM.dispatchEvent(event)
+  await vi.waitFor(() =>
+    expect(view.state.doc.toString()).toBe('![first.png](first.png)\n![third.png](third.png)'),
+  )
+  expect(show).toHaveBeenCalledExactlyOnceWith(expect.any(String), 'error')
 })
 
 it('keeps drawing available when the plugin only has read access', () => {

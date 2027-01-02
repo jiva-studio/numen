@@ -1,5 +1,46 @@
 import { definePlugin, type EditorRenderer, type PluginContext } from '@numen/plugin-sdk'
 
+// SVG styles inherit the window tokens when the diagram moves into the editor's shadow root.
+const ink = 'var(--numen-ink)'
+const raised = 'var(--numen-raised)'
+const rule = 'var(--numen-rule)'
+
+const themeVariables = {
+  textColor: ink,
+  titleColor: ink,
+  classText: ink,
+  lineColor: ink,
+  sequenceNumberColor: 'var(--numen-surface)',
+  nodeTextColor: ink,
+  nodeBorder: ink,
+  actorTextColor: ink,
+  actorBkg: raised,
+  actorBorder: rule,
+  actorLineColor: ink,
+  signalColor: ink,
+  signalTextColor: ink,
+  labelBoxBkgColor: raised,
+  labelBoxBorderColor: rule,
+  labelTextColor: ink,
+  loopTextColor: ink,
+  noteTextColor: ink,
+  gridColor: rule,
+  sectionBkgColor: raised,
+  sectionBkgColor2: raised,
+  altSectionBkgColor: raised,
+  taskBkgColor: raised,
+  taskBorderColor: ink,
+  taskTextColor: ink,
+  taskTextDarkColor: ink,
+  taskTextOutsideColor: ink,
+  activeTaskBkgColor: raised,
+  doneTaskBkgColor: raised,
+  pieTitleTextColor: ink,
+  pieLegendTextColor: ink,
+  pieSectionTextColor: '#222',
+  pieOpacity: '1',
+}
+
 const renderDiagram: EditorRenderer['render'] = async (input, element, signal) => {
   const { default: mermaid } = await import('mermaid')
   if (signal.aborted) return
@@ -8,11 +49,17 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
     suppressErrorRendering: true,
     securityLevel: 'strict',
     theme: 'base',
+    themeVariables: { ...themeVariables },
     themeCSS: `
-      .node rect, .node polygon, .node circle { fill: var(--numen-raised); stroke: var(--numen-rule); }
-      text, .nodeLabel, .edgeLabel { fill: var(--numen-ink); color: var(--numen-ink); }
-      .flowchart-link, .messageLine0, .messageLine1 { stroke: var(--numen-ink); }
+      .node rect, .node polygon, .node circle, .node path, g.classGroup rect, .note {
+        fill: var(--numen-raised); stroke: var(--numen-rule);
+      }
+      .nodeLabel, .edgeLabel, .label text, .cluster-label text { fill: var(--numen-ink); color: var(--numen-ink); }
+      .edgeLabel .label rect, .classLabel .box, .cluster rect { fill: var(--numen-raised); }
+      .edgeLabel .label span, .labelBkg { background: var(--numen-raised); }
+      .flowchart-link, .relation { stroke: var(--numen-ink); }
       .marker { fill: var(--numen-ink); stroke: var(--numen-ink); }
+      .grid .tick text { stroke: none; }
     `,
   })
   const { svg } = await mermaid.render(`numen-mermaid-${crypto.randomUUID()}`, input.text)

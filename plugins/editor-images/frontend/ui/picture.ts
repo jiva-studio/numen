@@ -1,13 +1,11 @@
 import {
   getFileName,
-  getImageType,
-  isNotePath,
   isWebAddress,
   type EditorRenderer,
   type VaultAttachments,
 } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
-import { resolvePath } from '../lib/paths'
+import { getImageType, resolvePath } from '../lib/paths'
 import { createImageIndex } from '../api/wikiImage'
 import { readImage, type Image } from '../lib/image'
 import { t } from '../lib/t'
@@ -132,11 +130,11 @@ export function createPictures(files: VaultAttachments | undefined) {
     },
   }
   const refresh = (paths: readonly string[] = []) => {
-    const changed = paths.filter((path) => !isNotePath(path))
+    const changed = paths.filter((path) => getImageType(path) || refreshes.has(path))
     if (paths.length && !changed.length) return
     index?.invalidate(changed)
     const keys = new Set(changed.flatMap((path) => [path, getFileName(path)]))
-    const refreshAll = !changed.length || changed.some((path) => !getImageType(path))
+    const refreshAll = !paths.length
     for (const [key, listeners] of refreshes) {
       if (refreshAll || keys.has(key)) {
         for (const listener of listeners) listener()

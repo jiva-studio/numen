@@ -1,5 +1,5 @@
-import { getFileName, getImageType, type VaultAttachments } from '@numen/plugin-sdk'
-import { getFolder } from '../lib/paths'
+import { getFileName, type VaultAttachments } from '@numen/plugin-sdk'
+import { getFolder, getImageType } from '../lib/paths'
 
 interface Folder {
   readonly children: string[]

@@ -35,6 +35,27 @@ describe('display math ranges', () => {
     expect(getDisplays('> > $$\n> > x^2\n> > $$\n> > After')).toEqual(['$$\n> > x^2\n> > $$'])
   })
 
+  it.each(['- x', '+ x', '# x', '-x', '+x', '#x'])(
+    'keeps %s inside a display formula after a paragraph',
+    (line) => {
+      const formula = `$$\n${line}\n$$`
+      expect(getDisplays(`Before\n${formula}\nAfter`)).toEqual([formula])
+    },
+  )
+
+  it('keeps list and heading markers inside a formula in a quote', () => {
+    const formula = '$$\n> - x\n> + y\n> # z\n> $$'
+    expect(getDisplays(`> Before\n> ${formula}\n> After`)).toEqual([formula])
+  })
+
+  it('recognizes a multiline formula immediately after prose on the same line', () => {
+    expect(getDisplays('Before $$x$$ and $$\n- y\n$$ after.')).toEqual(['$$x$$', '$$\n- y\n$$'])
+  })
+
+  it('leaves a new paragraph after an unfinished formula independent', () => {
+    expect(getDisplays('$$\n- x\n\nNext $$y$$.')).toEqual(['$$y$$'])
+  })
+
   it('skips an escaped closing delimiter inside a formula', () => {
     expect(getDisplays('Before $$x \\$$ y$$ after.')).toEqual(['$$x \\$$ y$$'])
   })

@@ -116,6 +116,8 @@ it('refreshes an open image when its file changes and releases the old URL', asy
   const handle = await result
   expect(files.readBytes).toHaveBeenCalledWith('Survey/lake.png')
   expect(element.querySelector('img')?.src).toBe('blob:old')
+  refresh(['Survey/Day.md', 'Survey/archive.zip', 'Images/other.png'])
+  expect(files.readBytes).toHaveBeenCalledTimes(1)
   refresh(['Survey/lake.png'])
   await vi.waitFor(() => expect(element.querySelector('img')?.src).toBe('blob:new'))
   controller.abort()

@@ -61,6 +61,48 @@ describe('images in a note', () => {
     expect(paths).toEqual(new Set(['lake.png', 'bird.png']))
   })
 
+  it('keeps HTML images in prose and blocks while ignoring examples in code', () => {
+    const paths = new Set<string>()
+    const body = [
+      'A photo <img alt="Lake" src="../Images/lake%20view.png">',
+      '',
+      '<figure>',
+      "<IMG SRC='/bird.png' width='300'>",
+      '<img data-src="preview.png" src=land.png>',
+      '</figure>',
+      '',
+      '`<img src="example.png">`',
+      '```html',
+      '<img src="code.png">',
+      '```',
+    ].join('\n')
+    collectReferences('Notes/Day.md', body, paths)
+    expect(paths).toEqual(new Set(['Images/lake view.png', 'bird.png', 'Notes/land.png']))
+  })
+
+  it('keeps images with widths in table headers and cells, including escaped pipes', () => {
+    const paths = new Set<string>()
+    const names = new Set<string>()
+    const body = [
+      '| ![Lake|300](lake.png) | ![[cover.png\\|200]] |',
+      '| --- | --- |',
+      '| ![[../bird.png|120]] | ![View\\|300](/view.png) |',
+      '| `![[code.png]]` | <img src="land.png"> |',
+    ].join('\n')
+    collectReferences('Notes/Day.md', body, paths, names)
+    expect(paths).toEqual(
+      new Set([
+        'Notes/lake.png',
+        'Notes/cover.png',
+        'cover.png',
+        'bird.png',
+        'view.png',
+        'Notes/land.png',
+      ]),
+    )
+    expect(names).toEqual(new Set(['cover.png']))
+  })
+
   it('ignores wiki image examples in code and leaves note embeds alone', () => {
     const paths = new Set<string>()
     const names = new Set<string>()

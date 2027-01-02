@@ -76,33 +76,34 @@ class Insertion {
     this.pending.clear()
   }
 
+  private async saveFile(source: File, target: Target): Promise<string> {
+    const bytes = new Uint8Array(await source.arrayBuffer())
+    const written = await saveImage(
+      this.services.files,
+      target.note,
+      { name: source.name, type: source.type, bytes },
+      () => this.isCurrent(target),
+    )
+    if (!written.ok) throw new Error(t('error.write'))
+    return createLink(written.value)
+  }
+
   private async insert(target: Target, sources: readonly (File | string)[]): Promise<void> {
-    const isCurrent = () => this.isCurrent(target)
     const links: string[] = []
+    let hasFailure = false
     for (const source of sources) {
-      if (!isCurrent()) return
-      if (typeof source === 'string') {
-        links.push(getLink(source))
-        continue
+      if (!this.isCurrent(target)) return
+      try {
+        links.push(
+          typeof source === 'string' ? getLink(source) : await this.saveFile(source, target),
+        )
+      } catch {
+        hasFailure = true
       }
-      const bytes = new Uint8Array(await source.arrayBuffer())
-      const written = await saveImage(
-        this.services.files,
-        target.note,
-        {
-          name: source.name,
-          type: source.type,
-          bytes,
-        },
-        isCurrent,
-      )
-      if (!written.ok) {
-        if (written.error === 'writeFailed') throw new Error(t('error.write'))
-        return
-      }
-      links.push(createLink(written.value))
     }
-    if (!links.length || !isCurrent()) return
+    if (!this.isCurrent(target)) return
+    if (hasFailure) this.services.notices.show(t('error.write'), 'error')
+    if (!links.length) return
     const line = this.view.state.doc.lineAt(target.from)
     const needsBreak = target.from === line.from && target.to < line.to
     const insert = links.join('\n') + (needsBreak ? '\n' : '')
@@ -142,7 +143,21 @@ class Insertion {
         ? (this.view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? undefined)
         : undefined
     event.preventDefault()
+    if ('clientX' in event) event.stopPropagation()
     this.start(Promise.resolve(items), position)
+    return true
+  }
+
+  onDragOver(event: DragEvent): boolean {
+    const data = event.dataTransfer
+    if (!data?.types.includes('Files') || !this.canInsert()) return false
+    const items = Array.from(data.items).filter((item) => item.kind === 'file')
+    if (items.length && !items.some((item) => !item.type || item.type.startsWith('image/'))) {
+      return false
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    data.dropEffect = 'copy'
     return true
   }
 
@@ -170,6 +185,9 @@ export function createInsertion(services: Services) {
       eventHandlers: {
         paste(event) {
           return this.editor.transfer(event, event.clipboardData)
+        },
+        dragover(event) {
+          return this.editor.onDragOver(event)
         },
         drop(event) {
           return this.editor.transfer(event, event.dataTransfer)

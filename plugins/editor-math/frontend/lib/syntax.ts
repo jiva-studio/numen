@@ -1,4 +1,4 @@
-import type { BlockContext, InlineContext, LeafBlock, MarkdownConfig } from '@lezer/markdown'
+import type { BlockContext, InlineContext, Line, MarkdownConfig } from '@lezer/markdown'
 
 function canOpenMath(context: InlineContext, position: number): boolean {
   return (
@@ -8,22 +8,23 @@ function canOpenMath(context: InlineContext, position: number): boolean {
   )
 }
 
-function getDisplayEnd(text: string, start: number): number {
-  for (let end = start + 2; end < text.length; end++) {
+function findDelimiter(text: string, start: number): number {
+  for (let end = start; end < text.length; end++) {
     if (text[end] === '\\') {
       end++
       continue
     }
-    if (text.startsWith('$$', end)) return end === start + 2 ? -1 : end + 2
+    if (text.startsWith('$$', end)) return end
   }
   return -1
 }
 
 function parseDisplayMath(context: InlineContext, position: number): number {
   if (context.char(position - 1) === 36) return -1
-  const end = getDisplayEnd(context.text, position - context.offset)
-  if (end < 0) return -1
-  return context.addElement(context.elt('MathDisplay', position, context.offset + end))
+  const start = position - context.offset + 2
+  const end = findDelimiter(context.text, start)
+  if (end <= start) return -1
+  return context.addElement(context.elt('MathDisplay', position, context.offset + end + 2))
 }
 
 function parseInlineMath(context: InlineContext, next: number, position: number): number {
@@ -46,13 +47,54 @@ function parseInlineMath(context: InlineContext, next: number, position: number)
   return -1
 }
 
-function finishDisplay(context: BlockContext, block: LeafBlock): boolean {
-  const source = block.content.trimEnd()
-  if (!source.endsWith('$$') || getDisplayEnd(source, 0) !== source.length) return false
-  context.addLeafElement(
-    block,
-    context.elt('MathDisplay', block.start, block.start + source.length),
-  )
+function findOpening(context: BlockContext, line: Line): number {
+  if (!line.text.includes('$$')) return -1
+  const source = line.text.slice(line.pos)
+  const nodes = context.parser.parseInline(source, 0)
+  let start = findDelimiter(source, 0)
+  while (start >= 0) {
+    const containing = nodes.find((node) => node.from <= start && start < node.to)
+    if (!containing) return line.pos + start
+    start = findDelimiter(source, containing.to)
+  }
+  return -1
+}
+
+function getQuoteDepth(line: Line): number {
+  return line.text.slice(0, line.basePos).match(/>/gu)?.length ?? 0
+}
+
+// A display block owns its continuation lines, including list and heading markers.
+function parseDisplayBlock(context: BlockContext, line: Line): boolean {
+  const opening = findOpening(context, line)
+  if (opening < 0) return false
+  const from = context.lineStart + line.pos
+  const prefix = line.text.slice(line.pos, opening)
+  const depth = getQuoteDepth(line)
+  const markers: Line['markers'] = []
+  let source = line.text.slice(line.pos)
+  while (context.nextLine() && line.pos < line.text.length && getQuoteDepth(line) === depth) {
+    markers.push(...line.markers)
+    const end = findDelimiter(line.text, line.pos)
+    if (end >= 0) {
+      const to = context.lineStart + end + 2
+      const display = context.elt('MathDisplay', from + prefix.length, to, markers)
+      const trailing = line.text.slice(end + 2)
+      if (prefix || trailing.trim()) {
+        const children = [
+          ...context.parser.parseInline(prefix, from),
+          display,
+          ...context.parser.parseInline(trailing, to),
+        ]
+        context.addElement(context.elt('Paragraph', from, to + trailing.length, children))
+      } else context.addElement(display)
+      context.nextLine()
+      return true
+    }
+    source += '\n' + line.text
+  }
+  const children = context.parser.parseInline(source, from)
+  context.addElement(context.elt('Paragraph', from, from + source.length, children))
   return true
 }
 
@@ -63,13 +105,8 @@ export const mathSyntax: MarkdownConfig = {
     {
       name: 'MathDisplay',
       before: 'SetextHeading',
-      leaf: (_, leaf) => {
-        if (!leaf.content.startsWith('$$')) return null
-        return {
-          nextLine: (context, _, block) => finishDisplay(context, block),
-          finish: finishDisplay,
-        }
-      },
+      endLeaf: (context, line) => findOpening(context, line) >= 0,
+      parse: parseDisplayBlock,
     },
   ],
 }

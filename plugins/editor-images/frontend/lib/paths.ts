@@ -1,4 +1,29 @@
-import { asFailure, asValue, getImageExtension, getImageType, type Result } from '@numen/plugin-sdk'
+import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
+
+const imageTypes = new Map([
+  ['png', 'image/png'],
+  ['jpeg', 'image/jpeg'],
+  ['jpg', 'image/jpeg'],
+  ['gif', 'image/gif'],
+  ['webp', 'image/webp'],
+  ['svg', 'image/svg+xml'],
+  ['avif', 'image/avif'],
+  ['bmp', 'image/bmp'],
+  ['ico', 'image/x-icon'],
+  ['tiff', 'image/tiff'],
+  ['tif', 'image/tiff'],
+  ['heic', 'image/heic'],
+  ['heif', 'image/heif'],
+])
+
+export function getImageType(path: string): string | undefined {
+  const dot = path.lastIndexOf('.')
+  return dot < 0 ? undefined : imageTypes.get(path.slice(dot + 1).toLowerCase())
+}
+
+function getImageExtension(type: string): string | undefined {
+  return [...imageTypes].find(([, mime]) => mime === type)?.[0]
+}
 
 export function getFolder(path: string): string {
   return path.slice(0, Math.max(0, path.lastIndexOf('/')))

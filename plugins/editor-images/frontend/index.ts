@@ -30,7 +30,8 @@ function watchChanges(host: HostServices, refresh: ReturnType<typeof createPictu
   })
   host.events.onVaultChange((event) => {
     const renamed = event.renamed?.flatMap(({ from, to }) => [from, to]) ?? []
-    refresh(event.vaultPath ? undefined : [...(event.paths ?? []), ...renamed])
+    const paths = [...(event.paths ?? []), ...renamed]
+    refresh(paths.length ? paths : undefined)
   })
   attachments?.watchDownloads?.(refresh)
 }
