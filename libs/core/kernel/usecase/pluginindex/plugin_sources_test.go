@@ -260,8 +260,15 @@ func TestPublicationBoundaryFollowsTheLatestSourceOfOneGroup(t *testing.T) {
 	if err != nil || path != "/plugin/md.numen.test/texts/one/first" {
 		t.Fatalf("boundary %q, error %v", path, err)
 	}
-	if _, err := sources.GetBoundary(v.ID, key, "unknown"); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+	if _, err := sources.GetBoundary(v.ID, key, "unknown"); !errors.Is(err, source.ErrRunUnpublished) {
 		t.Fatalf("unknown run: %v", err)
+	}
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sources.GetBoundary(v.ID, key, "latest"); err != nil || got != path {
+		t.Fatalf("repeat publication boundary = %q, %v", got, err)
 	}
 	update.Key.SourceID = "second"
 	update.Revision++
@@ -270,6 +277,40 @@ func TestPublicationBoundaryFollowsTheLatestSourceOfOneGroup(t *testing.T) {
 	}
 	if _, err := sources.GetBoundary(v.ID, key, "latest"); !errors.Is(err, source.ErrPluginSourceUnavailable) {
 		t.Fatalf("ambiguous boundary: %v", err)
+	}
+	update.RunID = ""
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sources.GetBoundary(v.ID, key, ""); err != source.ErrPluginSourceUnavailable {
+		t.Fatalf("empty run: %v", err)
+	}
+	update.RunID = "new"
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sources.GetBoundary(v.ID, key, "new"); err != nil || got != "/plugin/md.numen.test/texts/one/second" {
+		t.Fatalf("new run boundary = %q, %v", got, err)
+	}
+	update.Key.SourceID = ""
+	update.IsDeleted = true
+	update.Hash = ""
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	for _, run := range []string{"new", "unknown"} {
+		if _, err := sources.GetBoundary(v.ID, key, run); err != source.ErrPluginSourceUnavailable {
+			t.Errorf("deleted group, run %q: %v", run, err)
+		}
+	}
+	if _, err := sources.SetEnabled(ctx, v, key.Owner, key.Collection, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sources.GetBoundary(v.ID, key, "new"); !errors.Is(err, source.ErrCollectionDisabled) {
+		t.Errorf("disabled collection: %v", err)
 	}
 }
 
