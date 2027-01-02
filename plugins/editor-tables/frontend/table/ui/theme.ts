@@ -11,9 +11,12 @@ export const theme = EditorView.baseTheme({
     gap: '0.125rem',
     padding: 'var(--editor-block-gap) var(--editor-block-gutter, 0)',
   },
-  '.cm-table table': {
+  '.cm-table-scroll': {
     gridColumn: '1',
     gridRow: '1',
+    overflowX: 'auto',
+  },
+  '.cm-table table': {
     borderCollapse: 'collapse',
     width: '100%',
     fontSize: '1em',
@@ -48,6 +51,7 @@ export const theme = EditorView.baseTheme({
   '.cm-table th, .cm-table td': {
     border: '1px solid var(--numen-rule)',
     boxSizing: 'content-box',
+    minWidth: '6ch',
     height: '1lh',
     padding: 'var(--editor-cell-padding)',
     textAlign: 'start',

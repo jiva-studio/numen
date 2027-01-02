@@ -1,4 +1,9 @@
-import { getFileName, type VaultAttachments, type VaultNotes } from '@numen/plugin-sdk'
+import {
+  getFileName,
+  normalizeName,
+  type VaultAttachments,
+  type VaultNotes,
+} from '@numen/plugin-sdk'
 import { collectReferences } from '../lib/image'
 import { getImageType } from '../lib/paths'
 import { t } from '../lib/t'
@@ -30,11 +35,11 @@ export async function findUnusedImages(
       else if (getImageType(entry.path)) images.add(entry.path)
     }
   }
-  const paths = new Set(Array.from(used, (path) => path.toLowerCase()))
-  const fileNames = new Set(Array.from(names, (name) => name.toLowerCase()))
+  const paths = new Set(Array.from(used, normalizeName))
+  const fileNames = new Set(Array.from(names, normalizeName))
   return [...images]
     .filter(
-      (path) => !paths.has(path.toLowerCase()) && !fileNames.has(getFileName(path).toLowerCase()),
+      (path) => !paths.has(normalizeName(path)) && !fileNames.has(normalizeName(getFileName(path))),
     )
     .sort()
 }

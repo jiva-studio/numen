@@ -7,17 +7,19 @@ import {
 import { runInBackground } from '@numen/ui'
 import { getImageType, resolvePath } from '../lib/paths'
 import { createImageIndex } from '../api/wikiImage'
-import { readImage, type Image } from '../lib/image'
+import { readImage, resolveWikiPath, type Image } from '../lib/image'
 import { t } from '../lib/t'
 
 type Refresh = () => void
 
 function getSource(image: Image, note: string, index: ReturnType<typeof createImageIndex>) {
   const { address, isWiki } = image
-  const path = resolvePath(isWiki && !address.startsWith('.') ? '' : note, address)
+  const path = isWiki
+    ? resolveWikiPath(address.startsWith('.') ? note : '', address)
+    : resolvePath(note, address)
   if (!path.ok) throw new Error(t('error.read'))
   if (isWiki && !address.includes('/')) {
-    return { key: address, path: () => index.find(note, address) }
+    return { key: path.value, path: () => index.find(note, path.value) }
   }
   return { key: path.value, path: path.value }
 }
@@ -90,6 +92,12 @@ function showLocalImage(
   }
 }
 
+function isInMovedFolder(key: string, folders: readonly string[]): boolean {
+  return (
+    folders.length > 0 && (!key.includes('/') || folders.some((path) => key.startsWith(path + '/')))
+  )
+}
+
 export function createPictures(files: VaultAttachments | undefined) {
   const refreshes = new Map<string, Set<Refresh>>()
   const index = files && createImageIndex(files)
@@ -129,14 +137,19 @@ export function createPictures(files: VaultAttachments | undefined) {
       return showLocalImage(files, source, { picture, signal, source: input.source }, refreshes)
     },
   }
-  const refresh = (paths: readonly string[] = []) => {
+  function refresh(paths: readonly string[] = [], renamed: readonly string[] = []) {
     const changed = paths.filter((path) => getImageType(path) || refreshes.has(path))
-    if (paths.length && !changed.length) return
-    index?.invalidate(changed)
+    const folders = renamed.filter((path) => !getImageType(path))
+    if (paths.length && !changed.length && !folders.length) return
+    index?.invalidate([...changed, ...folders])
+    notifyPictures(changed, folders)
+  }
+
+  function notifyPictures(changed: readonly string[], folders: readonly string[]) {
     const keys = new Set(changed.flatMap((path) => [path, getFileName(path)]))
-    const refreshAll = !paths.length
+    const refreshAll = !changed.length && !folders.length
     for (const [key, listeners] of refreshes) {
-      if (refreshAll || keys.has(key)) {
+      if (refreshAll || keys.has(key) || isInMovedFolder(key, folders)) {
         for (const listener of listeners) listener()
       }
     }

@@ -33,7 +33,14 @@ export type {
 export type { JsonValue, JsonObject } from './json'
 export type { WikilinkChoice, EditorHandle, NoteTabState, NoteText } from './noteTab'
 export { definePlugin } from './plugin'
-export { getFileName, getFileStem, getRenamedPath, isNotePath, NOTE_TYPE } from './workspace'
+export {
+  getFileName,
+  getFileStem,
+  getRenamedPath,
+  isNotePath,
+  normalizeName,
+  NOTE_TYPE,
+} from './workspace'
 export type {
   NoteRef,
   NoteType,
@@ -81,13 +88,7 @@ export type {
   NoteEditorViewProps,
 } from './views'
 export { isUnsavedBuffersError, UnsavedBuffersError } from './buffers'
-export type {
-  UnsavedBuffer,
-  BufferEditor,
-  BufferState,
-  OpenBuffer,
-  BufferHost,
-} from './buffers'
+export type { UnsavedBuffer, BufferEditor, BufferState, OpenBuffer, BufferHost } from './buffers'
 export type {
   Selector,
   TextSegment,

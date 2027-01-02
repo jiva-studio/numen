@@ -67,6 +67,134 @@ describe('mounted note views on the phone', () => {
     await buffer.close('embed')
   })
 
+  it('opens a replacement note separately from the draft of the deleted file', async () => {
+    const { buffer, readNote, writeNote, onChange, flush } = createViews()
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    readNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
+    onChange({ paths: ['Water.md'] })
+    await flushPromises()
+    expect(buffer.getOpenNote('embed').state).toBe('gone')
+    readNote.mockResolvedValue({ ok: true, value: { prose: 'Replacement', stamp: null } })
+    onChange({ paths: ['Water.md'] })
+    buffer.open('new', 'Water.md')
+    await flushPromises()
+    await flush()
+    expect(buffer.getOpenNote('new').body).toBe('Replacement')
+    expect(buffer.getOpenNote('embed').body).toBe('Draft')
+    expect(writeNote).not.toHaveBeenCalled()
+    expect(buffer.hasUnsavedText('embed')).toBe(true)
+    const missing = { ok: false, error: 'Missing', isMissing: true }
+    readNote.mockResolvedValue(missing)
+    readNote.mockResolvedValueOnce({ ok: true, value: { prose: 'Replacement', stamp: null } })
+    onChange({ paths: ['Lake.md'], renamed: [{ from: 'Water.md', to: 'Lake.md' }] })
+    await flushPromises()
+    await flush()
+    expect(buffer.getOpenNote('new').path).toBe('Lake.md')
+    expect(buffer.getOpenNote('embed')).toMatchObject({
+      path: 'Water.md',
+      body: 'Draft',
+      state: 'gone',
+    })
+    expect(writeNote).not.toHaveBeenCalled()
+    writeNote.mockResolvedValueOnce(missing)
+    buffer.keep('embed')
+    await flushPromises()
+    expect(writeNote).toHaveBeenLastCalledWith('Water.md', 'Draft', null)
+    expect(buffer.hasUnsavedText('embed')).toBe(false)
+    await buffer.close('embed')
+    await buffer.close('new')
+  })
+
+  it.each(['page', 'embed'])(
+    'saves the %s draft against its original baseline after replacement',
+    async (kind) => {
+      const { buffer, openNote, readNote, writeNote, onChange, flush } = createViews()
+      const page = kind === 'page' ? openNote('Water.md') : undefined
+      if (page) await page.read()
+      else {
+        buffer.open('embed', 'Water.md')
+        await flushPromises()
+      }
+      if (page) page.prose.value = 'Draft'
+      else buffer.setBody('embed', 'Draft')
+      readNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
+      onChange({ paths: ['Water.md'] })
+      await flushPromises()
+      readNote.mockResolvedValue({ ok: true, value: { prose: 'Replacement', stamp: null } })
+      buffer.open('new', 'Water.md')
+      await flushPromises()
+      await flush()
+      expect(writeNote).not.toHaveBeenCalled()
+      expect(buffer.getOpenNote('new').body).toBe('Replacement')
+      if (page) {
+        expect((await page.keep()).ok).toBe(true)
+        page.release()
+      } else {
+        buffer.keep('embed')
+        await flushPromises()
+        expect(buffer.hasUnsavedText('embed')).toBe(false)
+        await buffer.close('embed')
+      }
+      expect(writeNote).toHaveBeenCalledExactlyOnceWith('Water.md', 'Draft', {
+        prose: 'First',
+        stamp: null,
+      })
+      await buffer.close('new')
+    },
+  )
+
+  it('keeps a missing draft when an unopened replacement moves to another path', async () => {
+    const { buffer, readNote, writeNote, onChange, flush } = createViews()
+    const stamp = { path: 'Water.md', hash: 'original', size: 5n, mtime: 1n }
+    readNote.mockResolvedValueOnce({ ok: true, value: { prose: 'First', stamp } })
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    readNote.mockResolvedValueOnce({ ok: false, error: 'Missing', isMissing: true })
+    onChange({ paths: ['Water.md'] })
+    await flushPromises()
+    readNote.mockResolvedValue({
+      ok: true,
+      value: { prose: 'Replacement', stamp: { ...stamp, path: 'Lake.md', hash: 'replacement' } },
+    })
+    onChange({ paths: ['Lake.md'], renamed: [{ from: 'Water.md', to: 'Lake.md' }] })
+    await flushPromises()
+    await flush()
+    expect(buffer.getOpenNote('embed')).toMatchObject({
+      path: 'Water.md',
+      body: 'Draft',
+      state: 'gone',
+    })
+    expect(writeNote).not.toHaveBeenCalled()
+    buffer.discard('embed')
+  })
+
+  it('follows a rename in both views after the original file is recreated', async () => {
+    const { buffer, readNote, writeNote, onChange } = createViews()
+    buffer.open('embed', 'Water.md')
+    await flushPromises()
+    buffer.setBody('embed', 'Draft')
+    const missing = { ok: false, error: 'Missing', isMissing: true }
+    writeNote.mockResolvedValueOnce(missing)
+    await buffer.flushPending('embed')
+    readNote.mockResolvedValue(missing)
+    buffer.open('next', 'Water.md')
+    await flushPromises()
+    writeNote.mockResolvedValueOnce(missing)
+    buffer.keep('embed')
+    await flushPromises()
+    expect(buffer.hasUnsavedText('embed')).toBe(false)
+    readNote.mockResolvedValue({ ok: true, value: { prose: 'Draft', stamp: null } })
+    onChange({ paths: ['Lake.md'], renamed: [{ from: 'Water.md', to: 'Lake.md' }] })
+    await flushPromises()
+    expect(buffer.getOpenNote('embed').path).toBe('Lake.md')
+    expect(buffer.getOpenNote('next').path).toBe('Lake.md')
+    await buffer.close('embed')
+    await buffer.close('next')
+  })
+
   it('retries a failed write with the same draft and the baseline shared by the embeds', async () => {
     const { buffer, writeNote } = createViews()
     writeNote.mockResolvedValueOnce({ ok: false, error: 'Cannot write' })

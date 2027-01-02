@@ -1,34 +1,59 @@
 import { shallowReactive } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
-import type { NoteBuffer, VaultChangeEvent } from '@numen/plugin-host'
+import { getRenamedPath, type NoteBuffer, type VaultChangeEvent } from '@numen/plugin-host'
 import { asFailure } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { NoteApi } from '@/entities/note'
-import { followRenames } from '@/entities/vault'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import { createEntry, getEntryState, shouldSaveOnClose, type Entry } from './phoneEntry'
 
 type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
-function refreshNotes(members: Map<string, Entry>, vault: string, event: VaultChangeEvent): void {
+function refreshEntry(entry: Entry): void {
+  if (entry.reader.hasRead.value || entry.note.isReading.value)
+    runInBackground(entry.note.refresh(), reportFailure)
+  else entry.reader.retryRead()
+}
+
+function moveEntry(entry: Entry, members: Map<string, Entry>, key: string, target: string) {
+  entry.target.path.value = target
+  if (members.get(key) === entry) {
+    members.delete(key)
+    members.set(`${entry.target.vault}/${target}`, entry)
+  }
+  refreshEntry(entry)
+}
+
+async function checkMissingRename(
+  entry: Entry,
+  members: Map<string, Entry>,
+  key: string,
+  target: string,
+) {
+  if (members.get(key) !== entry || !(await entry.target.isOriginalAt(target))) return
+  if (members.get(key) === entry && entry.status.isMissing.value)
+    moveEntry(entry, members, key, target)
+}
+
+function refreshNotes(
+  entries: Map<string, Entry>,
+  members: Map<string, Entry>,
+  vault: string,
+  event: VaultChangeEvent,
+): void {
   const paths = event.paths ?? []
-  for (const [key, entry] of [...members]) {
-    if (key !== `${vault}/${entry.target.value}`) continue
-    const previous = entry.target.value
-    followRenames({ paths, renamed: event.renamed }, [entry.target])
-    if (previous !== entry.target.value) {
-      members.delete(key)
-      members.set(`${vault}/${entry.target.value}`, entry)
-    }
-    if (
-      paths.length === 0 ||
-      paths.includes(entry.target.value) ||
-      previous !== entry.target.value
-    ) {
-      if (entry.reader.hasRead.value || entry.note.isReading.value)
-        runInBackground(entry.note.refresh(), reportFailure)
-      else entry.reader.retryRead()
+  for (const entry of new Set(entries.values())) {
+    if (entry.target.vault !== vault) continue
+    const path = entry.target.path.value
+    const target = getRenamedPath(event.renamed ?? [], path)
+    const key = `${vault}/${path}`
+    if (entry.status.isMissing.value) {
+      if (target) runInBackground(checkMissingRename(entry, members, key, target), reportFailure)
+    } else if (target) {
+      moveEntry(entry, members, key, target)
+    } else if (paths.length === 0 || paths.includes(path)) {
+      refreshEntry(entry)
     }
   }
 }
@@ -79,7 +104,9 @@ function createNoteStore(
           ? notes.writeNote(name, body, baseline)
           : Promise.resolve(asFailure(t('note.vaultClosed'))),
     }
-    const entry = members.get(key) ?? createEntry(scoped, path, timer)
+    const current = members.get(key)
+    const entry =
+      current && !current.status.isMissing.value ? current : createEntry(scoped, vault, path, timer)
     entry.reader.retryRead()
     members.set(key, entry)
     entries.set(id, entry)
@@ -105,7 +132,7 @@ function createNoteStore(
       await entry.save()
       if (shouldSaveOnClose(entry) && !entry.status.isMissing.value) await entry.save()
       if (shouldSaveOnClose(entry)) {
-        report(t('note.notSaved'), `${entry.target.value} — ${entry.status.error.value}`)
+        report(t('note.notSaved'), `${entry.target.path.value} — ${entry.status.error.value}`)
         return false
       }
     }
@@ -119,10 +146,12 @@ function createNoteStore(
     close,
     discard,
     openNote: createPageOpener(open, close),
-    onChange: (event: VaultChangeEvent) => refreshNotes(members, getVault(), event),
+    onChange: (event: VaultChangeEvent) => refreshNotes(entries, members, getVault(), event),
     flush: async () => {
       await Promise.all(
-        [...members.values()].filter((entry) => entry.note.hasEdits()).map((entry) => entry.save()),
+        [...new Set(entries.values())]
+          .filter((entry) => entry.note.hasEdits())
+          .map((entry) => entry.save()),
       )
     },
   }
@@ -157,7 +186,7 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
     getOpenNote: (id) => {
       const entry = entries.get(id)
       return {
-        path: entry?.target.value ?? '',
+        path: entry?.target.path.value ?? '',
         body: entry?.note.prose.value ?? '',
         state: getEntryState(entry),
         isReadOnly: !entry?.reader.hasRead.value,

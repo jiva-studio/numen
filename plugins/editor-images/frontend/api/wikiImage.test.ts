@@ -25,6 +25,24 @@ it('shares one scan across concurrent pictures and subsequent renders', async ()
   expect(list).toHaveBeenLastCalledWith('dir-199')
 })
 
+it('discovers an image in a new nested folder from the file event alone', async () => {
+  let isPresent = false
+  const index = createImageIndex({
+    list: async (path) => {
+      if (!isPresent) return []
+      if (!path) return [createEntry('New', true)]
+      if (path === 'New') return [createEntry('New/Photos', true)]
+      return [createEntry('New/Photos/lake.png')]
+    },
+    readBytes: vi.fn(),
+    createBytes: vi.fn(),
+  })
+  expect(await index.find('Day.md', 'lake.png')).toBeUndefined()
+  isPresent = true
+  index.invalidate(['New/Photos/lake.png'])
+  expect(await index.find('Day.md', 'lake.png')).toBe('New/Photos/lake.png')
+})
+
 it('prefers a nearby picture and breaks ties by vault path', async () => {
   const index = createImageIndex({
     list: async (folder) => {

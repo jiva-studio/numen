@@ -1,4 +1,4 @@
-import { markdown } from '@codemirror/lang-markdown'
+import { insertNewlineContinueMarkup, markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { editorLivePreview } from '@numen/plugin-sdk'
 import { describe, expect, it } from 'vitest'
@@ -6,6 +6,18 @@ import { calloutState } from './callouts'
 
 function openNote(text: string) {
   return EditorState.create({ doc: text, extensions: [markdown(), calloutState] })
+}
+
+function pressEnter(text: string, at: number) {
+  let state = openNote(text).update({ selection: { anchor: at } }).state
+  const handled = insertNewlineContinueMarkup({
+    state,
+    dispatch: (transaction) => {
+      state = transaction.state
+    },
+  })
+  expect(handled).toBe(true)
+  return state
 }
 
 describe('callouts in a note', () => {
@@ -36,6 +48,68 @@ describe('callouts in a note', () => {
     expect(next.doc.toString()).toBe('> [!note]- Title\n> Body\n\n\nNext')
     expect(next.selection.main.head).toBe(text.indexOf('Body') + 5)
     expect(next.field(calloutState).hidden.size).toBe(1)
+  })
+
+  it.each(['Field notes', 'notes', ''])(
+    'keeps a nested callout folded when splitting before %s',
+    (tail) => {
+      const text = '> > [!note]- Field notes\n> > Body\n\nNext'
+      const at = text.indexOf('\n') - tail.length
+      const next = pressEnter(text, at)
+      const expected = text.slice(0, at).trimEnd() + '\n> > Body\n' + tail + '\n\nNext'
+      expect(next.doc.toString()).toBe(expected)
+      expect(next.selection.main.head).toBe(expected.indexOf('\n> > Body') + '\n> > Body\n'.length)
+      expect(next.field(calloutState).hidden.size).toBe(1)
+    },
+  )
+
+  it.each(['>\n> Outside', '> Outside'])(
+    'keeps an outer paragraph visible after a folded quote: %s',
+    (outside) => {
+      const block = '> > [!note]- Field notes\n> > Body'
+      const text = block + '\n' + outside
+      expect(openNote(text).field(calloutState).hidden.iter().to).toBe(block.length)
+      const next = pressEnter(text, text.indexOf('notes'))
+      const expected = '> > [!note]- Field\n> > Body\nnotes\n' + outside
+      expect(next.doc.toString()).toBe(expected)
+      expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\nnotes'))
+      expect(next.selection.main.head).toBe(expected.indexOf('notes'))
+    },
+  )
+
+  it('keeps the marker intact when Enter is pressed inside the type', () => {
+    const text = '> [!note]- Field notes\n> Body'
+    const next = pressEnter(text, text.indexOf('note'))
+    expect(next.doc.toString()).toBe('\n' + text)
+    expect(next.field(calloutState).hidden.size).toBe(1)
+  })
+
+  it.each([
+    ['Field notes', ''],
+    ['notes', ' Field'],
+    ['tes', ' Field no'],
+  ])('keeps %s visible after the folded body when Enter splits the title', (tail, title) => {
+    const text = '> [!note]- Field notes\n> First\n> Second\n\nNext'
+    const next = pressEnter(text, text.indexOf(tail))
+    const expected = `> [!note]-${title}\n> First\n> Second\n${tail}\n\nNext`
+    expect(next.doc.toString()).toBe(expected)
+    expect(next.selection.main.head).toBe(expected.indexOf(tail))
+    expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\n' + tail))
+  })
+
+  it('keeps a quoted title suffix visible after a folded body', () => {
+    const text = '> [!note]- Compare > baseline\n> Body'
+    const at = text.indexOf('> baseline')
+    const state = openNote(text).update({ selection: { anchor: at } }).state
+    const next = state.update({
+      changes: { from: at, insert: '\n> ' },
+      selection: { anchor: at + 3 },
+      userEvent: 'input',
+    }).state
+    const expected = '> [!note]- Compare \n> Body\n\n> baseline'
+    expect(next.doc.toString()).toBe(expected)
+    expect(next.selection.main.head).toBe(expected.indexOf('> baseline'))
+    expect(next.field(calloutState).hidden.iter().to).toBe(expected.indexOf('\n\n'))
   })
 
   it.each(['', '\n'])(

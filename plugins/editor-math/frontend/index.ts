@@ -5,6 +5,18 @@ import { createMathStyles } from './ui/fonts'
 
 let useStyles: ReturnType<typeof createMathStyles> | undefined
 
+const formulaLayout = `
+  .katex-display { overflow: auto hidden; }
+  .katex-display > .katex { width: max-content; min-width: 100%; }
+  .cm-inline-math {
+    display: inline-block;
+    max-width: 100%;
+    overflow: auto hidden;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+`
+
 function createRenderer(
   node: string,
   display: EditorRenderer['display'],
@@ -25,7 +37,8 @@ function createRenderer(
         formula = display === 'block' ? getDisplayFormula(input.text) : input.text.slice(1, -1)
       }
       katex.default.render(formula, element, { displayMode: display === 'block', trust: false })
-      useStyles ??= createMathStyles(css.default)
+      if (display === 'inline') element.classList.add('cm-inline-math')
+      useStyles ??= createMathStyles(css.default + formulaLayout)
       return useStyles(element)
     },
   }

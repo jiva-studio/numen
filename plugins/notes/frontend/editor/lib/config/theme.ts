@@ -59,6 +59,7 @@ export const theme = EditorView.theme({
      it, so the last line can be scrolled clear of the edge. */
   '.cm-content': {
     caretColor: 'var(--numen-ink)',
+    minWidth: '0',
     paddingTop: 'var(--editor-lead, var(--editor-room))',
     paddingBottom: 'var(--editor-room-below, var(--numen-gutter))',
     maxWidth: 'var(--editor-measure, none)',

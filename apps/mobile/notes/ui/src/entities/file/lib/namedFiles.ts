@@ -1,3 +1,4 @@
+import { normalizeName } from '@numen/plugin-host'
 import type { VaultFile } from './file'
 
 type NameIndex = ReadonlyMap<string, readonly VaultFile[]>
@@ -5,8 +6,6 @@ type NameIndex = ReadonlyMap<string, readonly VaultFile[]>
 const NOTE_EXTENSION = '.md'
 
 const indexes = new WeakMap<readonly VaultFile[], NameIndex>()
-
-const normalizeName = (name: string): string => name.normalize('NFC').toLowerCase()
 
 const getNames = ({ path, title }: VaultFile): readonly string[] => [
   path,
