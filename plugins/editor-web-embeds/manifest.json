@@ -20,6 +20,6 @@
     "category": "editor",
     "frameOrigins": ["https://www.youtube-nocookie.com", "https://www.openstreetmap.org"]
   },
-  "permissions": ["link:open"],
+  "permissions": ["vault:read", "link:open"],
   "frontend": {}
 }

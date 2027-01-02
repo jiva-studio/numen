@@ -26,7 +26,10 @@ function createFrame(element: HTMLElement, embed: WebEmbed) {
   const frame = element.ownerDocument.createElement('iframe')
   frame.title = embed.isVideo ? t('embed.video') : new URL(embed.address).hostname
   frame.loading = 'lazy'
-  frame.referrerPolicy = embed.isVideo ? 'strict-origin-when-cross-origin' : 'no-referrer'
+  frame.setAttribute(
+    'referrerpolicy',
+    embed.isVideo ? 'strict-origin-when-cross-origin' : 'no-referrer',
+  )
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation')
   if (embed.isVideo) frame.allow = 'fullscreen; picture-in-picture; encrypted-media'
   frame.style.display = 'block'

@@ -84,7 +84,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       onError: deps.onError,
       getWorkspace: () => deps.workspace,
       getCommands: () => deps.commands,
-      openExternal: async (url) => openLink(url),
+      openExternal: (url) => Promise.resolve(openLink(url)),
     },
     plugins: {
       ...NO_PLUGINS,
