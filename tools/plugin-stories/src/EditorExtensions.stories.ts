@@ -109,42 +109,6 @@ export const PhoneSurvey: Story = {
   },
 }
 
-/** A page outside the declared origins keeps its link and its editable source. */
-export const WebEmbedFallback: Story = {
-  tags: ['behavior'],
-  parameters: {
-    frame: { place: 'phone', tab: { title: 'Lake survey' }, isPhoneEditor: true },
-    sample: [
-      '# Lake survey',
-      '<iframe src="https://example.org/weather"></iframe>',
-      '![Lake](lake.png)',
-      '![[Survey log#Conditions]]',
-    ].join('\n\n'),
-  },
-  play: async ({ canvasElement, loaded }) => {
-    const editor = getEditor(canvasElement)
-    const original = loaded.host.readBody()
-    await waitFor(async () => {
-      await expect(editor.querySelector('.cm-picture img')).toBeInTheDocument()
-      await expect(editor.querySelector('.cm-embed .cm-content')).toHaveTextContent(
-        'wind picked up',
-      )
-      await expect(editor.querySelector('.cm-web-embed a')).toHaveAttribute(
-        'href',
-        'https://example.org/weather',
-      )
-    })
-    const embed = editor.querySelector<HTMLElement>('.cm-web-embed')
-    if (!embed) throw new Error('Missing web embed')
-    await expect(embed.querySelector('iframe')).toBeNull()
-    await userEvent.click(embed)
-    await waitFor(() =>
-      expect(editor).toHaveTextContent('<iframe src="https://example.org/weather"></iframe>'),
-    )
-    await expect(loaded.host.readBody()).toBe(original)
-  },
-}
-
 /** Editing a cell survives removing and restoring its table extension. */
 export const KeepsCellEdits: Story = {
   tags: ['behavior'],
@@ -417,5 +381,41 @@ export const EditsRenderedSource: Story = {
       },
       { timeout: 10000 },
     )
+  },
+}
+
+/** A page outside the declared origins keeps its link and its editable source. */
+export const WebEmbedFallback: Story = {
+  tags: ['behavior'],
+  parameters: {
+    frame: { place: 'phone', tab: { title: 'Lake survey' }, isPhoneEditor: true },
+    sample: [
+      '# Lake survey',
+      '<iframe src="https://example.org/weather"></iframe>',
+      '![Lake](lake.png)',
+      '![[Survey log#Conditions]]',
+    ].join('\n\n'),
+  },
+  play: async ({ canvasElement, loaded }) => {
+    const editor = getEditor(canvasElement)
+    const original = loaded.host.readBody()
+    await waitFor(async () => {
+      await expect(editor.querySelector('.cm-picture img')).toBeInTheDocument()
+      await expect(editor.querySelector('.cm-embed .cm-content')).toHaveTextContent(
+        'wind picked up',
+      )
+      await expect(editor.querySelector('.cm-web-embed a')).toHaveAttribute(
+        'href',
+        'https://example.org/weather',
+      )
+    })
+    const embed = editor.querySelector<HTMLElement>('.cm-web-embed')
+    if (!embed) throw new Error('Missing web embed')
+    await expect(embed.querySelector('iframe')).toBeNull()
+    await userEvent.click(embed)
+    await waitFor(() =>
+      expect(editor).toHaveTextContent('<iframe src="https://example.org/weather"></iframe>'),
+    )
+    await expect(loaded.host.readBody()).toBe(original)
   },
 }

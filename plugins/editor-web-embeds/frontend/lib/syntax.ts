@@ -8,9 +8,12 @@ export function readVideoSource(source: string) {
 
 function parseVideo(context: InlineContext, next: number, from: number): number {
   if (next !== 33 || context.slice(from, from + 4) !== '![](') return -1
-  const source = context.slice(from, context.end)
+  if (from > context.offset && context.char(from - 1) !== 10) return -1
+  let end = from + 4
+  while (end < context.end && context.char(end) !== 10) end++
+  const source = context.slice(from, end).trimEnd()
   if (!readVideoSource(source)) return -1
-  return context.addElement(context.elt('WebVideo', from, context.end))
+  return context.addElement(context.elt('WebVideo', from, from + source.length))
 }
 
 export const webSyntax: MarkdownConfig = {

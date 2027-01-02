@@ -45,6 +45,22 @@ describe('web embeds in notes', () => {
     expect(element?.querySelector('a')?.href).toBe(address)
   })
 
+  it('keeps each video on its own line before another video, prose or a picture', () => {
+    const { markdown } = createEditor()
+    const first = '![](https://youtu.be/azAZ09-_abc)'
+    const second = '![](https://www.youtube.com/watch?v=azAZ09-_abc)'
+    const source = [first + '  ', second, 'Notes below', first, '![Lake](lake.png)'].join('\n')
+    const tree = markdown.parse(source)
+    const videos: string[] = []
+    tree.iterate({
+      enter(node) {
+        if (node.name === 'WebVideo') videos.push(source.slice(node.from, node.to))
+      },
+    })
+    expect(videos).toEqual([first, second, first])
+    expect(tree.toString()).toContain('Image(')
+  })
+
   it('keeps regular links, images and code in their original grammar', () => {
     const { markdown } = createEditor()
     const source = [
