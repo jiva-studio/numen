@@ -84,7 +84,7 @@ func TestClaimRetriesRespectCancellationAndTimerErrors(t *testing.T) {
 			if waitCount != 1 || delay != 10*time.Millisecond {
 				t.Fatalf("wait %d = %s, want one 10ms wait", waitCount, delay)
 			}
-			if want == context.Canceled {
+			if errors.Is(want, context.Canceled) {
 				cancel()
 				return nil
 			}
