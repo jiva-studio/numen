@@ -27,6 +27,72 @@ const (
 
 type rowsJSONCodec struct{}
 
+type failingRowsCodec struct{ rowsJSONCodec }
+
+func (failingRowsCodec) Encode(any) (string, error) { return "", errDisk }
+
+func TestConnectionRowsPropagateStorageErrors(t *testing.T) {
+	source := connection.ConnectionRowsSource{
+		Declared:    declaredRowsForTest,
+		ReadStored:  func() (map[string]map[string]any, error) { return nil, errDisk },
+		ListPlugins: func() []plugin.Info { return newRowsWorld().plugins },
+	}
+	rows := connection.NewConnectionRows(source)
+	if _, err := rows.ReadRowSetting(settingsdomain.AppOwner, "search.rerank"); !errors.Is(err, errDisk) {
+		t.Errorf("ReadRowSetting = %v, want storage error", err)
+	}
+	if _, err := rows.ListUses(rowsWorkID); !errors.Is(err, errDisk) {
+		t.Errorf("ListUses = %v, want storage error", err)
+	}
+	if err := rows.RemoveRows(rowsWorkID); !errors.Is(err, errDisk) {
+		t.Errorf("RemoveRows = %v, want storage error", err)
+	}
+}
+
+func TestRemoveRowsPropagatesEncodingErrors(t *testing.T) {
+	for owner, key := range map[string]string{settingsdomain.AppOwner: "search.reranking", rowsEmbeddingsID: "connections"} {
+		t.Run(owner, func(t *testing.T) {
+			stored := map[string]map[string]any{
+				owner: {key: []any{map[string]any{settingsdomain.RowConnectionKey: rowsWorkID}}},
+			}
+			rows := connection.NewConnectionRows(connection.ConnectionRowsSource{
+				Declared:   declaredRowsForTest,
+				Codec:      failingRowsCodec{},
+				ReadStored: func() (map[string]map[string]any, error) { return stored, nil },
+				Write: func([]settingsdomain.Setting) error {
+					t.Fatal("write after encoding error")
+					return nil
+				},
+			})
+			if err := rows.RemoveRows(rowsWorkID); !errors.Is(err, errDisk) {
+				t.Errorf("RemoveRows = %v, want encoding error", err)
+			}
+		})
+	}
+}
+
+func TestReadRowSettingIgnoresInvalidPluginValues(t *testing.T) {
+	for _, value := range []string{"", "{", "null", `[{"connection":"` + rowsWorkID + `"},7]`} {
+		world := newRowsWorld()
+		world.plugins[0].Settings[1].ValueJSON = value
+		rows, err := readWorldRows(world, rowsEmbeddingsID, "llm.embed")
+		if err != nil || len(rows) != 0 {
+			t.Errorf("rows for %q = %v, %v, want none", value, rows, err)
+		}
+	}
+}
+
+func TestReadRowSettingPropagatesRepositoryError(t *testing.T) {
+	rows := connection.NewConnectionRows(connection.ConnectionRowsSource{
+		Connections: &memoryRepository{failRead: errDisk},
+		ListPlugins: func() []plugin.Info { return newRowsWorld().plugins },
+		Codec:       rowsJSONCodec{},
+	})
+	if _, err := rows.ReadRowSetting(rowsEmbeddingsID, "llm.embed"); !errors.Is(err, errDisk) {
+		t.Errorf("ReadRowSetting = %v, want repository error", err)
+	}
+}
+
 func (rowsJSONCodec) Decode(text string) (any, error) {
 	var value any
 	if err := json.Unmarshal([]byte(text), &value); err != nil {
