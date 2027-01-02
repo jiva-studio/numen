@@ -51,6 +51,11 @@ const FEATURES: Feature[] = [
       'Drag a line to link two notes, or into empty space to create one.',
       'The map, your editor, a book and the assistant side by side.',
     ],
+    more: {
+      href: '/features/plex/',
+      key: 'map_more',
+      text: 'Explore Plex →',
+    },
   },
   {
     key: 'books',
@@ -176,13 +181,7 @@ const FAQ = [
     <PluginsBand />
     <FeatureRows id="sync" tone="paper" rows={SYNC} hasGround />
     <FaqBand tone="cream" items={FAQ} />
-    <DownloadBand
-      title={{ key: 'close_title', text: 'Download Numen.' }}
-      lede={{
-        key: 'close_lede',
-        text: 'Free for macOS, Windows, Linux, and Android. The desktop download includes both Numen Notes and Numen Cards.',
-      }}
-    />
+    <DownloadBand />
   </main>
 
   <SiteFooter product="numen" />

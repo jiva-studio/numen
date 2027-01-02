@@ -96,10 +96,10 @@ const PAGES: readonly Page[] = [
 ]
 
 /** A desk with pages of notes at its edges, which sway as in a light draught; the middle stays clear for the scenes. */
-export const Backdrop: React.FC = () => {
+export const Backdrop: React.FC<{ readonly driftFrames?: number }> = ({ driftFrames }) => {
   const frame = useCurrentFrame()
   const { durationInFrames, fps } = useVideoConfig()
-  const drift = interpolate(frame, [0, durationInFrames], [0, 1])
+  const drift = interpolate(frame, [0, driftFrames ?? durationInFrames], [0, 1])
   const seconds = frame / fps
 
   return (

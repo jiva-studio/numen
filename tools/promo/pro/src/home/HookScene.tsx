@@ -59,22 +59,30 @@ const PILES: readonly Pile[] = [
   },
 ]
 
+const PLEX_PILES: readonly Pile[] = [
+  { ...PILES[0], name: 'Sources', files: ['Boltzmann 1877', 'Shannon 1948', 'Landauer 1961'] },
+  { ...PILES[1], name: 'Topics', files: ['Thermodynamics', 'Information theory', 'Heat engines'], from: 30 },
+  { ...PILES[2], from: 54 },
+]
+
 const CLAMP = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
 /** Books, lectures and notes lie apart on the desk, then come together into Numen. */
-export const HookScene: React.FC = () => {
+export const HookScene: React.FC<{ readonly isPlex?: boolean }> = ({ isPlex = false }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const headline = spring({ frame: frame - 206, fps, config: { damping: 18, stiffness: 120 } })
-  const gathered = interpolate(frame, [GATHER_FROM, GATHERED_AT], [0, 1], {
+  const gatherFrom = isPlex ? 212 : GATHER_FROM
+  const frames = isPlex ? 230 : HOOK_FRAMES
+  const headline = spring({ frame: frame - (isPlex ? 60 : 206), fps, config: { damping: 18, stiffness: 120 } })
+  const gathered = interpolate(frame, [gatherFrom, isPlex ? 235 : GATHERED_AT], [0, 1], {
     ...CLAMP,
     easing: Easing.in((at) => Easing.cubic(at)),
   })
-  const exit = interpolate(frame, [HOOK_FRAMES - 18, HOOK_FRAMES], [1, 0], CLAMP)
+  const exit = interpolate(frame, [frames - 18, frames], [1, 0], CLAMP)
 
   return (
     <AbsoluteFill style={{ opacity: exit, fontFamily: FONTS.sans }}>
-      {PILES.map((pile) => {
+      {(isPlex ? PLEX_PILES : PILES).map((pile) => {
         const enter = spring({
           frame: frame - pile.from,
           fps,
@@ -108,11 +116,11 @@ export const HookScene: React.FC = () => {
           fontWeight: 700,
           letterSpacing: '-0.03em',
           color: COLORS.ink,
-          opacity: headline * interpolate(frame, [GATHER_FROM, GATHER_FROM + 16], [1, 0], CLAMP),
+          opacity: headline * interpolate(frame, [gatherFrom, gatherFrom + 16], [1, 0], CLAMP),
           transform: `translateY(${(1 - headline) * 24}px)`,
         }}
       >
-        What you learn is scattered.
+        {isPlex ? 'Where did you put that idea?' : 'What you learn is scattered.'}
       </div>
       {frame >= TITLE_FROM && (
         <Title frame={frame - TITLE_FROM} line="Books, lectures and notes in one place." />

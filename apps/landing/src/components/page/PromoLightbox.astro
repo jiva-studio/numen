@@ -5,9 +5,10 @@ interface Props {
   label?: string
   /** The address of the picture shown until the video has loaded. */
   poster?: string | undefined
+  captions?: string | undefined
 }
 
-const { src, label = 'Watch demo', poster } = Astro.props
+const { src, label = 'Watch demo', poster, captions } = Astro.props
 ---
 
 <dialog class="promo-lightbox" data-promo-lightbox aria-label={label}>
@@ -26,7 +27,9 @@ const { src, label = 'Watch demo', poster } = Astro.props
         controls
         playsinline
         preload="none"
-      ></video>
+      >
+        {captions && <track kind="captions" src={captions} srclang="en" label="English" />}
+      </video>
     </div>
   </div>
 </dialog>

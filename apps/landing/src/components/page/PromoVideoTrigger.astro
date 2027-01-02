@@ -7,6 +7,7 @@ interface Props {
   src: string
   label?: string
   poster?: string
+  captions?: string | undefined
   includeLightbox?: boolean
   pillOnHover?: boolean
   isCentered?: boolean
@@ -17,6 +18,7 @@ const {
   src,
   label = 'Watch demo',
   poster,
+  captions,
   includeLightbox = true,
   pillOnHover = false,
   isCentered = false,
@@ -39,4 +41,4 @@ const {
   </button>
 </div>
 
-{includeLightbox && <PromoLightbox src={src} label={label} poster={poster} />}
+{includeLightbox && <PromoLightbox src={src} label={label} poster={poster} captions={captions} />}

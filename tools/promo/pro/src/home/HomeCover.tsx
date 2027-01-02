@@ -7,10 +7,15 @@ import { FONTS } from '../theme'
 const WINDOW = { width: 1400, height: 774 }
 
 /** The still picture the home page shows before the video plays; the play button lies over its middle. */
-export const HomeCover: React.FC = () => (
+interface HomeCoverProps {
+  readonly windowImage?: string
+  readonly plan?: string
+}
+
+export const HomeCover: React.FC<HomeCoverProps> = ({ windowImage = 'home/window.webp', plan }) => (
   <AbsoluteFill style={{ fontFamily: FONTS.sans }}>
     <Backdrop />
-    <Name top={64} size={96} />
+    <Name top={64} size={96} plan={plan} />
     <div
       style={{
         position: 'absolute',
@@ -24,7 +29,7 @@ export const HomeCover: React.FC = () => (
     >
       {/* The picture has a frame of its own, two of its pixels wide, which stays outside. */}
       <Img
-        src={staticFile('home/window.webp')}
+        src={staticFile(windowImage)}
         style={{ position: 'absolute', left: -1, top: -1, width: WINDOW.width + 2 }}
       />
     </div>

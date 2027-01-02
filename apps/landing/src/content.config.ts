@@ -61,6 +61,13 @@ const blog = defineCollection({
     author: z.string().default('Jiva Studio'),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
+    video: z.object({
+      title: z.string(),
+      src: z.string().startsWith('/blog/').or(z.string().startsWith('https://dl.numen.md/promo/')),
+      poster: z.string().startsWith('/blog/').or(z.string().startsWith('https://dl.numen.md/promo/')),
+      captions: z.string().startsWith('/blog/'),
+      duration: z.number().positive(),
+    }).optional(),
   }),
 })
 

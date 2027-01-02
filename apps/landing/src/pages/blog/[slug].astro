@@ -7,6 +7,8 @@ import { render } from 'astro:content'
 import Page from '../../layouts/Page.astro'
 import SiteHeader from '../../components/page/SiteHeader.astro'
 import SiteFooter from '../../components/page/SiteFooter.astro'
+import DownloadBand from '../../components/page/DownloadBand.astro'
+import BlogVideo from '../../components/blog/BlogVideo.astro'
 import { STUDIO } from '../../components/page/site'
 import { buildTechArticleJsonLd, formatPostDate } from '../../components/blog/feed'
 import { listPublishedPosts, toBlogPostMeta } from '../../components/blog/posts'
@@ -22,9 +24,20 @@ const { Content } = await render(post)
 const meta = toBlogPostMeta(post)
 const canonical = new URL(Astro.url.pathname.replace(/index\.html$/, ''), Astro.site)
 const jsonLd = buildTechArticleJsonLd(meta, canonical.href, STUDIO)
+const { video } = post.data
+const videoData = video ? [{
+  '@context': 'https://schema.org',
+  '@type': 'VideoObject',
+  name: video.title,
+  description: meta.description,
+  thumbnailUrl: new URL(video.poster, Astro.site).href,
+  contentUrl: new URL(video.src, Astro.site).href,
+  uploadDate: meta.publishedAt.toISOString(),
+  duration: `PT${video.duration}S`,
+}] : []
 ---
 
-<Page title={`${meta.title} — numen`} description={meta.description} ogType="article">
+<Page title={`${meta.title} — numen`} description={meta.description} ogType="article" structuredData={videoData}>
   <Fragment slot="head">
     <link rel="alternate" type="application/rss+xml" title="numen blog" href="/blog/rss.xml" />
     <meta property="article:published_time" content={meta.publishedAt.toISOString()} />
@@ -34,60 +47,69 @@ const jsonLd = buildTechArticleJsonLd(meta, canonical.href, STUDIO)
     <script is:inline type="application/ld+json" set:html={jsonLd} />
   </Fragment>
 
-  <SiteHeader sub="Blog" />
+  <SiteHeader sub="Blog" {...(video ? { downloadHref: '#get' } : {})} />
 
-  <main class="blog-page">
-    <div class="blog-wrap blog-wrap--article">
-      <a class="blog-back" href="/blog/">← All posts</a>
+  <main>
+    <div class="blog-page">
+      <div class="blog-wrap blog-wrap--article">
+        <a class="blog-back" href="/blog/">← All posts</a>
 
-      <article>
-        <header class="blog-article__head">
-          <h1 class="blog-article__title">{meta.title}</h1>
-          <p class="blog-article__desc">{meta.description}</p>
-          <div class="blog-article__meta">
-            <time datetime={meta.publishedAt.toISOString()}>{formatPostDate(meta.publishedAt)}</time>
-            {
-              meta.updatedAt && (
-                <>
-                  <span class="blog-article__sep" aria-hidden="true">·</span>
-                  <span>
-                    Updated{' '}
-                    <time datetime={meta.updatedAt.toISOString()}>
-                      {formatPostDate(meta.updatedAt)}
-                    </time>
-                  </span>
-                </>
-              )
-            }
-            <span class="blog-article__sep" aria-hidden="true">·</span>
-            <span>{meta.author}</span>
+        <article>
+          <header class="blog-article__head">
+            <h1 class="blog-article__title">{meta.title}</h1>
+            <p class="blog-article__desc">{meta.description}</p>
+            <div class="blog-article__meta">
+              <time datetime={meta.publishedAt.toISOString()}>{formatPostDate(meta.publishedAt)}</time>
+              {
+                meta.updatedAt && (
+                  <>
+                    <span class="blog-article__sep" aria-hidden="true">·</span>
+                    <span>
+                      Updated{' '}
+                      <time datetime={meta.updatedAt.toISOString()}>
+                        {formatPostDate(meta.updatedAt)}
+                      </time>
+                    </span>
+                  </>
+                )
+              }
+              <span class="blog-article__sep" aria-hidden="true">·</span>
+              <span>{meta.author}</span>
+            </div>
+          </header>
+
+          {video && <BlogVideo video={video} />}
+
+          <div class="blog-prose">
+            <Content />
           </div>
-        </header>
 
-        <div class="blog-prose">
-          <Content />
-        </div>
-
-        <footer class="blog-article__foot">
-          <a class="blog-back" href="/blog/">← All posts</a>
-          <a class="blog-rss" href="/blog/rss.xml">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 11a9 9 0 0 1 9 9" />
-              <path d="M4 4a16 16 0 0 1 16 16" />
-              <circle cx="5" cy="19" r="1" />
-            </svg>
-            <span>RSS feed</span>
-          </a>
-        </footer>
-      </article>
+          <footer class="blog-article__foot">
+            <a class="blog-back" href="/blog/">← All posts</a>
+            <a class="blog-rss" href="/blog/rss.xml">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 11a9 9 0 0 1 9 9" />
+                <path d="M4 4a16 16 0 0 1 16 16" />
+                <circle cx="5" cy="19" r="1" />
+              </svg>
+              <span>RSS feed</span>
+            </a>
+          </footer>
+        </article>
+      </div>
     </div>
+    {video && <DownloadBand />}
   </main>
 
-  <SiteFooter />
+  <SiteFooter {...(video ? { product: 'numen' } : {})} />
 
   <script>
     import { initSiteControls } from '../../scripts/site-controls'
+    import { initPromoLightbox } from '../../scripts/promo-lightbox'
+    import { initReleaseLinks } from '../../scripts/release-links'
 
     initSiteControls()
+    initPromoLightbox()
+    await initReleaseLinks()
   </script>
 </Page>

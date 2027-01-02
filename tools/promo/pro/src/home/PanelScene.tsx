@@ -96,10 +96,10 @@ export const getSinceClick = ({ track, times }: WindowSpec, frame: number): numb
 }
 
 /** How much of the pointer is seen: it comes in after the window and goes away for typing. */
-export const getPointerShown = ({ typing, frames }: WindowSpec, frame: number): number => {
+export const getPointerShown = ({ typing, frames }: WindowSpec, frame: number, pointerFrom = POINTER_FROM): number => {
   const [from, to] = typing ?? [frames, frames + 20]
   return (
-    interpolate(frame, [POINTER_FROM, POINTER_FROM + 12], [0, 1], CLAMP) *
+    interpolate(frame, [pointerFrom, pointerFrom + 12], [0, 1], CLAMP) *
     interpolate(frame, [from, from + 10, to, to + 8], [1, 0, 0, 1], CLAMP)
   )
 }
@@ -311,9 +311,10 @@ export const Piece: React.FC<PieceProps> = ({
           borderRadius: `${tab === undefined ? radius : radius * (1 - tabRisen)}px ${radius}px ${radius}px ${radius}px`,
         }}
       >
-        <Freeze frame={Math.round((time / 1000) * FPS)}>
+        <Freeze frame={0}>
           <OffthreadVideo
             muted
+            trimBefore={Math.round((time / 1000) * FPS)}
             src={staticFile(`home/${video}.mp4`)}
             style={{
               position: 'absolute',
