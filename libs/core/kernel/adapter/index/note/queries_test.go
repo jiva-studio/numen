@@ -255,7 +255,7 @@ func TestGetHeads_ReturnsTypeAndFrontmatter(t *testing.T) {
 func TestGetHeads_KeepsWholeNumbersWhole(t *testing.T) {
 	db := openNoteDB(t)
 	deck := newTypedNote("a.md", "deck")
-	deck.Frontmatter = map[string]any{"rank": 3, "ratio": 2.5, "tags": []any{"x", 4}}
+	deck.Frontmatter = map[string]any{"rank": 3, "ratio": 2.5, "tags": []any{"x", 4}, "nested": map[string]any{"first": 5, "second": 6}}
 	saveNotes(t, note.NewRepository(db), vaultOne, deck, newNote("plain.md"))
 
 	heads, err := note.NewQueries(db).GetHeads(t.Context(), vaultOne, []string{"a.md", "plain.md", "missing.md"})
@@ -272,6 +272,9 @@ func TestGetHeads_KeepsWholeNumbersWhole(t *testing.T) {
 	}
 	if tags, ok := head.Values["tags"].([]any); !ok || len(tags) != 2 || tags[1] != 4 {
 		t.Errorf("the tags are %v", head.Values["tags"])
+	}
+	if nested, ok := head.Values["nested"].(map[string]any); !ok || nested["first"] != 5 || nested["second"] != 6 {
+		t.Errorf("nested values = %v, want integers 5 and 6", head.Values["nested"])
 	}
 	if plain := heads["plain.md"]; plain.Type != domain.TypeNote || plain.Values != nil {
 		t.Errorf("the plain note is %+v, want no values", plain)

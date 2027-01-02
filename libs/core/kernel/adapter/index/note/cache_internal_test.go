@@ -3,6 +3,7 @@ package note
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -25,8 +26,8 @@ func TestCacheNilReceiverGuards(t *testing.T) {
 	if err := c.ensureGraphLoaded(t.Context(), nil, v); err != nil {
 		t.Fatalf("nil ensureGraphLoaded = %v", err)
 	}
-	if _, ok := c.getVaultRow(v); ok {
-		t.Fatalf("nil getVaultRow should be false")
+	if row, ok := c.getVaultRow(v); row != 0 || ok {
+		t.Fatalf("nil vault row = %d, %v", row, ok)
 	}
 	if err := c.Close(); err != nil {
 		t.Errorf("closing a nil cache returned %v", err)
@@ -75,6 +76,7 @@ func TestCacheRejectsResultsFromAnEarlierGeneration(t *testing.T) {
 		t.Fatal("invalidation did not advance the generation")
 	}
 	cache.setVaultRow(current, vault, 7)
+	cache.setVaultRow(before, vault, 99)
 	cache.setNotes(before, vault, paths, map[string]domain.NoteRef{"a.md": {Title: "old"}})
 	cache.setTypes(before, vault, paths, map[string]domain.NoteType{"a.md": "article"})
 	cache.setHeads(before, vault, paths, map[string]frontmatter.Head{"a.md": {Type: "article"}})
@@ -100,6 +102,15 @@ func TestCacheRejectsResultsFromAnEarlierGeneration(t *testing.T) {
 	cache.copyNamedInto(vault, []string{"a"}, named)
 	if len(named) != 0 {
 		t.Errorf("names from the earlier generation = %v", named)
+	}
+	if gen, notes, missing := cache.splitNotes("other", paths); gen != current || len(notes) != 0 || !slices.Equal(missing, paths) {
+		t.Errorf("uncached vault notes = %d, %v, %v", gen, notes, missing)
+	}
+	if gen, types, missing := cache.splitTypes("other", paths); gen != current || len(types) != 0 || !slices.Equal(missing, paths) {
+		t.Errorf("uncached vault types = %d, %v, %v", gen, types, missing)
+	}
+	if gen, links, missing := cache.splitLinksOf("other", paths); gen != current || links == nil || len(links) != 0 || !slices.Equal(missing, paths) {
+		t.Errorf("uncached vault links = %d, %v, %v", gen, links, missing)
 	}
 }
 
@@ -129,6 +140,12 @@ func TestGraphCacheReusesTheVaultRowAndRetainsNamedCandidates(t *testing.T) {
 	if err := cache.ensureGraphLoaded(t.Context(), nil, vault); err != nil {
 		t.Fatal(err)
 	}
+	resolver := cachedResolution{vaultID: vault, byFolded: map[string][]string{"alpha": {"Alpha.md"}}, named: map[string][]string{}}
+	link := domain.ResolvedLink{Link: domain.Link{Target: domain.Address{Scheme: domain.SchemeName, Value: "alpha"}}}
+	resolver.resolveLink("a.md", &link)
+	if !slices.Equal(resolver.named["alpha"], []string{"Alpha.md"}) {
+		t.Errorf("resolution retained %v, want Alpha.md", resolver.named)
+	}
 	names := map[string][]string{}
 	cache.copyNamedInto(vault, []string{"alpha"}, names)
 	if !slices.Equal(names["alpha"], []string{"Alpha.md"}) {
@@ -154,6 +171,12 @@ func TestCachedCandidatesMergeExactAndExtensionPathsWithoutDuplicates(t *testing
 	}
 	if got := lookupCandidatesInMemory(name, nil, nil); len(got) != 0 {
 		t.Errorf("candidates without a matching path = %v", got)
+	}
+	if got := lookupCandidatesInMemory(name, map[string]string{name: folded}, nil); !slices.Equal(got, []string{name}) {
+		t.Errorf("exact path only: %v", got)
+	}
+	if got := lookupCandidatesInMemory(name, map[string]string{name + ".md": folded}, nil); !slices.Equal(got, []string{name + ".md"}) {
+		t.Errorf("extension path only: %v", got)
 	}
 }
 
@@ -187,6 +210,9 @@ func TestGraphLoaderReturnsErrorsForUnavailableTablesAndCanceledResolution(t *te
 	}
 	testsupport.CloseAfter(t, db)
 	cache := NewCache()
+	if row, found, err := getGraphVault(t.Context(), cache, db, 0, "v1"); row != 0 || found || err == nil {
+		t.Errorf("missing table: vault row = %d, found = %v, error = %v", row, found, err)
+	}
 	if err := cache.ensureGraphLoaded(t.Context(), db, "v1"); err == nil || cache.isVaultGraphLoaded("v1") {
 		t.Errorf("graph load without a vault table returned %v", err)
 	}
@@ -208,6 +234,49 @@ func TestGraphLoaderReturnsErrorsForUnavailableTablesAndCanceledResolution(t *te
 	resolver := vaultLinkResolver{}
 	if _, err := resolver.resolve(ctx, []string{"a.md"}, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled link resolution returned %v", err)
+	}
+	if got, err := resolver.resolve(t.Context(), []string{"empty.md"}, nil); err != nil || len(got) != 0 {
+		t.Errorf("empty link group = %v, %v", got, err)
+	}
+}
+
+func TestCacheLearnsOnlyRegisteredVaultRows(t *testing.T) {
+	t.Parallel()
+	db := openReadFixture(t, "CREATE TABLE vaults (id INTEGER, identifier TEXT); INSERT INTO vaults VALUES (7, 'v1')")
+	ctx := t.Context()
+	cache := NewCache()
+	if row, found, err := getGraphVault(ctx, cache, db, 0, "missing"); row != 0 || found || err != nil {
+		t.Errorf("unknown vault: row = %d, found = %v, error = %v", row, found, err)
+	}
+	if err := cache.ensureGraphLoaded(ctx, db, "v1"); err == nil {
+		t.Error("graph loaded without notes")
+	}
+	if row, ok := cache.getVaultRow("v1"); row != 7 || !ok {
+		t.Errorf("cached row after graph failure = %d, %v", row, ok)
+	}
+	if _, ok := cache.getVaultRow("missing"); ok {
+		t.Error("the unknown vault has a cached row")
+	}
+	cache.Invalidate()
+	q := NewQueries(db).WithCache(cache)
+	if _, err := q.GetNotes(ctx, "v1", []string{"a.md"}); err == nil {
+		t.Error("notes loaded without a table")
+	}
+	if _, err := q.GetNotes(ctx, "missing", []string{"a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if row, ok := cache.getVaultRow("v1"); row != 7 || !ok {
+		t.Errorf("cached row after reference failure = %d, %v", row, ok)
+	}
+	if _, ok := cache.getVaultRow("missing"); ok {
+		t.Error("reference lookup cached an unknown vault")
+	}
+	cache.Invalidate()
+	if _, err := NewQueries(db).WithCache(cache).ListLinks(ctx, "v1", "a.md"); err == nil {
+		t.Error("links loaded without a table")
+	}
+	if row, ok := cache.getVaultRow("v1"); row != 7 || !ok {
+		t.Errorf("cached row after resolution failure = %d, %v", row, ok)
 	}
 }
 
@@ -240,8 +309,12 @@ func TestDataVersionChecksPreserveTheGenerationUntilTheConnectionChanges(t *test
 	if err := syncCacheDataVersion(t.Context(), cache); !errors.Is(err, sql.ErrConnDone) || cache.getGeneration() == gen {
 		t.Errorf("closed connection returned %v, generation %d", err, cache.getGeneration())
 	}
+	gen = cache.getGeneration()
 	if err := syncCacheDataVersion(t.Context(), cache); err != nil {
 		t.Fatalf("retry with a new connection: %v", err)
+	}
+	if cache.getGeneration() != gen {
+		t.Error("reconnecting after invalidation advanced the generation twice")
 	}
 	if err := cache.Close(); err != nil {
 		t.Fatal(err)
@@ -269,6 +342,20 @@ func TestDataVersionChecksReturnCancellationAndConnectionErrors(t *testing.T) {
 	}
 	if err := cache.ensureGraphLoaded(t.Context(), nil, "v1"); err == nil {
 		t.Error("a closed database supplied a data version")
+	}
+	paths := []string{"a.md"}
+	q := NewQueries(nil).WithCache(cache)
+	if _, err := q.GetNotes(ctx, "v1", paths); !errors.Is(err, context.Canceled) {
+		t.Errorf("notes returned %v", err)
+	}
+	if _, err := q.GetTypes(ctx, "v1", paths); !errors.Is(err, context.Canceled) {
+		t.Errorf("types returned %v", err)
+	}
+	if _, err := q.GetHeads(ctx, "v1", paths); !errors.Is(err, context.Canceled) {
+		t.Errorf("heads returned %v", err)
+	}
+	if _, err := q.ListLinks(ctx, "v1", "a.md"); !errors.Is(err, context.Canceled) {
+		t.Errorf("links returned %v", err)
 	}
 }
 
@@ -419,9 +506,17 @@ func TestCacheNotesTypesHeadsAndGraphLoaded(t *testing.T) {
 	if _, ok := decoded["unknown.md"]; ok {
 		t.Fatalf("unknown path should not be decoded")
 	}
+	decoded["loaded.md"].Values["score"] = 20
+	got, err := c.splitHeads(v, []string{"loaded.md"})
+	if err != nil || got.cached["loaded.md"].Values["score"] != 10 {
+		t.Errorf("cached score after editing the answer = %v, %v", got.cached, err)
+	}
 
 	// Invalid raw frontmatter returns error naming the path.
-	if _, err := c.splitHeads(v, []string{"bad.md"}); err == nil || !strings.Contains(err.Error(), "bad.md") {
+	if _, err := c.splitHeads(v, []string{"bad.md"}); !errors.As(err, new(*json.SyntaxError)) || !strings.Contains(err.Error(), "bad.md") {
 		t.Fatalf("expected error mentioning bad.md, got %v", err)
+	}
+	if _, exists := vc.heads["loaded.md"]; !exists {
+		t.Error("decoded frontmatter was not retained")
 	}
 }

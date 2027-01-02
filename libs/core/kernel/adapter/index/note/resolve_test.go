@@ -172,6 +172,19 @@ func TestLinksAndBacklinks_KeepEveryFieldOfTheRecord(t *testing.T) {
 	if back := listBacklinks(t, db, vaultOne, "Entropy.md"); len(back) != 1 || back[0].Link != record {
 		t.Errorf("the backlinks are %+v, want %+v", back, record)
 	}
+	reads := note.NewQueryReads(db)
+	links, err := reads.ListLinksOf(t.Context(), vaultOne, []string{"Heat.md"})
+	if err != nil || len(links["Heat.md"]) != 1 || links["Heat.md"][0].Link != record {
+		t.Errorf("batch links = %v, %v, want %+v", links, err, record)
+	}
+	back, err := reads.ListBacklinksOf(t.Context(), vaultOne, []string{"Entropy.md"})
+	if err != nil || len(back["Entropy.md"]) != 1 || back["Entropy.md"][0].Link != record {
+		t.Errorf("batch backlinks = %v, %v, want %+v", back, err, record)
+	}
+	named, err := reads.ListLinksByName(t.Context(), vaultOne, "entropy")
+	if err != nil || len(named) != 1 || named[0].Link != record {
+		t.Errorf("links by name = %v, %v, want %+v", named, err, record)
+	}
 }
 
 func TestListBacklinks_ReturnsTheLinksThatResolveToTheNote(t *testing.T) {
