@@ -206,6 +206,25 @@ export const EditsTheLog: Story = {
   },
 }
 
+/** Delete at the end of a folded title exposes the body and preserves the following blocks. */
+export const EditsFoldedTitle: Story = {
+  tags: ['behavior'],
+  play: async ({ canvasElement, loaded }) => {
+    if (!('__vitest_browser__' in window)) return
+    const { userEvent: browser } = await import('vitest/browser')
+    const editor = getEditor(canvasElement)
+    await checkExtensions(editor)
+    const line = editor.querySelector<HTMLElement>('.cm-callout')
+    if (!line) throw new Error('The callout is missing')
+    const original = loaded.host.readBody()
+    await browser.click(line)
+    await browser.keyboard('{End}x{Delete}')
+    await waitFor(() => expect(editor).toHaveTextContent('The water was still'))
+    await expect(loaded.host.readBody()).toBe(original.replace('Field notes', 'Field notesx'))
+    await expect(editor.querySelector('svg[id^="numen-mermaid-"]')).toBeInTheDocument()
+  },
+}
+
 /** The task stays editable inside the callout and keeps its state across folding. */
 export const ChecksTaskInCallout: Story = {
   tags: ['behavior'],

@@ -47,6 +47,8 @@ export const theme = EditorView.baseTheme({
   },
   '.cm-table th, .cm-table td': {
     border: '1px solid var(--numen-rule)',
+    boxSizing: 'content-box',
+    height: '1lh',
     padding: 'var(--editor-cell-padding)',
     textAlign: 'start',
     verticalAlign: 'top',

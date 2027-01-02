@@ -1,5 +1,12 @@
 import { syntaxTree } from '@codemirror/language'
-import { Prec, StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
+import {
+  EditorState,
+  Prec,
+  StateEffect,
+  StateField,
+  type Range,
+  type Transaction,
+} from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { doc } from '@numen/ui'
 import { editorLivePreview } from '@numen/plugin-sdk'
@@ -88,6 +95,24 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
   return { marks: Decoration.set([...marks, ...hidden], true), hidden: folded, toggled: active }
 }
 
+/** A deletion at a folded boundary reveals the body before the user can edit it. */
+function revealBeforeDelete(tr: Transaction) {
+  if (!tr.isUserEvent('delete') || tr.startState.selection.ranges.some((range) => !range.empty)) {
+    return tr
+  }
+  const { hidden } = tr.startState.field(calloutState)
+  if (!hidden.size) return tr
+  const effects: StateEffect<number>[] = []
+  tr.changes.iterChangedRanges((start, end) => {
+    hidden.between(start, end, (from, to) => {
+      if (start < to && end > from) {
+        effects.push(toggle.of(tr.startState.doc.lineAt(from).from))
+      }
+    })
+  })
+  return effects.length ? { effects } : tr
+}
+
 export const calloutState = StateField.define<Callouts>({
   create: (state) => drawCallouts(state, new Set()),
   update: (before, tr) => {
@@ -110,5 +135,6 @@ export const calloutState = StateField.define<Callouts>({
   provide: (field) => [
     Prec.high(EditorView.decorations.from(field, (state) => state.marks)),
     EditorView.atomicRanges.of((view) => view.state.field(field).hidden),
+    EditorState.transactionFilter.of(revealBeforeDelete),
   ],
 })

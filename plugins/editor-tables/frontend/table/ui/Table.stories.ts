@@ -46,6 +46,8 @@ export const TableGrown: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('.cm-table tbody tr')).toHaveLength(3),
     )
+    const rows = canvasElement.querySelectorAll<HTMLElement>('.cm-table tbody tr')
+    await expect(rows[2]?.offsetHeight).toBe(rows[1]?.offsetHeight)
     await expect(canvasElement.querySelector('[data-source]')).toHaveTextContent('Temperature')
   },
 }
