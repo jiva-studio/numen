@@ -31,7 +31,13 @@ function createTextWriter(
   async function checkRecreation(canCreate: boolean): Promise<Result<null>> {
     if (!canCreate) return asFailure(missingError.value)
     const current = await notes.readNote(toValue(path))
-    if (current.ok) return asFailure(t('errors.changedOutside'))
+    if (current.ok) {
+      const previous = text.getBaseline().stamp
+      const sameFile = previous && previous.hash === current.value.stamp?.hash
+      return sameFile && !text.isChanged(current.value)
+        ? asValue(null)
+        : asFailure(t('errors.changedOutside'))
+    }
     return 'isMissing' in current ? asValue(null) : current
   }
 
@@ -68,10 +74,14 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>, missing
   let hasRead = false
   let isWriting = false
   let isRefreshPending = false
+  let lastPath = toValue(path)
 
   async function readCurrent(discardEdits = false): Promise<Result<NoteRead>> {
+    const target = toValue(path)
+    if (target !== lastPath) missingError.value = ''
+    lastPath = target
     if (missingError.value && !discardEdits) return asFailure(missingError.value)
-    const answer = await notes.readNote(toValue(path))
+    const answer = await notes.readNote(target)
     if (!answer.ok) {
       if ('isMissing' in answer && hasRead && text.hasEdits()) missingError.value = answer.error
       return answer

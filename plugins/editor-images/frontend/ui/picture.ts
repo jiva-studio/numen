@@ -135,13 +135,17 @@ export function createPictures(files: VaultAttachments | undefined) {
       return showLocalImage(files, source, { picture, signal, source: input.source }, refreshes)
     },
   }
-  const refresh = (paths: readonly string[] = [], renamed: readonly string[] = []) => {
+  function refresh(paths: readonly string[] = [], renamed: readonly string[] = []) {
     const changed = paths.filter((path) => getImageType(path) || refreshes.has(path))
     const folders = renamed.filter((path) => !getImageType(path))
     if (paths.length && !changed.length && !folders.length) return
     index?.invalidate([...changed, ...folders])
+    notifyPictures(changed, folders)
+  }
+
+  function notifyPictures(changed: readonly string[], folders: readonly string[]) {
     const keys = new Set(changed.flatMap((path) => [path, getFileName(path)]))
-    const refreshAll = !paths.length
+    const refreshAll = !changed.length && !folders.length
     for (const [key, listeners] of refreshes) {
       if (refreshAll || keys.has(key) || isInMovedFolder(key, folders)) {
         for (const listener of listeners) listener()
