@@ -14,6 +14,25 @@ describe('images in a note', () => {
     expect(readImage('![[Lake#Survey]]').ok).toBe(false)
   })
 
+  it('draws wiki image embeds and counts ordinary wiki links as references', () => {
+    expect(readImage('![[Images/lake.png|300]]')).toEqual({
+      ok: true,
+      value: { address: 'Images/lake.png', alt: 'Images/lake.png', width: 300, isWiki: true },
+    })
+    expect(readImage('[[photo.png]]').ok).toBe(false)
+    const paths = new Set<string>()
+    const names = new Set<string>()
+    collectReferences(
+      'Notes/Day.md',
+      '[[photo.png]] [[Images/lake.png|view]] `[[code.png]]`',
+      paths,
+      names,
+    )
+    expect(names).toEqual(new Set(['photo.png']))
+    expect(paths).toContain('Images/lake.png')
+    expect(paths).not.toContain('code.png')
+  })
+
   it('keeps wiki images with aliases, relative paths and vault paths in use', () => {
     const paths = new Set<string>()
     const names = new Set<string>()

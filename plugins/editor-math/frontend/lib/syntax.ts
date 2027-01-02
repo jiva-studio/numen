@@ -19,14 +19,16 @@ function getDisplayEnd(text: string, start: number): number {
   return -1
 }
 
+function parseDisplayMath(context: InlineContext, position: number): number {
+  if (context.char(position - 1) === 36) return -1
+  const end = getDisplayEnd(context.text, position - context.offset)
+  if (end < 0) return -1
+  return context.addElement(context.elt('MathDisplay', position, context.offset + end))
+}
+
 function parseInlineMath(context: InlineContext, next: number, position: number): number {
   if (next !== 36) return -1
-  if (context.char(position + 1) === 36) {
-    if (context.char(position - 1) === 36) return -1
-    const end = getDisplayEnd(context.text, position - context.offset)
-    if (end < 0) return -1
-    return context.addElement(context.elt('MathDisplay', position, context.offset + end))
-  }
+  if (context.char(position + 1) === 36) return parseDisplayMath(context, position)
   if (!canOpenMath(context, position)) return -1
   for (let end = position + 1; end < context.end; end++) {
     const code = context.char(end)

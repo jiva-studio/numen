@@ -1,7 +1,7 @@
 import { parser, Table } from '@lezer/markdown'
 import type { SyntaxNode } from '@lezer/common'
-import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
-import { getImageType, resolvePath } from './paths'
+import { asFailure, asValue, getWikiImagePath, type Result } from '@numen/plugin-sdk'
+import { resolvePath } from './paths'
 
 const markdown = parser.configure(Table)
 
@@ -17,9 +17,20 @@ export interface Image {
   readonly address: string
   readonly alt: string
   readonly width?: number
+  readonly isWiki?: boolean
 }
 
 export function readImage(source: string): Result<Image, 'invalid'> {
+  const wiki = source.startsWith('!') && getWikiImagePath(source)
+  if (wiki) {
+    const size = /\|([1-9]\d{0,4})\]\]$/u.exec(source)
+    return asValue({
+      address: wiki,
+      alt: wiki,
+      isWiki: true,
+      ...(size && { width: Number(size[1]) }),
+    })
+  }
   const node = markdown.parse(source).topNode.firstChild?.firstChild
   if (node?.name !== 'Image') return asFailure('invalid')
   const address = readAddress(source, node)
@@ -37,9 +48,8 @@ function addPath(note: string, address: string, used: Set<string>): void {
 }
 
 function addWikiImage(note: string, source: string, used: Set<string>, names: Set<string>): void {
-  const match = /^!\[\[([^\[\]\n]+)\]\]$/u.exec(source)
-  const address = match?.[1]?.split(/[|#]/u)[0]?.trim()
-  if (!address || !getImageType(address)) return
+  const address = getWikiImagePath(source)
+  if (!address) return
   if (!address.includes('/')) names.add(address)
   addPath(note, address, used)
   if (!address.startsWith('.')) addPath('', address, used)
@@ -56,8 +66,7 @@ export function collectReferences(
       if (node.name !== 'Image' && node.name !== 'Link' && node.name !== 'LinkReference') return
       const address = readAddress(body, node.node)
       if (address) addPath(note, address, used)
-      else if (node.name === 'Image')
-        addWikiImage(note, body.slice(node.from, node.to), used, names)
+      else addWikiImage(note, body.slice(node.from, node.to), used, names)
     },
   })
 }

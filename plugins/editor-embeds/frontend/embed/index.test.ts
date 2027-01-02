@@ -4,6 +4,14 @@ import { createMockHostServices } from '@numen/plugin-sdk/testing'
 import { expect, it } from 'vitest'
 import { createEmbed } from './index'
 
+it('leaves image embeds to the image renderer', () => {
+  const embed = createEmbed(createMockHostServices())
+  const source = '![[Images/lake.png|300]]'
+  expect(
+    embed.canRender?.({ source, text: source, path: 'Day.md', language: '', isReadOnly: false }),
+  ).toBe(false)
+})
+
 it.each([
   ['![[Заметка#Раздел|подпись]]', 'Заметка', 'Раздел'],
   ['![[Заметка|подпись #тег]]', 'Заметка', ''],

@@ -1,6 +1,12 @@
-import { isWebAddress, type EditorRenderer, type VaultAttachments } from '@numen/plugin-sdk'
+import {
+  getImageType,
+  isWebAddress,
+  type EditorRenderer,
+  type VaultAttachments,
+} from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
-import { getImageType, resolvePath } from '../lib/paths'
+import { resolvePath } from '../lib/paths'
+import { resolveWikiImage } from '../api/wikiImage'
 import { readImage } from '../lib/image'
 import { t } from '../lib/t'
 
@@ -75,7 +81,7 @@ export function createPictures(files: VaultAttachments | undefined) {
     node: 'Image',
     display: 'inline',
     canRender: (input) => readImage(input.source).ok,
-    render: (input, element, signal) => {
+    render: async (input, element, signal) => {
       const image = readImage(input.source)
       if (!image.ok) return
       const { address, alt, width } = image.value
@@ -102,8 +108,12 @@ export function createPictures(files: VaultAttachments | undefined) {
         picture.src = address
         return
       }
-      const path = resolvePath(input.path, address)
-      if (!path.ok || !files) throw new Error(t('error.read'))
+      if (!files) throw new Error(t('error.read'))
+      const path = image.value.isWiki
+        ? await resolveWikiImage(files, input.path, address, signal)
+        : resolvePath(input.path, address)
+      if (signal.aborted) return
+      if (!path.ok) throw new Error(t('error.read'))
       return showLocalImage(files, path.value, { picture, signal }, refreshes)
     },
   }

@@ -1,25 +1,4 @@
-import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
-
-const imageTypes = new Map([
-  ['png', 'image/png'],
-  ['jpeg', 'image/jpeg'],
-  ['jpg', 'image/jpeg'],
-  ['gif', 'image/gif'],
-  ['webp', 'image/webp'],
-  ['svg', 'image/svg+xml'],
-  ['avif', 'image/avif'],
-  ['bmp', 'image/bmp'],
-  ['ico', 'image/x-icon'],
-  ['tiff', 'image/tiff'],
-  ['tif', 'image/tiff'],
-  ['heic', 'image/heic'],
-  ['heif', 'image/heif'],
-])
-
-export function getImageType(path: string): string | undefined {
-  const dot = path.lastIndexOf('.')
-  return dot < 0 ? undefined : imageTypes.get(path.slice(dot + 1).toLowerCase())
-}
+import { asFailure, asValue, getImageExtension, getImageType, type Result } from '@numen/plugin-sdk'
 
 export function getFolder(path: string): string {
   return path.slice(0, Math.max(0, path.lastIndexOf('/')))
@@ -65,7 +44,7 @@ export function createName(name: string, type: string): string {
     .join('')
     .replace(/[\\/:*?"<>|]/gu, '-')
     .trim()
-  const suffix = [...imageTypes].find(([, mime]) => mime === type)?.[0] ?? 'png'
+  const suffix = getImageExtension(type) ?? 'png'
   return safe && getImageType(safe) ? safe : `image.${suffix}`
 }
 

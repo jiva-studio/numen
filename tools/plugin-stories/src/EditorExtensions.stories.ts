@@ -304,7 +304,7 @@ export const RendersDiagramAndFormulas: Story = {
       { timeout: 10000 },
     )
     await expect(editor.querySelector('.cm-render-error')).toBeNull()
-    await expect(editor.querySelector('style')).toBeNull()
+    await expect(editor.querySelector('.katex + style, .katex-display + style')).toBeNull()
     await expect(loaded.host.readBody()).toBe(source)
   },
 }

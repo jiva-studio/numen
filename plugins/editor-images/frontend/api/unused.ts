@@ -1,6 +1,10 @@
-import { getFileName, type VaultAttachments, type VaultNotes } from '@numen/plugin-sdk'
+import {
+  getFileName,
+  getImageType,
+  type VaultAttachments,
+  type VaultNotes,
+} from '@numen/plugin-sdk'
 import { collectReferences } from '../lib/image'
-import { getImageType } from '../lib/paths'
 import { t } from '../lib/t'
 
 async function readReferences(

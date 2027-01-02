@@ -1,5 +1,4 @@
-import { isWebAddress } from '@numen/plugin-sdk'
-import { getImageType } from '../lib/paths'
+import { getImageType, isWebAddress } from '@numen/plugin-sdk'
 
 function isImage(file: File): boolean {
   return file.type.startsWith('image/') || (!file.type && !!getImageType(file.name))

@@ -1,5 +1,10 @@
 import { EditorView } from '@codemirror/view'
-import { editorNotePath, type EditorWidget, type HostServices } from '@numen/plugin-sdk'
+import {
+  editorNotePath,
+  getWikiImagePath,
+  type EditorWidget,
+  type HostServices,
+} from '@numen/plugin-sdk'
 import { ancestors } from './model/projection'
 import { EmbeddedNote } from './model/widget'
 
@@ -9,7 +14,7 @@ export function createEmbed(host: HostServices): EditorWidget {
   return {
     node: 'Image',
     display: 'block',
-    canRender: (input) => syntax.test(input.source),
+    canRender: (input) => syntax.test(input.source) && !getWikiImagePath(input.source),
     create: (state, node) => {
       const text = state.sliceDoc(node.from + 3, node.to - 2)
       const alias = text.indexOf('|')

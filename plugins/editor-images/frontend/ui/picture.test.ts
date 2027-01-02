@@ -4,11 +4,10 @@ import { createPictures } from './picture'
 
 afterEach(() => vi.unstubAllGlobals())
 
-function drawImage(files: VaultAttachments) {
+function drawImage(files: VaultAttachments, source = '![Lake](lake.png)') {
   const { renderer, refresh } = createPictures(files)
   const element = document.createElement('span')
   const controller = new AbortController()
-  const source = '![Lake](lake.png)'
   const result = renderer.render(
     { source, text: source, isReadOnly: true, path: 'Survey/Day.md', language: '' },
     element,
@@ -16,6 +15,33 @@ function drawImage(files: VaultAttachments) {
   )
   return { element, refresh, controller, result }
 }
+
+it('resolves a wiki image in another folder without reading unrelated files', async () => {
+  const files: VaultAttachments = {
+    list: async (folder) => {
+      if (folder === '')
+        return [{ name: 'Images', path: 'Images', isFolder: true, isNote: false, type: 'folder' }]
+      if (folder === 'Images')
+        return [
+          {
+            name: 'lake.png',
+            path: 'Images/lake.png',
+            isFolder: false,
+            isNote: false,
+            type: 'file',
+          },
+        ]
+      return []
+    },
+    readBytes: vi.fn(async () => asValue(new Uint8Array([1]))),
+    createBytes: vi.fn(),
+  }
+  const { element, result } = drawImage(files, '![[lake.png|300]]')
+  const handle = await result
+  expect(files.readBytes).toHaveBeenCalledExactlyOnceWith('Images/lake.png')
+  expect(element.querySelector('img')?.width).toBe(300)
+  handle?.dispose()
+})
 
 it('reads the latest image when the vault changes during a download', async () => {
   const createObjectURL = vi.fn(() => 'blob:current')

@@ -64,9 +64,8 @@ export async function saveImage(
     const entry = entries.get(name)
     if (entry) {
       const previous = hashes.get(path)
-      if (previous === fingerprint || (previous === undefined && attempt === 1)) {
-        if (await hasSameContent(files, entry, image.bytes)) return asValue(name)
-      }
+      if (previous !== fingerprint && !(previous === undefined && attempt === 1)) continue
+      if (await hasSameContent(files, entry, image.bytes)) return asValue(name)
       continue
     }
     const saved = await files.createBytes(path, image.bytes)

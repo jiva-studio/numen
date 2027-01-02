@@ -20,11 +20,10 @@ function createRenderer(
         import('katex/dist/katex.min.css?inline'),
       ])
       if (signal.aborted) return
-      const formula = language
-        ? input.text
-        : display === 'block'
-          ? getDisplayFormula(input.text)
-          : input.text.slice(1, -1)
+      let formula = input.text
+      if (!language) {
+        formula = display === 'block' ? getDisplayFormula(input.text) : input.text.slice(1, -1)
+      }
       katex.default.render(formula, element, { displayMode: display === 'block', trust: false })
       useStyles ??= createMathStyles(css.default)
       return useStyles(element)
