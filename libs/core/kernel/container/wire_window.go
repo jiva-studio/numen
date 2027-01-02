@@ -86,7 +86,10 @@ func (c Config) openWindow(
 	reports := queryReports{reportSettingsError: status.ReportSettingsError, reportFloorError: status.ReportFloorError}
 	ports := openQueryPorts(install, exec, settingsDeps, vaultDeps)
 	query := newFindSearchResults(ports, settingsDeps, search, db, launch.Source, reports)
-	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock, ports.rows)
+	runs := searchwiring.NewSearchRuns(searchwiring.SearchRunParts{
+		Tasks: plugins.Tasks, Generations: launch.Generations, Find: query, GetPluginName: getPluginNames(exec.Runtime.Resolver),
+		Manifests: exec.Runtime.Manifests, Clock: vaultDeps.Clock, Rows: ports.rows,
+	})
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
 	windowwiring.MountVectorRecipes(opened, db, data.vectors.DeleteRecipe)
 	mountPluginData(opened, install, exec, vaultDeps, startup.DB, data.vectors.VaultData)

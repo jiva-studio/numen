@@ -11,24 +11,32 @@ import (
 	queryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 )
 
-func NewSearchRuns(
-	tasks *run.Tasks, generations *indexgeneration.Generations, find *queryusecase.FindSearchResults,
-	getPluginName func(pluginID string) string, manifests pluginmanifest.Manifests, clock vaultwiring.Clock,
-	rows queryusecase.RerankRows,
-) *queryusecase.SearchRuns {
+// SearchRunParts is what the searches plugins start are wired from.
+type SearchRunParts struct {
+	Tasks         *run.Tasks
+	Generations   *indexgeneration.Generations
+	Find          *queryusecase.FindSearchResults
+	GetPluginName func(pluginID string) string
+	Manifests     pluginmanifest.Manifests
+	Clock         vaultwiring.Clock
+	Rows          queryusecase.RerankRows
+}
+
+// NewSearchRuns wires the use cases of the searches plugins start.
+func NewSearchRuns(parts SearchRunParts) *queryusecase.SearchRuns {
 	runs := queryusecase.NewSearchRuns(queryusecase.Deps{
-		Cancels:     searchcancel.NewSearches(clock),
-		Tasks:       tasks,
-		Clock:       clock,
+		Cancels:     searchcancel.NewSearches(parts.Clock),
+		Tasks:       parts.Tasks,
+		Clock:       parts.Clock,
 		Entropy:     vaultwiring.GetEntropy(),
 		Policy:      searchrundomain.DefaultPolicy(),
-		Generations: generations,
-		Run:         find.Execute,
-		Check:       queryusecase.NewCheckSearchQuery(find),
-		Names:       getPluginName,
-		GetCatalog:  GetSearchCatalog(manifests),
-		MaxResults:  find.Limits.MaxLimit,
-		Rows:        rows,
+		Generations: parts.Generations,
+		Run:         parts.Find.Execute,
+		Check:       queryusecase.NewCheckSearchQuery(parts.Find),
+		Names:       parts.GetPluginName,
+		GetCatalog:  GetSearchCatalog(parts.Manifests),
+		MaxResults:  parts.Find.Limits.MaxLimit,
+		Rows:        parts.Rows,
 	})
 	return &runs
 }
