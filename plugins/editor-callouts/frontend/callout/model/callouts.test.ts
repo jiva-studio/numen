@@ -50,9 +50,9 @@ describe('callouts in a note', () => {
     expect(next.field(calloutState).hidden.size).toBe(1)
   })
 
-  it.each([0, 4])('inserts a blank line above a folded callout at offset %i', (at) => {
+  it('keeps the marker intact when Enter is pressed inside the type', () => {
     const text = '> [!note]- Field notes\n> Body'
-    const next = pressEnter(text, at)
+    const next = pressEnter(text, text.indexOf('note'))
     expect(next.doc.toString()).toBe('\n' + text)
     expect(next.field(calloutState).hidden.size).toBe(1)
   })

@@ -245,7 +245,14 @@ export const SplitsFoldedTitle: Story = {
     if (!line) throw new Error('The callout is missing')
     const original = loaded.host.readBody()
     await browser.click(line)
-    await browser.keyboard('{End}{ArrowLeft>5/}{Enter}x')
+    await browser.keyboard('{End}{Home}{Enter}')
+    await waitFor(() =>
+      expect(loaded.host.readBody()).toBe(original.replace('> [!note]-', '\n> [!note]-')),
+    )
+    const isMac = /Mac|iPhone|iPad/u.test(navigator.platform)
+    await browser.keyboard(isMac ? '{Meta>}z{/Meta}' : '{Control>}z{/Control}')
+    await waitFor(() => expect(loaded.host.readBody()).toBe(original))
+    await browser.keyboard('{End}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{Enter}x')
     const expected = original.replace(
       'Field notes\n> The water was still at the start of the survey.',
       'Field\n> The water was still at the start of the survey.\nxnotes',
