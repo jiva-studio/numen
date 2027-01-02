@@ -54,6 +54,9 @@ const themeVariables = {
 const renderDiagram: EditorRenderer['render'] = async (input, element, signal) => {
   const { default: mermaid } = await import('mermaid')
   if (signal.aborted) return
+  for (const [name, value] of Object.entries(themeVariables)) {
+    element.style.setProperty(`--mermaid-${name}`, value)
+  }
   mermaid.initialize({
     startOnLoad: false,
     suppressErrorRendering: true,
@@ -65,9 +68,6 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
   // Mermaid labels inside foreignObject use HTML void elements.
   const diagram = new DOMParser().parseFromString(svg, 'text/html').body.firstElementChild
   if (diagram?.localName !== 'svg') throw new Error('Invalid SVG')
-  for (const [name, value] of Object.entries(themeVariables)) {
-    element.style.setProperty(`--mermaid-${name}`, value)
-  }
   element.replaceChildren(diagram)
 }
 
