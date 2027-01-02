@@ -74,7 +74,9 @@ describe('the scroll of a message field', () => {
     expect(input.scrollTop).toBe(HEIGHT)
   })
 
-  it('scrolls to the last visible line of a dictation including the padding', async ({ onTestFinished }) => {
+  it('scrolls to the last visible line of a dictation including the padding', async ({
+    onTestFinished,
+  }) => {
     const { input, hear, shownHeight } = await createField()
     const computedStyle = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
       paddingBlockEnd: '8px',
