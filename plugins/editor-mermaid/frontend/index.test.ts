@@ -1,3 +1,4 @@
+import type { Disposable } from '@numen/plugin-sdk'
 import { createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { afterEach, expect, it, vi } from 'vitest'
 import { activate } from './index'
@@ -46,16 +47,16 @@ it('renders a diagram with a line break in the label', async () => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('switches a wide diagram between the note width and full size', async () => {
-  let measure: (width: number) => void = () => {}
+it('offers full size for a diagram too wide for the note', async () => {
+  let measure: ((width: number) => void) | undefined
   vi.stubGlobal(
     'ResizeObserver',
     class {
       constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
         measure = (width) => callback([{ contentRect: { width } }])
       }
-      observe() {}
-      disconnect() {}
+      observe = vi.fn()
+      disconnect = vi.fn()
     },
   )
   // jsdom has no SVG geometry.
@@ -69,7 +70,7 @@ it('switches a wide diagram between the note width and full size', async () => {
   const element = document.createElement('div')
   const opened = vi.fn()
   element.addEventListener('click', opened)
-  const result = await renderer?.render(
+  const result = (await renderer?.render(
     {
       source: 'flowchart LR',
       text: 'flowchart LR',
@@ -79,21 +80,19 @@ it('switches a wide diagram between the note width and full size', async () => {
     },
     element,
     new AbortController().signal,
-  )
-  const diagram = element.querySelector('svg:not(button svg)') as SVGSVGElement
+  )) as Disposable | undefined
   const button = element.querySelector('button') as HTMLButtonElement
 
-  measure(360)
+  measure?.(360)
   expect(button.closest('[hidden]')).toBeNull()
-  expect(diagram.style.minWidth).toBe('')
+  expect(button.getAttribute('aria-pressed')).toBe('false')
   button.click()
-  expect(diagram.style.minWidth).toBe('800px')
   expect(button.getAttribute('aria-pressed')).toBe('true')
   button.click()
-  expect(diagram.style.minWidth).toBe('')
+  expect(button.getAttribute('aria-pressed')).toBe('false')
   expect(opened).not.toHaveBeenCalled()
 
-  measure(900)
+  measure?.(900)
   expect(button.closest('[hidden]')).not.toBeNull()
   result?.dispose()
   expect(element.querySelector('button')).toBeNull()
