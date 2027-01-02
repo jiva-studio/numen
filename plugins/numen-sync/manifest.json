@@ -7,6 +7,36 @@
   "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [{ "event": "onFilesChanged" }],
   "contributes": {
+    "help": [
+      {
+        "id": "setup",
+        "title": "Sync a vault between devices",
+        "description": "Turn sync on or off, get a vault from the cloud, delete the cloud copy on the computer.",
+        "file": "help/desktop/setup.md",
+        "targets": ["desktop.notes"]
+      },
+      {
+        "id": "setup",
+        "title": "Sync a vault between devices",
+        "description": "Turn sync on or off, get a vault from the cloud onto the phone, remove it from the phone.",
+        "file": "help/mobile/setup.md",
+        "targets": ["mobile.notes"]
+      },
+      {
+        "id": "problems",
+        "title": "Sync status, conflicts and deleted files",
+        "description": "Why a vault does not sync, conflict copies, paused removals, what is not synced, on the computer.",
+        "file": "help/desktop/problems.md",
+        "targets": ["desktop.notes"]
+      },
+      {
+        "id": "problems",
+        "title": "Sync status, conflicts and deleted files",
+        "description": "Why a vault does not sync, conflict copies, paused sync, what is not synced, on the phone.",
+        "file": "help/mobile/problems.md",
+        "targets": ["mobile.notes"]
+      }
+    ],
     "category": "tools",
     "icon": "cloud",
     "commands": [

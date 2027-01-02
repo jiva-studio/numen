@@ -6,6 +6,50 @@
   "description": "plugin.description",
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "help": [
+      {
+        "id": "identity",
+        "title": "Identity and the 12 recovery words",
+        "description": "Create, back up, restore or delete an identity on the computer: recovery words, recovery kit, lost access.",
+        "file": "help/desktop/identity.md",
+        "targets": ["desktop.notes"]
+      },
+      {
+        "id": "identity",
+        "title": "Identity and the 12 recovery words",
+        "description": "Create, back up, restore or delete an identity on the phone: recovery words, restore, lost access.",
+        "file": "help/mobile/identity.md",
+        "targets": ["mobile.notes"]
+      },
+      {
+        "id": "devices",
+        "title": "Link or remove a device",
+        "description": "Add another computer or phone with a QR code, or remove a lost device, on the computer.",
+        "file": "help/desktop/devices.md",
+        "targets": ["desktop.notes"]
+      },
+      {
+        "id": "devices",
+        "title": "Link or remove a device",
+        "description": "Add another computer or phone with a QR code, or remove a lost device, on the phone.",
+        "file": "help/mobile/devices.md",
+        "targets": ["mobile.notes"]
+      },
+      {
+        "id": "subscription",
+        "title": "Buy, cancel or restore a subscription",
+        "description": "Plans, payment, license key, renewal, cancelling, expiry and deleting cloud data on the computer.",
+        "file": "help/desktop/subscription.md",
+        "targets": ["desktop.notes"]
+      },
+      {
+        "id": "subscription",
+        "title": "Buy, cancel or restore a subscription",
+        "description": "App Store and Google Play: buy, restore purchases, change or cancel a plan, delete cloud data on the phone.",
+        "file": "help/mobile/subscription.md",
+        "targets": ["mobile.notes"]
+      }
+    ],
     "category": "connections",
     "icon": "user-round"
   },
