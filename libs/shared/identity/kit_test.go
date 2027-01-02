@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,6 +21,12 @@ var kitIDFormat = regexp.MustCompile(`^[0-9A-F]{4}$`)
 
 func streamOf(seed byte) *bytes.Reader {
 	return bytes.NewReader(bytes.Repeat([]byte{seed}, 4096))
+}
+
+type kitStream struct{ t *rapid.T }
+
+func (s kitStream) Read(p []byte) (int, error) {
+	return copy(p, rapid.SliceOfN(rapid.Byte(), len(p), len(p)).Draw(s.t, "stream")), nil
 }
 
 func newKit(tb testing.TB, seed byte, words identity.RecoveryWords) identity.Kit {
@@ -239,12 +246,11 @@ func TestRestoreSecret_RestoresTheSecretOfAnyWords(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		entropy := rapid.SliceOfN(rapid.Byte(), 16, 16).Draw(t, "entropy")
-		stream := rapid.SliceOfN(rapid.Byte(), 4096, 4096).Draw(t, "stream")
 		words, err := identity.NewRecoveryWords(bytes.NewReader(entropy))
 		if err != nil {
 			t.Fatal(err)
 		}
-		kit, err := identity.NewKit(bytes.NewReader(stream), words.DeriveRecoverySecret())
+		kit, err := identity.NewKit(io.LimitReader(kitStream{t}, 4096), words.DeriveRecoverySecret())
 		if err != nil {
 			t.Fatal(err)
 		}
