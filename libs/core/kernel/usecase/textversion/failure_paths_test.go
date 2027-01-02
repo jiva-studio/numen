@@ -151,10 +151,12 @@ func TestTheContentHashFailsAsUnreadableWithTheFailureOfTheVault(t *testing.T) {
 
 func TestTheContentHashFailsWithTheStoreOfHashesThatFails(t *testing.T) {
 	s, broken := newFaultyScene(t)
-	broken.fail("open hashes")
-
-	if _, err := s.versions.Texts.GetContentHash(t.Context(), s.vault, scanPath); !errors.Is(err, errBroken) {
-		t.Errorf("err = %v, want the failure of the store", err)
+	for _, operation := range []string{"open vault", "open hashes", "find hash"} {
+		broken.fail(operation)
+		if _, err := s.versions.Texts.GetContentHash(t.Context(), s.vault, scanPath); !errors.Is(err, errBroken) {
+			t.Errorf("%s: err = %v, want the failure of the store", operation, err)
+		}
+		broken.clear()
 	}
 }
 

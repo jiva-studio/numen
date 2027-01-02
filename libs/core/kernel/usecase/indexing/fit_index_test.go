@@ -36,6 +36,8 @@ type vectorIndex struct {
 	recipe     string
 	name       string
 	compactErr error
+	fitErr     error
+	minErr     error
 	applied    int
 	minRecipe  string
 }
@@ -43,7 +45,7 @@ type vectorIndex struct {
 func (x *vectorIndex) FitVectors(_ context.Context, dims int, recipe, name string) error {
 	x.calls = append(x.calls, "fit")
 	x.dims, x.recipe, x.name = dims, recipe, name
-	return nil
+	return x.fitErr
 }
 
 func (x *vectorIndex) DeleteVectorsOfOtherRecipes(_ context.Context, recipe string) (int64, error) {
@@ -54,7 +56,7 @@ func (x *vectorIndex) DeleteVectorsOfOtherRecipes(_ context.Context, recipe stri
 func (x *vectorIndex) ApplyMinChunkLength(_ context.Context, length int, recipe string) (int64, error) {
 	x.calls = append(x.calls, "min "+strconv.Itoa(length))
 	x.applied, x.minRecipe = length, recipe
-	return 0, nil
+	return 0, x.minErr
 }
 
 func (x *vectorIndex) Shrink(context.Context) error {
@@ -101,8 +103,7 @@ func TestFitIndexOnRebuildDeletesOtherRecipesAndReportsCompaction(t *testing.T) 
 	index := &vectorIndex{compactErr: failed}
 	model := &embedder{dims: 8}
 	var reported error
-	fit := NewFitIndex(index, nil, true)
-	fit.handleError = func(err error) { reported = err }
+	fit := NewFitIndex(index, func(err error) { reported = err }, true)
 
 	if err := fit.Execute(t.Context(), sourcefake.Wrap(model)); err != nil {
 		t.Fatal(err)
@@ -113,6 +114,27 @@ func TestFitIndexOnRebuildDeletesOtherRecipesAndReportsCompaction(t *testing.T) 
 	}
 	if !errors.Is(reported, failed) {
 		t.Errorf("reported %v, want %v", reported, failed)
+	}
+	if err := NewFitIndex(index, nil, true).Execute(t.Context(), sourcefake.Wrap(model)); err != nil {
+		t.Errorf("compaction with no error handler returned %v", err)
+	}
+}
+
+func TestFitIndexStopsAtTheFirstFailure(t *testing.T) {
+	t.Parallel()
+	failure := errors.New("index unavailable")
+	model := sourcefake.Wrap(&embedder{dims: 8})
+	for _, test := range []struct {
+		index *vectorIndex
+		calls []string
+	}{
+		{&vectorIndex{fitErr: failure}, []string{"fit"}},
+		{&vectorIndex{minErr: failure}, []string{"fit", "min 0"}},
+	} {
+		err := NewFitIndex(test.index, nil, true).Execute(t.Context(), model)
+		if !errors.Is(err, failure) || !slices.Equal(test.index.calls, test.calls) {
+			t.Errorf("calls = %v, error = %v, want %v and the index failure", test.index.calls, err, test.calls)
+		}
 	}
 }
 

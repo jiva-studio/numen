@@ -204,10 +204,42 @@ func TestCleanupKeepsLostTextsWhenTheVaultCannotBeChecked(t *testing.T) {
 
 func TestCleanupKeepsOnlyTextsWhoseContentIsStillPresent(t *testing.T) {
 	l := newLostScene(t)
+	size := len(l.files[scanPath])
 	l.deleteScan(t)
-	l.files[copyPath] = []byte("different content")
+	l.files[copyPath] = make([]byte, size)
 	l.deleteLostTexts(t)
 	l.requireTexts(t, "with unrelated content", 0)
+}
+
+func TestLostTextCheckPropagatesStoreFailures(t *testing.T) {
+	l := newLostScene(t)
+	l.deleteScan(t)
+	pass := textversion.NewDeleteLostTexts(l.deps)
+	for _, operation := range []string{"open lost", "list lost", "open vault"} {
+		l.faults.fail(operation)
+		if needed, err := pass.IsPassNeeded(t.Context(), l.vault); needed || !errors.Is(err, errBroken) {
+			t.Errorf("%s: needed = %v, error = %v", operation, needed, err)
+		}
+		l.faults.clear()
+	}
+}
+
+func TestLostTextRecoveryPropagatesPathErrors(t *testing.T) {
+	l := newLostScene(t)
+	size := int64(len(l.files[scanPath]))
+	l.useProvider()
+	l.putFileList(t)
+	l.deleteScan(t)
+	l.deleteLostTexts(t)
+	l.stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{Path: copyPath, Size: size, ModTime: getFilesTime()}})
+	pass := textversion.NewDeleteLostTexts(l.deps)
+	for _, operation := range []string{"list paths", "open writer", "set path"} {
+		l.faults.fail(operation)
+		if err := pass.Execute(t.Context(), l.vault); !errors.Is(err, errBroken) {
+			t.Errorf("%s: recovery error = %v", operation, err)
+		}
+		l.faults.clear()
+	}
 }
 
 func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {

@@ -365,6 +365,11 @@ func TestRecordVersionRejectsInvalidVersions(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, err, c.want)
 		}
 	}
+	params := valid
+	params.Segments = []domain.TextSegment{{Text: "one"}, {Text: "two", LineConfidence: &domain.LineConfidence{Length: 1, Score: 2}}}
+	if _, err := s.versions.PutVersion(ctx, s.vault, ocr, params); !errors.Is(err, textdomain.ErrInvalidVersion) {
+		t.Errorf("invalid confidence error = %v", err)
+	}
 	if got := s.listener.take(); len(got) != 0 {
 		t.Fatalf("a refused put reported %v", got)
 	}

@@ -2,11 +2,13 @@ package indexing_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // announcing is an embedder whose model changes when its plugin says so.
@@ -113,4 +115,67 @@ func TestAnEmbedderThatAnnouncesNothingIsNotFollowed(t *testing.T) {
 	var absent *indexing.EmbeddingSetup
 	absent.SubscribeModelChange(func(bool) { t.Error("a window without an embedder announced a change") })
 	indexing.NewEmbedding(sourcefake.Wrap(silent{}), nil, nil).SubscribeModelChange(func(bool) { t.Error("a silent embedder announced a change") })
+}
+
+type modelProgress struct {
+	vault       domain.VaultID
+	recipe      string
+	model       string
+	modelRecipe string
+	err         error
+}
+
+func (p *modelProgress) GetProgress(_ context.Context, vault domain.VaultID, recipe string) (int64, int64, error) {
+	p.vault, p.recipe = vault, recipe
+	return 12, 5, p.err
+}
+
+func (p *modelProgress) RecordModel(name, recipe string) {
+	p.model, p.modelRecipe = name, recipe
+}
+
+func TestEmbeddingReportsUnavailableProgress(t *testing.T) {
+	t.Parallel()
+	for _, setup := range []*indexing.EmbeddingSetup{nil, indexing.NewEmbedding(nil, nil, nil)} {
+		if name, recipe := setup.Describe(); name != "" || recipe != "" {
+			t.Errorf("description = %q, %q", name, recipe)
+		}
+		if setup.HasProgress() {
+			t.Error("progress reported without a counter")
+		}
+		if progress, err := setup.CountProgress(t.Context(), "v1", "recipe"); progress != (indexing.EmbeddingProgress{}) || !errors.Is(err, indexing.ErrNoProgress) {
+			t.Errorf("progress = %v, error = %v", progress, err)
+		}
+		if _, err := indexing.NewVectorCounts(setup, nil).Execute(t.Context(), domain.Vault{ID: "v1"}); !errors.Is(err, indexing.ErrNoProgress) {
+			t.Errorf("vector count error = %v", err)
+		}
+	}
+}
+
+func TestEmbeddingReportsModelAndCounts(t *testing.T) {
+	t.Parallel()
+	model := newChunking(128)
+	counts := &modelProgress{}
+	setup := indexing.NewEmbedding(watched(model), nil, counts)
+	if name, recipe := setup.Describe(); name != model.model.String() || recipe != model.model.Recipe() {
+		t.Errorf("description = %q, %q", name, recipe)
+	}
+	if !setup.HasProgress() {
+		t.Error("progress unavailable with a counter")
+	}
+	progress, err := indexing.NewVectorCounts(setup, counts).Execute(t.Context(), domain.Vault{ID: "v1"})
+	if counts.model != model.model.String() || counts.modelRecipe != model.model.Recipe() {
+		t.Errorf("recorded model = %q, recipe = %q", counts.model, counts.modelRecipe)
+	}
+	if err != nil || progress.TotalCount != 12 || progress.EmbeddedCount != 5 || counts.vault != "v1" || counts.recipe != model.model.Recipe() {
+		t.Errorf("progress = %v, counter = %v, error = %v", progress, counts, err)
+	}
+	counts.err = errors.New("counter unavailable")
+	if _, err := setup.CountProgress(t.Context(), "v1", "recipe"); !errors.Is(err, counts.err) {
+		t.Errorf("counter error = %v", err)
+	}
+	unknown := indexing.NewEmbedding(sourcefake.Wrap(silent{}), nil, nil)
+	if name, recipe := unknown.Describe(); name != "" || recipe != "" {
+		t.Errorf("unknown model = %q, %q", name, recipe)
+	}
 }

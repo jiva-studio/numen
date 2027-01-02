@@ -91,6 +91,76 @@ func TestVectorProgressAccountsForNewSkipsWithoutLosingCompletedWork(t *testing.
 	}
 }
 
+func TestVectorPlanBoundsSkipsByRemainingWork(t *testing.T) {
+	s := newSession(true)
+	s.worker.vectorSkips.SetChunks(3, 0)
+	for _, tc := range []struct {
+		total, embedded, skipped, pending int64
+	}{
+		{12, 5, 3, 4},
+		{6, 5, 1, 0},
+		{5, 5, 0, 0},
+		{4, 5, 0, 0},
+	} {
+		s.worker.vectorCounts = func(context.Context, domain.Vault) (EmbeddingProgress, error) {
+			return EmbeddingProgress{TotalCount: tc.total, EmbeddedCount: tc.embedded}, nil
+		}
+		plan := s.worker.planVectors(t.Context(), s.v)
+		if plan.pending != tc.pending || plan.skipped != tc.skipped || plan.hasPending != (tc.pending > 0) {
+			t.Errorf("counts = %v, plan = %+v", tc, plan)
+		}
+	}
+	s.worker.vectorCounts = func(context.Context, domain.Vault) (EmbeddingProgress, error) {
+		return EmbeddingProgress{}, errors.New("cannot count")
+	}
+	if plan := s.worker.planVectors(t.Context(), s.v); !plan.hasPending {
+		t.Error("an unavailable count suppressed the vector pass")
+	}
+}
+
+func TestIndexNotificationWaitsForTheFinalPass(t *testing.T) {
+	s := newSession(false)
+	p := s.worker.newPass(s.run, false)
+	p.isIndexChanged = true
+	p.quietTimer = s.steps.startTimer(QuietPeriod)
+	p.reportIndexChanged(t.Context(), false)
+	p.quietTimer = nil
+	p.reportIndexChanged(t.Context(), true)
+	s.worker.WakeSources()
+	p.reportIndexChanged(t.Context(), false)
+	<-s.run.signals.getSourcesWake()
+	if got := s.getHeard(); len(got) != 0 {
+		t.Fatalf("notifications during pending work = %v", got)
+	}
+	p.reportIndexChanged(t.Context(), false)
+	p.reportIndexChanged(t.Context(), false)
+	if got := s.getHeard(); len(got) != 1 {
+		t.Errorf("notifications after the pass = %v", got)
+	}
+}
+
+func TestSourceIndexingReportsChangesAndFailures(t *testing.T) {
+	s := newSession(false)
+	p, _ := newTextPass(s, s.steps)
+	for _, result := range []vaultreading.IndexResult{{Extracted: 1}, {Removed: 1}, {Unchanged: 1}} {
+		s.steps.cuts = []vaultreading.IndexResult{result}
+		p.isIndexChanged = false
+		p.cutSource(t.Context(), s.v, "book.pdf")
+		if p.isIndexChanged != (result.Extracted > 0 || result.Removed > 0) {
+			t.Errorf("result = %v, index changed = %v", result, p.isIndexChanged)
+		}
+	}
+	s.worker.reading = func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
+		return ReadWholeVault{}, errors.New("unavailable")
+	}
+	if _, stopped := p.makeVectors(t.Context(), t.Context(), vectorPlan{}); stopped {
+		t.Error("an opening failure was reported as a wake")
+	}
+	if task := findTask(t, s.events, work.MakingVectors); task == nil || task.Error == "" {
+		t.Errorf("vector failure = %v", task)
+	}
+}
+
 func TestTextProgressCountsAllFourOutcomesAndReportsTheCompletedPass(t *testing.T) {
 	s := newSession(false)
 	result := vaultreading.IndexResult{

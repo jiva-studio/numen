@@ -1,6 +1,7 @@
 package textversion_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -105,6 +106,60 @@ func TestReadFilesStopsBeforeDroppingRecordsWhenAListFails(t *testing.T) {
 	}
 }
 
+func TestReadFilesReportsFailureToLocateChangedPaths(t *testing.T) {
+	t.Parallel()
+	s, broken := newFaultyScene(t)
+	s.recordScan(t)
+	s.runEntry(t, ocr)
+	s.listener.take()
+	if err := os.Remove(s.getTextPath(s.stores.ListFiles(t)[0])); err != nil {
+		t.Fatal(err)
+	}
+	broken.fail("list paths")
+	if _, err := s.newReadFiles().Execute(t.Context(), s.vault); !errors.Is(err, errBroken) {
+		t.Errorf("path lookup returned %v", err)
+	}
+	if got := s.listener.take(); len(got) != 0 {
+		t.Errorf("notifications = %v", got)
+	}
+}
+
+func TestReadFilesCancellationPreservesTheRecord(t *testing.T) {
+	t.Parallel()
+	s, broken := newFaultyScene(t)
+	s.recordScan(t)
+	s.runEntry(t, ocr)
+	s.listener.take()
+	s.writeTextFile(t, s.stores.ListFiles(t)[0], []byte("damaged"))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	broken.beforeReadRecord = func(context.Context, string) error {
+		cancel()
+		return errBroken
+	}
+	if skipped, err := s.newReadFiles().Execute(ctx, s.vault); !errors.Is(err, context.Canceled) || len(skipped) != 0 {
+		t.Errorf("skipped = %v, error = %v", skipped, err)
+	}
+	if records := s.stores.ListRecords(t, ""); len(records) != 1 {
+		t.Errorf("records = %v, want the original", records)
+	}
+}
+
+func TestReadFilesDropsARecordForMissingText(t *testing.T) {
+	t.Parallel()
+	s, broken := newFaultyScene(t)
+	s.runEntry(t, ocr)
+	name := s.stores.ListFiles(t)[0]
+	s.writeTextFile(t, name, []byte("damaged"))
+	broken.beforeReadRecord = func(context.Context, string) error { return textdomain.ErrNoText }
+	if skipped := readArrivedFiles(t, s, s.newReadFiles()); len(skipped) != 0 {
+		t.Errorf("missing text was reported as an error: %v", skipped)
+	}
+	if records := s.stores.ListRecords(t, ""); len(records) != 0 {
+		t.Errorf("records after missing text = %v", records)
+	}
+}
+
 func TestReadFilesReadsOnlyFilesWithChangedStats(t *testing.T) {
 	t.Parallel()
 	s, broken := newFaultyScene(t)
@@ -169,6 +224,13 @@ func TestReadFilesReportsADamagedTextOnceAndReadsItsRepair(t *testing.T) {
 	}
 	if !phone.hasFile(t, name) {
 		t.Error("the damaged file was deleted")
+	}
+	changed := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(phone.getTextPath(name), changed, changed); err != nil {
+		t.Fatal(err)
+	}
+	if skipped := readArrivedFiles(t, phone, read); len(skipped) != 1 || !errors.Is(skipped[0], textdomain.ErrDamagedFile) {
+		t.Errorf("after the file changed: skipped = %v", skipped)
 	}
 
 	computer.sendText(t, phone, name)
