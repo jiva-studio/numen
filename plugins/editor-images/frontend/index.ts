@@ -30,7 +30,6 @@ export function activate(plugin: PluginContext, host: HostServices): void {
           files: attachments,
           vaults,
           notices: host.ui.notices,
-          isPhone: plugin.identity.target === 'mobile.notes',
         })
       : undefined
   plugin.register.addEditorExtension?.({
