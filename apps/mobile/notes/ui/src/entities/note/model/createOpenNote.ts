@@ -99,10 +99,7 @@ export function createOpenNote(
     return asValue(null)
   }
 
-  /**
-   * Reads the note again after it changed underneath, once the read under way is done. Edits not yet written are
-   * written when the text of the note changed, and the text shown stays when the note cannot be read or written.
-   */
+  /** A change during a read queues one more refresh. */
   async function refresh(): Promise<void> {
     isRefreshPending = isReading.value
     if (isRefreshPending || !hasRead) return
@@ -123,18 +120,10 @@ export function createOpenNote(
     }
   }
 
-  /**
-   * Writes the edits against the version `read` gave; a note removed elsewhere is made again. Refuses until a read has
-   * succeeded.
-   */
+  /** Saves against the last read version and recreates a missing note. */
   async function keep(): Promise<Result<null>> {
     if (isReading.value) return asFailure(t('note.notRead'))
     return runAfterLastCall(() => write(true))
-  }
-
-  /** Writes the edits as `keep` does, but a note that is missing at its path is an error and is not made again. */
-  async function keepExisting(): Promise<Result<null>> {
-    return runAfterLastCall(() => write(false))
   }
 
   /** Writes the edits the core does not hold yet as `keep` does, also while the note is being read. */
@@ -150,7 +139,7 @@ export function createOpenNote(
     read,
     refresh,
     keep,
-    keepExisting,
+    keepExisting: () => runAfterLastCall(() => write(false)),
     keepEdits,
   }
 }
