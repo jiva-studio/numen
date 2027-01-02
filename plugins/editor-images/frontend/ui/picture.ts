@@ -90,6 +90,12 @@ function showLocalImage(
   }
 }
 
+function isInMovedFolder(key: string, folders: readonly string[]): boolean {
+  return (
+    folders.length > 0 && (!key.includes('/') || folders.some((path) => key.startsWith(path + '/')))
+  )
+}
+
 export function createPictures(files: VaultAttachments | undefined) {
   const refreshes = new Map<string, Set<Refresh>>()
   const index = files && createImageIndex(files)
@@ -137,9 +143,7 @@ export function createPictures(files: VaultAttachments | undefined) {
     const keys = new Set(changed.flatMap((path) => [path, getFileName(path)]))
     const refreshAll = !paths.length
     for (const [key, listeners] of refreshes) {
-      const isMoved =
-        folders.length && (!key.includes('/') || folders.some((path) => key.startsWith(path + '/')))
-      if (refreshAll || keys.has(key) || isMoved) {
+      if (refreshAll || keys.has(key) || isInMovedFolder(key, folders)) {
         for (const listener of listeners) listener()
       }
     }

@@ -1,11 +1,19 @@
-import { doc } from '@numen/ui'
+const entities = new Map([
+  ['amp', '&'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['num', '#'],
+  ['lowbar', '_'],
+  ['nbsp', '\u00a0'],
+])
 
 export function decodeEntities(value: string): string {
-  if (!value.includes('&')) return value
-  const decoder = doc.createElement('textarea')
-  return value.replace(/&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/giu, (entity) => {
-    decoder.innerHTML = entity
-    return decoder.value
+  return value.replace(/&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/giu, (entity, name: string) => {
+    if (!name.startsWith('#')) return entities.get(name.toLowerCase()) ?? entity
+    const number = Number(name.slice(1).replace(/^x/iu, '0x'))
+    return number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : entity
   })
 }
 
@@ -36,7 +44,8 @@ export function getHtmlAddresses(source: string): string[] {
     for (const attribute of attributes) {
       const key = attribute[1]?.toLowerCase()
       if (key !== 'src' && key !== 'srcset') continue
-      const value = decodeEntities((attribute[2] ?? attribute[3] ?? attribute[4] ?? '').trim())
+      const raw = attribute.slice(2).find((part) => part !== undefined)
+      const value = decodeEntities(raw?.trim() ?? '')
       if (key === 'srcset') paths.push(...getCandidates(value))
       else if (value) paths.push(value)
     }

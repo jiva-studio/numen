@@ -1,4 +1,4 @@
-import { ref, toValue, type MaybeRef } from 'vue'
+import { ref, toValue, type MaybeRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { t } from '@/shared/lib/t'
 import type { NoteApi, NoteBaseline, NoteRead } from '../lib/note'
@@ -19,6 +19,7 @@ function createTextWriter(
   notes: NoteFiles,
   path: MaybeRef<string>,
   text: ReturnType<typeof createEditedText>,
+  missingError: Ref<string>,
 ) {
   async function send(prose: string, baseline: NoteBaseline | null) {
     const applyAnswer = text.startWrite(prose)
@@ -27,7 +28,18 @@ function createTextWriter(
     return answer
   }
 
+  async function checkRecreation(canCreate: boolean): Promise<Result<null>> {
+    if (!canCreate) return asFailure(missingError.value)
+    const current = await notes.readNote(toValue(path))
+    if (current.ok) return asFailure(t('errors.changedOutside'))
+    return 'isMissing' in current ? asValue(null) : current
+  }
+
   return async (canCreate: boolean): Promise<Result<null>> => {
+    if (missingError.value) {
+      const check = await checkRecreation(canCreate)
+      if (!check.ok) return check
+    }
     if (text.hasUnansweredText()) {
       const read = await notes.readNote(toValue(path))
       if (read.ok) text.applyReadAfterWrite(read.value)
@@ -50,7 +62,7 @@ function createTextWriter(
  */
 export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>, missingError = ref('')) {
   const text = createEditedText()
-  const writeText = createTextWriter(notes, path, text)
+  const writeText = createTextWriter(notes, path, text, missingError)
   const runAfterLastCall = createCallQueue()
   const isReading = ref(true)
   let hasRead = false
@@ -102,12 +114,6 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>, missing
   async function write(canCreate: boolean): Promise<Result<null>> {
     if (!hasRead) return asFailure(t('note.notRead'))
     if (!text.hasEdits()) return asValue(null)
-    if (missingError.value) {
-      if (!canCreate) return asFailure(missingError.value)
-      const current = await notes.readNote(toValue(path))
-      if (current.ok) return asFailure(t('errors.changedOutside'))
-      if (!('isMissing' in current)) return current
-    }
     isWriting = true
     try {
       const answer = await writeText(canCreate)
